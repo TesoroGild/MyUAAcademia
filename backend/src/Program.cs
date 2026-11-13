@@ -2,10 +2,12 @@
 using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using MyUAAcademiaB;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
@@ -16,7 +18,6 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -147,7 +148,12 @@ builder.Services.AddAuthentication("Bearer")
             }
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("NotDemo", p =>
+    p.RequireAuthenticatedUser()
+     .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true")));
+});
 
 
 // 8. Swagger
@@ -285,6 +291,7 @@ if (!app.Environment.IsEnvironment("Testing"))
     {
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
+        new Seed(db).SeedDataContext();
     }
 }
 

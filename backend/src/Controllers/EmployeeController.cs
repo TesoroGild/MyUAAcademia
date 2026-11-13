@@ -73,7 +73,6 @@ namespace MyUAAcademiaB.Controllers
             var email = _userService.GenerateEmail(employeeTocreate.FirstName, employeeTocreate.LastName);
 
             var employeeMap = _mapper.Map<Employees>(employeeTocreate);
-            employeeMap.IsActivated = 0;
             var pwd = _userService.SetFirstPasssword(employeeMap.LastName, employeeMap.FirstName);
             employeeMap.Pwd = _authService.HashPassword(employeeMap.Code, pwd);
             employeeMap.ProfessionalEmail = email;
@@ -164,32 +163,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*UPDATE*/
-        [HttpPut("activate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult ActivateEmployeeAccount([FromBody] ActivationRequest activationRequest)
-        {
-            if (activationRequest == null) return BadRequest(ModelState);
-
-            if (!_employeeInterface.EmployeeExists(activationRequest.Code))
-            {
-                ModelState.AddModelError("", "L'employé n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
-
-            var isActivated = _employeeInterface.ActivateEmployeeAccount(activationRequest);
-
-            if (!isActivated)
-            {
-                ModelState.AddModelError("", "Erreur lors de l'activation de l'employé.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isActivated);
-        }
-
         [HttpPut("validate")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]

@@ -376,9 +376,9 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("first_name");
 
-                    b.Property<int>("IsActivated")
-                        .HasColumnType("integer")
-                        .HasColumnName("is_activated");
+                    b.Property<bool>("IsDemo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_demo");
 
                     b.Property<bool>("IsValidated")
                         .HasColumnType("boolean")
@@ -655,9 +655,9 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("first_name");
 
-                    b.Property<int>("IsActivated")
-                        .HasColumnType("integer")
-                        .HasColumnName("is_activated");
+                    b.Property<bool>("IsDemo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_demo");
 
                     b.Property<bool>("IsValidated")
                         .HasColumnType("boolean")

@@ -85,7 +85,6 @@ namespace MyUAAcademiaB.Controllers
             studentTocreate.PermanentCode = permanentCode;
             var email = _userService.GenerateEmail(studentTocreate.FirstName, studentTocreate.LastName);
             var studentMap = _mapper.Map<Users>(studentTocreate);
-            studentMap.IsActivated = 0;
             if (string.IsNullOrWhiteSpace(studentTocreate.EmployeeCode)) studentMap.Pwd =
                     _authService.HashPassword(permanentCode, _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName));
             else studentMap.Pwd = _authService.HashPassword(permanentCode, studentTocreate.Password);
@@ -285,32 +284,6 @@ namespace MyUAAcademiaB.Controllers
         }
 
         /*UPDATE*/
-        [HttpPut("students/activate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult ActivateStudentAccount([FromBody] ActivationRequest activationRequest)
-        {
-            if (activationRequest == null) return BadRequest(ModelState);
-
-            if (!_userInterface.StudentExists(activationRequest.Code))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
-
-            var isActivated = _userInterface.ActivateStudentAccount(activationRequest);
-
-            if (!isActivated)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isActivated);
-        }
-
         [HttpPut("validate")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]

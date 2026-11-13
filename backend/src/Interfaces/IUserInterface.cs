@@ -24,7 +24,6 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Users> GetUsersByName(string userName);
 
         /*UPDATE*/
-        bool ActivateStudentAccount(ActivationRequest activationRequest);
         bool ValidateUserAccount(ValidationRequest validationRequest);
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
         Users UpdateStudentProfile(SStudentEltToUpdate eltToUpdate);

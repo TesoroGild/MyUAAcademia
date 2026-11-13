@@ -105,24 +105,6 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
-        public bool ActivateStudentAccount(ActivationRequest activationRequest)
-        {
-            var student = GetUser(activationRequest.Code);
-            var activeAccount = 0;
-
-            if (activationRequest.IsActivate) activeAccount = 1;
-            else activeAccount = 0;
-
-            if (student != null)
-            {
-                student.IsActivated = activeAccount;
-                _context.Users.Update(student);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
         public bool ValidateUserAccount(ValidationRequest validationRequest)
         {
             var student = GetUser(validationRequest.Code);
