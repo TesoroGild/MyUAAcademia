@@ -1,8 +1,8 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -26,7 +26,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("")]
         [ProducesResponseType(200, Type = typeof(Contracts))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateContract([FromBody] ContractTCDto contractToCreate)
         {
             if (contractToCreate == null) return BadRequest(ModelState);
@@ -91,7 +91,7 @@ namespace MyUAAcademiaB.Controllers
         //READ
         [HttpGet("")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Contracts>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult GetContracts()
         {
             var contracts = _contractInterface.GetContracts();
@@ -105,7 +105,7 @@ namespace MyUAAcademiaB.Controllers
         //READ
         [HttpGet("{code}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Contracts>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}")]
         public IActionResult GetContract(string code)
         {
             return Ok();

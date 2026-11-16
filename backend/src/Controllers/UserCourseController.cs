@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -42,7 +43,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("students-courses")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public async Task<IActionResult> RegisterStudentsToCourse([FromBody] UsersCoursesList userCourseToCreate)
         {
             if (userCourseToCreate == null) return BadRequest(ModelState);
@@ -232,7 +233,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("student-courses/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClassesCourses>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentClasseCourse(string permanentCode)
         {
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);

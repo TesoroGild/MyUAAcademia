@@ -1,4 +1,5 @@
 ﻿using Microsoft.IdentityModel.Tokens;
+using MyUAAcademiaB.Enums;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -14,7 +15,7 @@ namespace MyUAAcademiaB.Services
             _configuration = configuration;
         }
 
-        public string GenerateToken(string code, string userRole)
+        public string GenerateToken(string code, UserRole userRole, bool isDemo)
         {
             var secretKey = _configuration["Key"];
             var issuer = _configuration["Issuer"];
@@ -29,9 +30,11 @@ namespace MyUAAcademiaB.Services
             {
                 new Claim(JwtRegisteredClaimNames.Sub, code),
                 new Claim(JwtRegisteredClaimNames.Iat, unixTimestamp.ToString(), ClaimValueTypes.Integer64),
-                new Claim(ClaimTypes.Role, userRole)
+                new Claim(ClaimTypes.Role, userRole.ToString())
             };
 
+            if (isDemo)
+                claims.Append(new Claim("isDemo", "true"));
 
             var token = new JwtSecurityToken(
                 issuer: issuer,
@@ -45,7 +48,7 @@ namespace MyUAAcademiaB.Services
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
 
-        public string GenerateResetToken(string code, string userRole)
+        public string GenerateResetToken(string code, UserRole userRole)
         {
             var secretKey = _configuration["ResetKey"];
             var issuer = _configuration["ResetIssuer"];
@@ -59,7 +62,7 @@ namespace MyUAAcademiaB.Services
             {
                 new Claim(JwtRegisteredClaimNames.Sub, code),
                 new Claim(JwtRegisteredClaimNames.Iat, unixTimestamp.ToString(), ClaimValueTypes.Integer64),
-                new Claim(ClaimTypes.Role, userRole)
+                new Claim(ClaimTypes.Role, userRole.ToString())
             };
 
 

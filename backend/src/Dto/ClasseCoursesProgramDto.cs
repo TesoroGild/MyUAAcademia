@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -15,6 +16,6 @@ namespace MyUAAcademiaB.Dto
         public string EmployeeCode { get; set; }
         public string? TaughtBy { get; set; }
         public string ProgramTitle { get; set; }
-        public string Grade { get; set; }
+        public Grade Grade { get; set; }
     }
 }

@@ -1,8 +1,8 @@
 ﻿using AutoMapper;
-using Azure.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Globalization;
@@ -36,7 +36,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("bills")]
         [ProducesResponseType(200, Type = typeof(Bills))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}")]
         public IActionResult CreateBill([FromBody] BillDto billToCreate)
         {
             if (billToCreate == null) return BadRequest(ModelState);
@@ -81,7 +81,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("bills")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetBills()
         {
             var bills = _mapper.Map<List<BillDto>>(_billInterface.GetBills());
@@ -93,7 +93,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("expiredBills")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetExpiredBills()
         {
             var expiredBills = _mapper.Map<List<BillDto>>(_billInterface.GetExpiredBills());
@@ -105,7 +105,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("billsPaidLate")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetBillsPaidLate()
         {
             var billsPaidLate = _mapper.Map<List<BillDto>>(_billInterface.GetBillsPaidLate());
@@ -117,7 +117,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("expiredBillsBefore")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetExpiredBillsBefore([FromBody] string date)
         {
             if (string.IsNullOrEmpty(date))
@@ -135,7 +135,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("expiredBillsAfter")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetExpiredBillsAfter([FromBody] string date)
         {
             if (string.IsNullOrEmpty(date))
@@ -154,7 +154,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("bills/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetStudentBills(string permanentCode)
         {
             if (permanentCode == null || permanentCode.Trim() == "") return NotFound();
@@ -177,7 +177,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Bills))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult UpdateBill([FromBody] BillDto billToUpdate)
         {
             if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
@@ -213,7 +213,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(500)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public async Task<IActionResult> PayTheBillAsync([FromBody] BillToUpdateDto billToUpdate)
         {
             if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);

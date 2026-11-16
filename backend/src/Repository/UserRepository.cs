@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -39,7 +40,7 @@ namespace MyUAAcademiaB.Repository
         public ICollection<Users> GetProfessors()
         {
             return _context.Users
-                .Where(u => u.UserRole == "professor")
+                .Where(u => u.UserRole == UserRole.Professor)
                 .OrderBy(u => u.LastName)
                 .ToList();
         }
@@ -47,7 +48,7 @@ namespace MyUAAcademiaB.Repository
         public ICollection<Users> GetStudents()
         {
             return _context.Users
-                .Where(u => u.UserRole == "student")
+                .Where(u => u.UserRole == UserRole.Student)
                 .OrderBy(u => u.LastName)
                 .ToList();
         }
@@ -55,7 +56,7 @@ namespace MyUAAcademiaB.Repository
         public ICollection<Users> GetStudentsV2()
         {
             return _context.Users
-                .Where(u => u.UserRole == "student")
+                .Where(u => u.UserRole == UserRole.Student)
                 .OrderBy(u => u.LastName)
                 .ToList();
         }

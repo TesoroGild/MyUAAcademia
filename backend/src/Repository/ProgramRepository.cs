@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -26,7 +27,7 @@ namespace MyUAAcademiaB.Repository
         }
 
         /*READ*/
-        public string GetGrade(string title)
+        public Grade GetGrade(string title)
         {
             return _context.Programs.Where(p => p.Title.ToLower().Trim() == title.ToLower().Trim())
                 .Select(g => g.Grade)
@@ -39,7 +40,7 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public ICollection<Programs> GetProgramsByGrade(string grade)
+        public ICollection<Programs> GetProgramsByGrade(Grade grade)
         {
             return _context.Programs.Where(p => p.Grade == grade)
                 .ToList();

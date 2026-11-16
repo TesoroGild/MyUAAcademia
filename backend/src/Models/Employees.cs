@@ -6,7 +6,6 @@
         public ICollection<ClassesCourses>? ClassesCourses { get; set; }
         public string? Code { get; set; }
         public ICollection<Courses>? Courses { get; set; }
-        public string EmpStatus { get; set; }
         public ICollection<Programs>? Programs { get; set; }
         public ICollection<Users>? Users { get; set; }
         public ICollection<EmployeesContracts> EmployeesContracts { get; set; }

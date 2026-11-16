@@ -1,4 +1,6 @@
-﻿namespace MyUAAcademiaB.Models
+﻿using MyUAAcademiaB.Enums;
+
+namespace MyUAAcademiaB.Models
 {
     public class Bulletins
     {
@@ -6,7 +8,7 @@
         public Users Student { get; set; }
 
         public double? Grade { get; set; }
-        public string? Mention { get; set; }
+        public Mention? Mention { get; set; }
 
         //public ICollection<Courses> Courses { get; set; }
         public string Sigle { get; set; }

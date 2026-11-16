@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using MyUAAcademiaB.Services;
@@ -41,7 +42,7 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(loginCredentials.Code, userConnected.UserRole);
+                var token = _jwtService.GenerateToken(loginCredentials.Code, userConnected.UserRole, userConnected.IsDemo);
 
                 Response.Cookies.Append("SESSION_ID", token, new CookieOptions
                 {
@@ -74,7 +75,7 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(loginCredentialsStudent.PermanentCode, userConnected.UserRole);
+                var token = _jwtService.GenerateToken(loginCredentialsStudent.PermanentCode, userConnected.UserRole, userConnected.IsDemo);
 
                 Response.Cookies.Append("SESSION_ID", token, new CookieOptions
                 {
@@ -94,7 +95,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("prelogin")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
-        public IActionResult AuthenticateuserForReset([FromBody] ResetCredentialsDto resetCredentials)
+        public IActionResult AuthenticateUserForReset([FromBody] ResetCredentialsDto resetCredentials)
         {
             if (resetCredentials == null) return BadRequest("Format invalide.");
 
@@ -158,7 +159,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("logout")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, professor, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult Logout()
         {
             Response.Cookies.Delete("SESSION_ID", new CookieOptions
@@ -173,7 +174,7 @@ namespace MyUAAcademiaB.Controllers
             return Ok(true);
         }
 
-        [Authorize(Roles = "admin, director, professor, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Student)}")]
         [HttpGet("reconnect")]
         [ProducesResponseType(200)]
         [ProducesResponseType(401)]
@@ -204,6 +205,7 @@ namespace MyUAAcademiaB.Controllers
 
 
         //UPDATE
+        [Authorize(Policy = "NotDemo")]
         [HttpPut("reset/password")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
@@ -211,8 +213,7 @@ namespace MyUAAcademiaB.Controllers
         {
             if (resetPasswordCredentials == null) return BadRequest("Format invalide.");
 
-            // TODO
-            if (resetPasswordCredentials.UserCode.Equals("DEMO", StringComparison.OrdinalIgnoreCase))
+            if (resetPasswordCredentials.UserCode.Contains("DEMO", StringComparison.OrdinalIgnoreCase))
             {
                 return Ok(new { message = "Ce compte est un compte de démonstration. Vous n'êtes pas autorisé à modifier le mot de passe." });
             }
@@ -271,6 +272,7 @@ namespace MyUAAcademiaB.Controllers
             }
         }
 
+        [Authorize(Policy = "NotDemo")]
         [HttpPut("reset/password2")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]

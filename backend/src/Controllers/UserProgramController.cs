@@ -1,11 +1,10 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -99,7 +98,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("students-registered")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserProgramEnrollmentDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentsRegistered()
         {
             var userPrograms = _userProgramInterface.GetStudentsRegistered();
@@ -112,7 +111,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("students-in-the-program/{progTitle}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserV3Dto>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Professor)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentsInTheProgram(string progTitle)
         {
             var studentsInProgram = _userProgramInterface.GetStudentsInTheProgram(progTitle);
@@ -129,7 +128,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("students-not-in-a-program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentsInProgram()
         {
             var studentsInProgram = _userProgramInterface.GetStudentsRegistered();
@@ -147,7 +146,7 @@ namespace MyUAAcademiaB.Controllers
         /*UPDATE*/
         [HttpPut("programs-admitted")]
         [ProducesResponseType(200, Type = typeof(bool))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult ActiveAndDelete([FromBody] StudentProgramDecisionDto studentProgramDecisionDto)
         {
             if (studentProgramDecisionDto.FinalDecisions.Count <= 0) return BadRequest("Aucune modification requise");

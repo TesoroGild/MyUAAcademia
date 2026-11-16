@@ -366,11 +366,6 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("created_by_code");
 
-                    b.Property<string>("EmpStatus")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("emp_status");
-
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("text")
@@ -388,6 +383,11 @@ namespace MyUAAcademiaB.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("last_name");
+
+                    b.Property<string>("LegalStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("legal_status");
 
                     b.Property<int?>("Nas")
                         .HasColumnType("integer")
@@ -431,10 +431,6 @@ namespace MyUAAcademiaB.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("user_role");
-
-                    b.Property<string>("UserStatus")
-                        .HasColumnType("text")
-                        .HasColumnName("user_status");
 
                     b.HasKey("Code")
                         .HasName("pk_employees");
@@ -668,6 +664,11 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("last_name");
 
+                    b.Property<string>("LegalStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("legal_status");
+
                     b.Property<int?>("Nas")
                         .HasColumnType("integer")
                         .HasColumnName("nas");
@@ -710,10 +711,6 @@ namespace MyUAAcademiaB.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("user_role");
-
-                    b.Property<string>("UserStatus")
-                        .HasColumnType("text")
-                        .HasColumnName("user_status");
 
                     b.HasKey("PermanentCode")
                         .HasName("pk_users");

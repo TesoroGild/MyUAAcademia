@@ -3,6 +3,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -33,7 +34,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("classe-course")]
         [ProducesResponseType(200, Type = typeof(ClassesCourses))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
             if (classeCourseToCreate == null) return BadRequest(ModelState);
@@ -97,7 +98,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("student-session-courses")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
-        [Authorize(Roles = "admin, director, professor, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Student)}")]
         public IActionResult GetStudentSessionCourse(UserSessionInfos userSessionInfos)
         {
             if (userSessionInfos == null) return BadRequest(ModelState);
@@ -134,7 +135,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("professor-courses/{profCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCoursesProgramDto>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public async Task<IActionResult> GetProfessorCoursesAsync(string profCode)
         {
             var professorCourses = await _classeCourseInterface.GetProfessorCourses(profCode);
@@ -150,7 +151,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClassesCourses>))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult UpdateACourse([FromBody] ClasseCourseDto classesCourses)
         {
             if (classesCourses == null) return BadRequest(ModelState);
@@ -171,7 +172,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public async Task<IActionResult> AssignProfToClasseCourse([FromBody] ProfCCoursesIdDto profCourseIds)
         {
             if (profCourseIds == null) return BadRequest(ModelState);

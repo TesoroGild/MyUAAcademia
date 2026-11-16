@@ -2,9 +2,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -27,7 +27,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Programs>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateProgram([FromBody] ProgramDto programTocreate)
         {
             if (programTocreate == null) return BadRequest(ModelState);
@@ -57,7 +57,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("{permanentcode}")]
         [ProducesResponseType(200)]
-        [Authorize(Roles = "admin, director, professor, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetStudentPrograms(string permanentcode)
         {
             var programs1 = _userProgramInterface.GetStudentPrograms(permanentcode);
@@ -88,7 +88,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("programs/{grade}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ProgramDto>))]
-        public IActionResult GetProgramsByGrade(string grade)
+        public IActionResult GetProgramsByGrade(Grade grade)
         {
             var programs = _programInterface.GetProgramsByGrade(grade);
             var programsMap = _mapper.Map<List<ProgramDto>>(programs);

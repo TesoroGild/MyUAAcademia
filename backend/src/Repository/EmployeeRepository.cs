@@ -85,7 +85,6 @@ namespace MyUAAcademiaB.Repository
 
             if (employee != null)
             {
-                employee.UserStatus = validateAccount + "";
                 _context.Employees.Update(employee);
                 _context.SaveChanges();
                 return true;

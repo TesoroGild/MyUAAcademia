@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Data
@@ -181,6 +182,17 @@ namespace MyUAAcademiaB.Data
                 .HasKey(cl => cl.PermanentCode);
             modelBuilder.Entity<Users>()
                     .Property(cl => cl.EmployeeCode);
+        }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder cb)
+        {
+            cb.Properties<UserRole>().HaveConversion<string>();
+            cb.Properties<LegalStatus>().HaveConversion<string>();
+            cb.Properties<EmploymentType>().HaveConversion<string>();
+            cb.Properties<OfferType>().HaveConversion<string>();
+            cb.Properties<WorkShift>().HaveConversion<string>();
+            cb.Properties<Grade>().HaveConversion<string>();
+            cb.Properties<Mention>().HaveConversion<string>();
         }
     }
 }

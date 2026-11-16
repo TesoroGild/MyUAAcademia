@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -7,6 +8,6 @@ namespace MyUAAcademiaB.Interfaces
     {
         //decimal
         double CalculateAverage(IEnumerable<Bulletins> bullettins);
-        string SetMention(double grade);
+        Mention SetMention(double grade);
     }
 }

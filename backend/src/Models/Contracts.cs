@@ -1,4 +1,6 @@
-﻿namespace MyUAAcademiaB.Models
+﻿using MyUAAcademiaB.Enums;
+
+namespace MyUAAcademiaB.Models
 {
     public class Contracts
     {
@@ -10,13 +12,13 @@
         public DateOnly? EndingDate { get; set; }
         public string Faculty { get; set; }
         public string JobTitle { get; set; }
-        public string MaximumWage { get; set; } //70000$
-        public int MinimumWage { get; set; } //50000$
-        public int NumberOfHours { get; set; } //40h
+        public string MaximumWage { get; set; }
+        public int MinimumWage { get; set; }
+        public int NumberOfHours { get; set; }
         public DateOnly StartingDate { get; set; }
-        public string TypeOfEmployment { get; set; } //temps plein
-        public string TypeOfOffer { get; set; } //cdi
-        public string WorkShift { get; set; } //jour
+        public EmploymentType TypeOfEmployment { get; set; }
+        public OfferType TypeOfOffer { get; set; }
+        public WorkShift WorkShift { get; set; } //jour
         public ICollection<EmployeesContracts> EmployeesContracts { get; set; }
     }
 }

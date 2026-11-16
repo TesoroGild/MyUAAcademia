@@ -1,13 +1,11 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
 using System.Globalization;
-using System.Reflection.Emit;
 using System.Security.Claims;
 
 namespace MyUAAcademiaB.Controllers
@@ -36,7 +34,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("employee")]
         [ProducesResponseType(200, Type = typeof(string))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
         {
             if (employeeTocreate == null) return BadRequest(ModelState);
@@ -49,12 +47,14 @@ namespace MyUAAcademiaB.Controllers
                            out parseBirthDay);
 
             string firstWord = employeeTocreate.JobTitle?.Trim().Split(' ')[0].ToLower() ?? "";
-            string role = firstWord switch
+            UserRole role = firstWord switch
             {
-                "professeur" or "enseignant" or "prof" => "professor",
-                "directeur" or "dir" => "director",
-                "admin" or "administrateur" => "admin",
-                _ => "staff"
+                "professeur" or "enseignant" or "prof" => UserRole.Professor,
+                "directeur" or "dir" => UserRole.Director,
+                "admin" or "administrateur" => UserRole.Admin,
+                "secrétaire" => UserRole.Secretary,
+                "caissier" or "caissière" => UserRole.Cashier,
+                _ => throw new ArgumentException($"Role non reconnu : {firstWord}")
             };
 
             var code = _employeeService.GenerateCode(employeeTocreate.LastName, employeeTocreate.FirstName, parseBirthDay, employeeTocreate.Sexe,
@@ -78,7 +78,6 @@ namespace MyUAAcademiaB.Controllers
             employeeMap.ProfessionalEmail = email;
             employeeMap.PersonalEmail = employeeTocreate.Email;
             employeeMap.Code = code;
-            employeeMap.UserStatus = "0";
             employeeMap.UserRole = role;
             var employeeCreated = _employeeInterface.CreateEmployee(employeeMap);
 
@@ -107,7 +106,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("employees")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<EmployeeTDDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult GetEmployeesV2()
         {
             var identity = HttpContext.User.Identity as ClaimsIdentity;
@@ -123,7 +122,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("employee/{code}")]
         [ProducesResponseType(200, Type = typeof(EmployeeTDDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetEmployee(string code)
         {
             if (!_employeeInterface.EmployeeExists(code)) return NotFound();
@@ -138,7 +137,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("exist")]
         [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}")]
         public IActionResult GetEmployee([FromBody] ExistCredentialsDto credentials)
         {
             if (!_employeeInterface.EmployeeExistsV1(credentials.Code, credentials.Email))
@@ -167,7 +166,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult ValidateEmployeeAccount([FromBody] ValidationRequest validationRequest)
         {
             if (validationRequest == null) return BadRequest(ModelState);
@@ -193,7 +192,8 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Employees))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Professor)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult UpdateEmployee([FromBody] EmployeeTU eltsToUpdate)
         {
             if (eltsToUpdate == null) return BadRequest(ModelState);

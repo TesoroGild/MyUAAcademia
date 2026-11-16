@@ -1,12 +1,13 @@
 ﻿using AutoMapper;
-using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
+using System.Data;
 using System.Globalization;
-using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.AspNetCore.Authorization;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -31,7 +32,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("exist")]
         [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "student")]
+        [Authorize(Roles = $"{nameof(UserRole.Student)}")]
         public IActionResult GetUser([FromBody] ExistCredentialsDto credentials)
         {
             if (!_userInterface.UserExistsV1(credentials.Code, credentials.Email))
@@ -138,7 +139,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("professors")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetProfessors()
         {
             var professors = _mapper.Map<List<UserTDDto>>(_userInterface.GetProfessors());
@@ -150,7 +151,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("students")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudents()
         {
             var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
@@ -162,7 +163,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("studentsV2")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserV2Dto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentsV2()
         {
             var studentsV2 = _mapper.Map<List<UserV2Dto>>(_userInterface.GetStudentsV2());
@@ -175,7 +176,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("students/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(UserTDDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudent(string permanentCode)
         {
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
@@ -190,6 +191,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("files/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(FilesDto))]
         [ProducesResponseType(400)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetAdmisionFiles(string permanentCode)
         {
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
@@ -223,7 +225,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("users")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetUsers()
         {
             var users = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsers());
@@ -236,7 +238,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("usersByUsername")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetUsersByName([FromBody] string userName)
         {
             if (userName == null || userName == "") return BadRequest("Invalid username.");
@@ -250,7 +252,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("program/{classeCourseId}")]
         [ProducesResponseType(200)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetStudentInClasseCourse(int classeCourseId)
         {
             var courseExist = _classeCourseInterface.IsClasseExist(classeCourseId + "");
@@ -288,7 +290,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult ValidateUserAccount([FromBody] ValidationRequest validationRequest)
         {
             if (validationRequest == null) return BadRequest(ModelState);
@@ -314,7 +316,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Users))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
         public IActionResult UpdateStudent([FromBody] SStudentEltToUpdate eltToUpdate)
         {
             if (eltToUpdate == null) return BadRequest(ModelState);

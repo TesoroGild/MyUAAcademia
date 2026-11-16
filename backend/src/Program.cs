@@ -75,8 +75,12 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 // 2. Controllers + JSON
-builder.Services.AddControllers().AddJsonOptions(x =>
-    x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
+builder.Services.AddControllers()
+    .AddJsonOptions(x =>
+    {
+        x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+        x.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    });
 
 // 3. Register custom exception handler for dependency injection
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -151,8 +155,9 @@ builder.Services.AddAuthentication("Bearer")
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("NotDemo", p =>
-    p.RequireAuthenticatedUser()
-     .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true")));
+        p.RequireAuthenticatedUser()
+         .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true"))
+    );
 });
 
 
@@ -219,6 +224,8 @@ builder.Services.AddDbContext<DataContext>(options =>
         x.MigrationsHistoryTable("__EFMigrationsHistory", "public");
     }).UseSnakeCaseNamingConvention();
 });
+
+builder.Services.AddScoped<Seed>();
 
 // 11. Logging
 builder.Logging.AddConsole();
@@ -291,7 +298,7 @@ if (!app.Environment.IsEnvironment("Testing"))
     {
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
-        new Seed(db).SeedDataContext();
+        scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
     }
 }
 
