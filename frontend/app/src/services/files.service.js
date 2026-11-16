@@ -4,11 +4,11 @@ const backend_url = import.meta.env.VITE_API_URL;
 
 export const getFilesS = async (studentCode) => {
   try {
-    const response = await axios.get(`${backend_url}/User/files/${studentCode}`);
+    const response = await axios.get(`${backend_url}/User/files/${studentCode}`, {withCredentials: true});
     return {
       succes: true,
       files: response.data
-    } // tableau de fichiers avec FileName et Url
+    }
   } catch (error) {
     if (error.response) {
       return {
