@@ -37,10 +37,10 @@ namespace MyUAAcademiaB.Helper
             CreateMap<Programs, ProgramDto>();
             CreateMap<ProgramDto, Programs>();
             CreateMap<Users, UserTCDto>();
-            CreateMap<UserTCDto, Users>()
-                .ForMember(dest => dest.BirthDay, opt => opt.MapFrom(src => DateOnly.ParseExact(src.BirthDay, "yyyy-MM-dd")));
-            CreateMap<Users, UserTDDto>()
-                .ForMember(dest => dest.BirthDay, opt => opt.MapFrom(src => src.BirthDay.ToString()));
+            CreateMap<UserTCDto, Users>();
+            //    .ForMember(dest => dest.BirthDay, opt => opt.MapFrom(src => DateOnly.ParseExact(src.BirthDay, "yyyy-MM-dd")));
+            CreateMap<Users, UserTDDto>();
+            //    .ForMember(dest => dest.BirthDay, opt => opt.MapFrom(src => src.BirthDay.ToString()));
             CreateMap<UserTDDto, Users>();
             CreateMap<Users, UserV2Dto>();
             CreateMap<UserV2Dto, Users>();

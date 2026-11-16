@@ -2,6 +2,6 @@
 {
     public enum OfferType
     {
-        Permanent, FixedTerm, Temporary, Internship
+        Permanent, FixedTerm, Temporary, Internship, Seasonal, Replacement
     }
 }

@@ -65,14 +65,14 @@ namespace MyUAAcademiaB.Controllers
         {
             if (studentTocreate == null) return BadRequest(ModelState);
 
-            DateOnly parseBirthDay;
+            //DateOnly parseBirthDay;
 
-            DateOnly.TryParseExact(studentTocreate.BirthDay, "yyyy-MM-dd",
-                           CultureInfo.InvariantCulture,
-                           DateTimeStyles.None,
-                           out parseBirthDay);
+            //DateOnly.TryParseExact(studentTocreate.BirthDay, "yyyy-MM-dd",
+            //               CultureInfo.InvariantCulture,
+            //               DateTimeStyles.None,
+            //               out parseBirthDay);
 
-            var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, parseBirthDay, studentTocreate.Sexe);
+            var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, studentTocreate.BirthDay, studentTocreate.Sexe);
             var studentExist = _userInterface.StudentExists(permanentCode);
 
             if (studentExist)

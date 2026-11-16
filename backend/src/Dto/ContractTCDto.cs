@@ -1,4 +1,6 @@
-﻿namespace MyUAAcademiaB.Dto
+﻿using MyUAAcademiaB.Enums;
+
+namespace MyUAAcademiaB.Dto
 {
     public class ContractTCDto
     {
@@ -14,8 +16,8 @@
         public int MinimumWage { get; set; }
         public int NumberOfHours { get; set; }
         public DateOnly StartingDate { get; set; }
-        public string TypeOfEmployment { get; set; }
-        public string TypeOfOffer { get; set; }
-        public string WorkShift { get; set; }
+        public EmploymentType TypeOfEmployment { get; set; }
+        public OfferType TypeOfOffer { get; set; }
+        public WorkShift WorkShift { get; set; }
     }
 }

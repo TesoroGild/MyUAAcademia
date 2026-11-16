@@ -31,18 +31,19 @@ namespace MyUAAcademiaB.Controllers
         {
             if (contractToCreate == null) return BadRequest(ModelState);
 
-            string codeEmp = contractToCreate.TypeOfEmployment == "Temps plein" ? "1" : "2";
+            string codeEmp = contractToCreate.TypeOfEmployment == EmploymentType.FullTime ? "1" : "2";
 
             string codeOffer = contractToCreate.TypeOfOffer switch
             {
-                "Permanent" => "1",
-                "Temporaire" => "2",
-                "Saisonnier" => "3",
-                "Remplacement" => "4",
-                "Stage" => "5",
+                OfferType.Permanent => "1",
+                OfferType.Temporary => "2",
+                OfferType.Seasonal => "3",
+                OfferType.Replacement => "4",
+                OfferType.Internship => "5",
+                OfferType.FixedTerm => "6",
                 _ => "0"
             };
-
+            
             string codeDept = contractToCreate.Department switch
             {
                 "Danse" => "01",

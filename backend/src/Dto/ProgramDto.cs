@@ -1,4 +1,4 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -10,7 +10,7 @@ namespace MyUAAcademiaB.Dto
 
         public string Descriptions { get; set; }
 
-        public string Grade { get; set; }
+        public Grade Grade { get; set; }
 
         public string Department { get; set; }
 

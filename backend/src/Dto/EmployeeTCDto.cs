@@ -1,11 +1,13 @@
-﻿namespace MyUAAcademiaB.Dto
+﻿using MyUAAcademiaB.Enums;
+
+namespace MyUAAcademiaB.Dto
 {
     public class EmployeeTCDto
     {
         public string BirthDay { get; set; }
         public string CreatedByCode { get; set; }
         public string Email { get; set; }
-        public string EmpStatus { get; set; }
+        public LegalStatus EmpStatus { get; set; }
         public string? EndDateOfFunction { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }

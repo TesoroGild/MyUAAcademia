@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -14,9 +15,7 @@ namespace MyUAAcademiaB.Dto
 
         public string Email { get; set; }
 
-        public string UserRole { get; set; }
-
-        public int? IsActivated { get; set; }
+        public UserRole UserRole { get; set; }
 
         public string? Department { get; set; }
 
@@ -26,7 +25,7 @@ namespace MyUAAcademiaB.Dto
 
         public string? PhoneNumber { get; set; }
 
-        public DateTime BirthDay { get; set; }
+        public DateOnly BirthDay { get; set; }
 
         public int? Nas { get; set; }
 
