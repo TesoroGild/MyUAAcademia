@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Services;
 using System;
 using System.Collections.Generic;
@@ -20,16 +21,16 @@ namespace tests.Unit.Services
         public void SetEstimatedDates_SetsEnrollmentDate_ToToday()
         {
             var dto = NewDto();
-            var result = _sut.setEstimatedDates(dto, "Baccalauréat");
+            var result = _sut.setEstimatedDates(dto, Grade.Bachelor);
             result.EnrollmentDate.Should().Be(DateOnly.FromDateTime(DateTime.Now));
         }
 
         [Theory]
-        [InlineData("Doctorat", 4)]
-        [InlineData("Baccalauréat", 3)]
-        [InlineData("Master", 2)]
-        [InlineData("Certificat", 2)]
-        public void SetEstimatedDates_SetsCorrectEndDateEstimate_ByGrade(string grade, int expectedYears)
+        [InlineData(Grade.Doctorate, 4)]
+        [InlineData(Grade.Bachelor, 3)]
+        [InlineData(Grade.Master, 2)]
+        [InlineData(Grade.Certificate, 2)]
+        public void SetEstimatedDates_SetsCorrectEndDateEstimate_ByGrade(Grade grade, int expectedYears)
         {
             var dto = NewDto();
             var today = DateOnly.FromDateTime(DateTime.Now);
@@ -40,21 +41,12 @@ namespace tests.Unit.Services
         }
 
         [Fact]
-        public void SetEstimatedDates_UnknownGrade_ThrowsArgumentException()
-        {
-            // Aucun if ne matche → EndDateEstimate reste à sa valeur par défaut
-            var dto = NewDto();
-            Action act = () => _sut.setEstimatedDates(dto, "GradeInconnu");
-            act.Should().Throw<ArgumentException>().WithMessage("Grade non reconnu : GradeInconnu");
-        }
-
-        [Fact]
         public void SetEstimatedDates_ReturnsSameDto_NotANewObject()
         {
             // Vérifie que la méthode modifie et retourne le même objet
             // et non une copie — important pour éviter des bugs de référence
             var dto = NewDto();
-            var result = _sut.setEstimatedDates(dto, "Master");
+            var result = _sut.setEstimatedDates(dto, Grade.Master);
             result.Should().BeSameAs(dto);
         }
     }
