@@ -127,6 +127,7 @@ const AdmissionForm = () => {
               <option value="M">Masculin</option>
               <option value="F">Féminin</option>
               <option value="O">Autre</option>
+              <option value="-">Ne pas répondre</option>
             </select>
           </Field>
           <Field label="Date de naissance" name="birthDay" required error={errors.birthDay?.message}>
