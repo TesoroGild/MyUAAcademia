@@ -12,7 +12,7 @@ const ProtectedRoute = ({
         return <Navigate to={redirectPath} state={{ from: location }} replace/>;
     }
     
-    if (!allowedRoles.includes(user.userRole)) {
+    if (!allowedRoles.includes(user.userRole.toLowerCase())) {
         return <Navigate to="/forbidden" replace />;
     }
 
