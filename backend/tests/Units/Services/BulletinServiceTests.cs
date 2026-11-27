@@ -4,6 +4,7 @@ using MyUAAcademiaB.Interfaces;
 using AutoMapper;
 using Moq;
 using FluentAssertions;
+using MyUAAcademiaB.Enums;
 
 namespace units.Services
 {
@@ -102,32 +103,32 @@ namespace units.Services
         // sans dupliquer le code — terme métier : "parameterized tests"
 
         [Theory]
-        [InlineData(95, "A+")]
-        [InlineData(97, "A+")]
-        [InlineData(90, "A")]
-        [InlineData(85, "A-")]
-        [InlineData(82, "B+")]
-        [InlineData(78, "B")]
-        [InlineData(75, "B-")]
-        [InlineData(72, "C+")]
-        [InlineData(68, "C")]
-        [InlineData(65, "C-")]
-        [InlineData(62, "D+")]
-        [InlineData(60, "D")]
-        [InlineData(50, "D-")]
-        [InlineData(49, "E")]
-        [InlineData(0, "E")]
-        public void SetMention_ReturnsCorrectMention_ForGrade(double grade, string expectedMention)
+        [InlineData(95, Mention.APlus)]
+        [InlineData(97, Mention.APlus)]
+        [InlineData(90, Mention.A)]
+        [InlineData(85, Mention.AMinus)]
+        [InlineData(82, Mention.BPlus)]
+        [InlineData(78, Mention.B)]
+        [InlineData(75, Mention.BMinus)]
+        [InlineData(72, Mention.CPlus)]
+        [InlineData(68, Mention.C)]
+        [InlineData(65, Mention.CMinus)]
+        [InlineData(62, Mention.DPlus)]
+        [InlineData(60, Mention.D)]
+        [InlineData(50, Mention.DMinus)]
+        [InlineData(49, Mention.E)]
+        [InlineData(0, Mention.E)]
+        public void SetMention_ReturnsCorrectMention_ForGrade(double grade, Mention expectedMention)
         {
             var result = _sut.SetMention(grade);
             result.Should().Be(expectedMention);
         }
 
         [Theory]
-        [InlineData(94.9, "A")]
-        [InlineData(89.9, "A-")]
-        [InlineData(59.9, "D-")]
-        public void SetMention_HandlesBoundaryValues_Correctly(double grade, string expectedMention)
+        [InlineData(94.9, Mention.A)]
+        [InlineData(89.9, Mention.AMinus)]
+        [InlineData(59.9, Mention.DMinus)]
+        public void SetMention_HandlesBoundaryValues_Correctly(double grade, Mention expectedMention)
         {
             var result = _sut.SetMention(grade);
             result.Should().Be(expectedMention);

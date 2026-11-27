@@ -1,11 +1,5 @@
 ﻿using FluentAssertions;
 using MyUAAcademiaB.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace tests.Unit.Services
 {
     public class UserServiceTests

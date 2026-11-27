@@ -1,14 +1,14 @@
 using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using tests.Helpers;
 
 namespace integrations.Controllers
@@ -47,19 +47,23 @@ namespace integrations.Controllers
                 MinimumWage = 80000,
                 NumberOfHours = 24,
                 StartingDate = new DateOnly(2026, 5, 5),
-                TypeOfEmployment = "Temps plein",
-                TypeOfOffer = "Permanent",
-                WorkShift = "Temps partiel"
+                TypeOfEmployment = EmploymentType.FullTime,
+                TypeOfOffer = OfferType.Permanent,
+                WorkShift = WorkShift.Day
             };
 
             _contractInterfaceMock
                 .Setup(x => x.CreateContract(It.IsAny<Contracts>()))
                 .Returns(new Contracts());
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/Contract", contractDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            var response = await _client.PostAsJsonAsync("/api/Contract", contractDto, jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -69,7 +73,7 @@ namespace integrations.Controllers
         public async Task CreateContract_Returns400_WhenContractIsNull()
         {
             // Arrange
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
             var response = await _client.PostAsJsonAsync<ContractTCDto>("/api/Contract", null);
@@ -94,19 +98,23 @@ namespace integrations.Controllers
                 MinimumWage = 60000,
                 NumberOfHours = 24,
                 StartingDate = new DateOnly(2026, 6, 11),
-                TypeOfEmployment = "Temps plein",
-                TypeOfOffer = "Permanent",
-                WorkShift = "Temps partiel"
+                TypeOfEmployment = EmploymentType.FullTime,
+                TypeOfOffer = OfferType.Permanent,
+                WorkShift = WorkShift.Day
             };
 
             _contractInterfaceMock
                 .Setup(x => x.CreateContract(It.IsAny<Contracts>()))
                 .Returns((Contracts)null);
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/Contract", contractDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            var response = await _client.PostAsJsonAsync("/api/Contract", contractDto, jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
@@ -114,9 +122,9 @@ namespace integrations.Controllers
 
         //Il manque beaucoup de cas
         [Theory]
-        [InlineData("Temps plein", "1")]
-        [InlineData("Temps partiel", "2")]
-        public async Task CreateContract_GeneratesCorrectEmploymentCode(string typeOfEmployment, string expectedCode)
+        [InlineData(EmploymentType.FullTime, "1")]
+        [InlineData(EmploymentType.PartTime, "2")]
+        public async Task CreateContract_GeneratesCorrectEmploymentCode(EmploymentType typeOfEmployment, string expectedCode)
         {
             // Arrange
             Contracts capturedContract = null;
@@ -139,14 +147,18 @@ namespace integrations.Controllers
                 NumberOfHours = 24,
                 StartingDate = new DateOnly(2026, 5, 5),
                 TypeOfEmployment = typeOfEmployment,
-                TypeOfOffer = "Permanent",
-                WorkShift = "Temps partiel"
+                TypeOfOffer = OfferType.Permanent,
+                WorkShift = WorkShift.Day
             };
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            await _client.PostAsJsonAsync("/api/Contract", contractDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            await _client.PostAsJsonAsync("/api/Contract", contractDto, jsonOptions);
 
             // Assert — le code généré commence par le bon code emploi
             capturedContract.Code.Should().StartWith(expectedCode);
@@ -168,11 +180,15 @@ namespace integrations.Controllers
                 .Setup(x => x.GetContracts())
                 .Returns(contracts);
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            }; 
             var response = await _client.GetAsync("/api/Contract");
-            var result = await response.Content.ReadFromJsonAsync<List<Contracts>>();
+            var result = await response.Content.ReadFromJsonAsync<List<Contracts>>(jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -187,11 +203,16 @@ namespace integrations.Controllers
                 .Setup(x => x.GetContracts())
                 .Returns(new List<Contracts>());
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+
             var response = await _client.GetAsync("/api/Contract");
-            var result = await response.Content.ReadFromJsonAsync<List<Contracts>>();
+            var result = await response.Content.ReadFromJsonAsync<List<Contracts>>(jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);

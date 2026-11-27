@@ -1,14 +1,14 @@
 ﻿using FluentAssertions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using tests.Helpers;
 
 
@@ -18,6 +18,7 @@ namespace integration.Controllers
     {
         private readonly HttpClient _client;
         private readonly Mock<IProgramInterface> _programInterfaceMock = new();
+        private readonly Mock<IUserInterface> _userInterfaceMock = new();
         private readonly Mock<IUserProgramInterface> _userProgramInterfaceMock = new();
 
         public ProgramControllerTests(CustomWebApplicationFactory factory)
@@ -28,6 +29,7 @@ namespace integration.Controllers
                 {
                     services.AddScoped<IProgramInterface>(_ => _programInterfaceMock.Object);
                     services.AddScoped<IUserProgramInterface>(_ => _userProgramInterfaceMock.Object);
+                    services.AddScoped<IUserInterface>(_ => _userInterfaceMock.Object);
                 });
             }).CreateClient();
         }
@@ -43,12 +45,10 @@ namespace integration.Controllers
                 Title = "Nouveau Programme",
                 ProgramName = "NP",
                 Descriptions = "Lorem ipsum dolor sit amet,",
-                Grade = "Doc",
+                Grade = Grade.Doctorate,
                 Department = "Art",
                 Faculty = "Visuel",
-                EmployeeCode = "EXIST",
-                IsEnrolled = true,
-                HasFinished = false
+                EmployeeCode = "EXIST"
             };
 
             _programInterfaceMock
@@ -59,10 +59,15 @@ namespace integration.Controllers
                 .Setup(x => x.CreateProgram(It.IsAny<Programs>()))
                 .Returns(new Programs());
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto, jsonOptions);
+
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -71,7 +76,7 @@ namespace integration.Controllers
         [Fact]
         public async Task CreateProgram_Returns400_WhenBodyIsNull()
         {
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
             var response = await _client.PostAsJsonAsync<ProgramDto>("/api/Program/program", null);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
@@ -86,7 +91,7 @@ namespace integration.Controllers
                 .Setup(x => x.ProgramExist(programDto.Title))
                 .Returns(false);
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
             var response = await _client.PostAsJsonAsync("/api/Program/program", programDto);
@@ -104,21 +109,23 @@ namespace integration.Controllers
                 Title = "Ancien Programme",
                 ProgramName = "PE",
                 Descriptions = "Lorem ipsum",
-                Grade = "Bachelor",
+                Grade = Grade.Bachelor,
                 Department = "Sciences",
                 Faculty = "SVT",
-                EmployeeCode = "EXIST",
-                IsEnrolled = true,
-                HasFinished = false
+                EmployeeCode = "EXIST"
             };
 
             _programInterfaceMock
                 .Setup(x => x.ProgramExist(programDto.Title))
                 .Returns(true);
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto, jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity); // 422
@@ -133,12 +140,10 @@ namespace integration.Controllers
                 Title = "Nouveau Programme",
                 ProgramName = "NP",
                 Descriptions = "Lorem ipsum",
-                Grade = "Master",
+                Grade = Grade.Master,
                 Department = "Psychologie",
                 Faculty = "Psycho",
-                EmployeeCode = "EXIST",
-                IsEnrolled = true,
-                HasFinished = false
+                EmployeeCode = "EXIST"
             };
 
             _programInterfaceMock
@@ -149,10 +154,14 @@ namespace integration.Controllers
                 .Setup(x => x.CreateProgram(It.IsAny<Programs>()))
                 .Returns((Programs)null);
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "admin");
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto);
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+            var response = await _client.PostAsJsonAsync("/api/Program/program", programDto, jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
@@ -175,8 +184,13 @@ namespace integration.Controllers
                 .Returns(programs);
 
             // Act
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+
             var response = await _client.GetAsync("/api/Program/programs");
-            var result = await response.Content.ReadFromJsonAsync<List<ProgramDto>>();
+            var result = await response.Content.ReadFromJsonAsync<List<ProgramDto>>(jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -200,10 +214,10 @@ namespace integration.Controllers
         // ── GET /api/Program/programs/{grade} ─────────────────────────────────
 
         [Theory]
-        [InlineData("Baccalauréat")]
-        [InlineData("Master")]
-        [InlineData("Doctorat")]
-        public async Task GetProgramsByGrade_Returns200_ForValidGrade(string grade)
+        [InlineData(Grade.Bachelor)]
+        [InlineData(Grade.Master)]
+        [InlineData(Grade.Doctorate)]
+        public async Task GetProgramsByGrade_Returns200_ForValidGrade(Grade grade)
         {
             // Arrange
             _programInterfaceMock
@@ -217,19 +231,6 @@ namespace integration.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
-        [Fact]
-        public async Task GetProgramsByGrade_Returns200_WithEmptyList_WhenNoMatchingPrograms()
-        {
-            _programInterfaceMock
-                .Setup(x => x.GetProgramsByGrade("GradeInconnu"))
-                .Returns(new List<Programs>());
-
-            var response = await _client.GetAsync("/api/Program/programs/GradeInconnu");
-            var result = await response.Content.ReadFromJsonAsync<List<ProgramDto>>();
-
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            result.Should().BeEmpty();
-        }
 
         // ── GET /api/Program/{permanentcode} ──────────────────────────────────
 
@@ -237,11 +238,11 @@ namespace integration.Controllers
         public async Task GetStudentPrograms_Returns200_WithEnrollmentInfo()
         {
             // Arrange
-            var permanentCode = "DUPM151831902PF5";
+            var permanentCode = "DUPM9251200347";
 
             var userPrograms = new List<ProgEnrFinDto>
             {
-                new ProgEnrFinDto { Title = "Prog1", IsEnrolled = true, HasFinished = false }
+                new ProgEnrFinDto { Title = "Prog1", Status = ApplicationStatus.Enrolled, HasFinished = false }
             };
 
             var programs = new List<Programs>
@@ -257,16 +258,25 @@ namespace integration.Controllers
                 .Setup(x => x.GetPrograms(It.IsAny<List<string>>()))
                 .Returns(programs);
 
-            _client.DefaultRequestHeaders.Add("Test-Role", "student");
+            _userInterfaceMock.Setup(x => x.StudentExists(permanentCode)).Returns(true);
+
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Student));
+            _client.DefaultRequestHeaders.Add(TestAuthHandler.CodeHeader, permanentCode);
+
+
+            var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
 
             // Act
             var response = await _client.GetAsync($"/api/Program/{permanentCode}");
-            var result = await response.Content.ReadFromJsonAsync<List<ProgramDto>>();
+            var result = await response.Content.ReadFromJsonAsync<List<ProgramDto>>(jsonOptions);
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             result.Should().HaveCount(1);
-            result![0].IsEnrolled.Should().BeTrue();
+            result![0].Status.Should().Be(ApplicationStatus.Enrolled);
             result![0].HasFinished.Should().BeFalse();
         }
     }
