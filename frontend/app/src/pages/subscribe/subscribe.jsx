@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HiCheck, HiExclamation, HiX, HiPlus, HiTrash, HiChevronDown, HiAcademicCap } from "react-icons/hi";
 import { getAvailableCoursesS, getStudentSessionCoursesS, enrollStudentsInCoursesS } from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
+import { PROGRAM_STATUS } from "../../utils/programStatus.util";
 
 // ── Périodes d'inscription (testing) ─────────────────────────────────────────
 const today = new Date();
@@ -104,7 +105,7 @@ const Subscribe = ({ user }) => {
       // Programmes inscrits (pour le dropdown)
       const progRes = await getStudentProgramsS(user.permanentCode);
       if (progRes.success) {
-        const enrolled = progRes.programs.filter((p) => p.isEnrolled);
+        const enrolled = progRes.programs.filter((p) => p.status === PROGRAM_STATUS.Enrolled);
         setPrograms(enrolled);
         // Sélectionne le premier programme par défaut si plusieurs
         if (enrolled.length > 1) setSelectedProgram(enrolled[0]);

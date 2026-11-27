@@ -6,7 +6,7 @@ const backend_url = import.meta.env.VITE_API_URL;
 export const admissionS = async (studentToRegister) => {
     try {
         const response = await axios.post(
-            `${backend_url}/User/students`, 
+            `${backend_url}/User/student`, 
             studentToRegister
         );
         return { success: true, studentRegistered: response.data };
@@ -132,53 +132,13 @@ export const getStudentsInfosS = async () => {
   }
 }
 
-export const getStudentsNotInProgramS = async () => {
-    try {
-        const response = await axios.get(`${backend_url}/UserProgram/students-not-in-a-program`, {withCredentials: true});
-        return { success: true, studentsNotEnrolled: response.data }
-    } catch (error) {
-    if (error.response) {
-        return {
-            success: false,
-            message: error.response.data[""]?.[0] || error.response.data.title
-        };
-    }
+export const getPendingCountsS = async () => {
+  const response = await axios.get(`${backend_url}/User/pending-counts`, { withCredentials: true });
+  return response.data;
+};
 
-    return { success: false, message: "Impossible de contacter le serveur." };
-  }
-}
 
 //Update
-export const activeStudentAccountS = async (activationRequest) => {
-    try {
-        const response = await axios.put(`${backend_url}/User/students/activate`, activationRequest, {withCredentials: true});
-        return response.data;
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
 
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
-
-export const validateUserS = async (validationRequest) => {
-    try {
-        const response = await axios.put(`${backend_url}/User/validate`, validationRequest, {withCredentials: true});
-        return response.data;
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
 
 //Delete

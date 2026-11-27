@@ -2,11 +2,11 @@ import { useNavigate } from "react-router-dom";
 import { useState } from 'react'
 import uaLogo from '../../assets/img/UA_Logo2.jpg';
 import { Avatar } from "flowbite-react";
+import { gradeLabel } from "../../utils/grades.utill";
 
 const PROGRAMS = [
   {
-    grade: "Certificat",
-    label: "Certificat",
+    grade: "Certificate",
     duration: "1 an",
     description: "Formations courtes et spécialisées pour une insertion rapide.",
     icon: (
@@ -17,7 +17,6 @@ const PROGRAMS = [
   },
   {
     grade: "BTS",
-    label: "BTS",
     duration: "2 ans",
     description: "Brevet de technicien supérieur, formation professionnalisante.",
     icon: (
@@ -27,8 +26,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "Baccalauréat",
-    label: "Baccalauréat",
+    grade: "Bachelor",
     duration: "3 ans",
     description: "Socle académique fondamental, ouverture vers la recherche.",
     icon: (
@@ -39,7 +37,6 @@ const PROGRAMS = [
   },
   {
     grade: "Master",
-    label: "Master",
     duration: "5 ans",
     description: "Spécialisation avancée et préparation à l'expertise métier.",
     icon: (
@@ -49,8 +46,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "Doctorat",
-    label: "Doctorat",
+    grade: "Doctorate",
     duration: "8 ans",
     description: "Recherche de haut niveau et contribution scientifique originale.",
     icon: (
@@ -194,7 +190,7 @@ const Home = () => {
                 </span>
               </div>
               <h3 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-blue-800 transition-colors">
-                {p.label}
+                {gradeLabel(p.grade)}
               </h3>
               <p className="text-slate-500 text-sm leading-relaxed">{p.description}</p>
               <div className="mt-4 flex items-center gap-1 text-blue-700 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
@@ -291,7 +287,7 @@ const Home = () => {
                     onClick={() => navigateToGradePrograms(p.grade)}
                     className="hover:text-white transition-colors"
                   >
-                    {p.label}
+                    {gradeLabel(p.grade)}
                   </button>
                 </li>
               ))}

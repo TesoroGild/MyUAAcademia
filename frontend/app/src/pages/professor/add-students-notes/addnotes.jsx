@@ -7,6 +7,7 @@ import { RiGraduationCapFill } from "react-icons/ri";
 import { getStudentsInProgramS } from "../../../services/user.service";
 import { addNotesS } from "../../../services/bulletin.service";
 import { getProfCourseS } from "../../../services/course.service";
+import { gradeLabel } from "../../../utils/grades.utill";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const MENTION_OPTIONS = ["A+","A","A-","B+","B","B-","C+","C","C-","D+","D","E","EXE","I","S","R","*"];
@@ -92,8 +93,8 @@ const AddStudentsNotes = ({ user }) => {
 
 
   // Données dérivées
-  const grades   = [...new Set(allCourses.map((c) => c.grade ?? c.programGrade).filter(Boolean))];
-  const programs = [...new Set(allCourses.filter((c) => (c.grade??c.programGrade)===selectedGrade).map((c) => c.programTitle).filter(Boolean))];
+  const grades   = [...new Set(allCourses.map((c) => gradeLabel(c.grade) ?? c.programGrade).filter(Boolean))];
+  const programs = [...new Set(allCourses.filter((c) => (gradeLabel(c.grade)??c.programGrade)===selectedGrade).map((c) => c.programTitle).filter(Boolean))];
   const courses  = allCourses.filter((c) => c.programTitle === selectedProgram);
 
   // Navigation
@@ -202,7 +203,7 @@ const AddStudentsNotes = ({ user }) => {
                       </div>
                       <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 transition-colors">{grade}</p>
                       <p className="text-xs text-slate-400 mt-1">
-                        {[...new Set(allCourses.filter((c)=>(c.grade??c.programGrade)===grade).map((c)=>c.programTitle))].length} programme(s)
+                        {[...new Set(allCourses.filter((c)=>(gradeLabel(c.grade)??c.programGrade)===grade).map((c)=>c.programTitle))].length} programme(s)
                       </p>
                     </button>
                   ))}

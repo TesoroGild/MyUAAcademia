@@ -10,6 +10,7 @@ import { getProgramsS } from "../../../services/program.service";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
+import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -59,16 +60,6 @@ const Alert = ({ type, message, action }) => {
   );
 };
 
-const GRADES = ["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"];
-
-const GRADE_BADGE = {
-  "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-  "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-  "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-  "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-  "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-};
-
 // ── Sélecteur de programme avec recherche ─────────────────────────────────────
 const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
   const [search, setSearch]             = useState("");
@@ -76,7 +67,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
   const [selectedProgram, setSelectedProgram] = useState(null);
 
   const filtered = programs.filter((p) => {
-    const matchGrade = !gradeFilter || p.grade === gradeFilter;
+    const matchGrade = !gradeFilter || gradeLabel(p.grade) === gradeFilter;
     const matchSearch =
       !search ||
       p.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -149,7 +140,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
               >
                 Tous
               </button>
-              {GRADES.map((g) => (
+              {GRADE_KEYS.map((g) => (
                 <button
                   type="button"
                   key={g}
@@ -158,7 +149,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
                     gradeFilter === g ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"
                   }`}
                 >
-                  {g}
+                  {gradeLabel(g)}
                 </button>
               ))}
             </div>
@@ -189,8 +180,8 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                          {p.grade}
+                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[gradeLabel(p.grade)] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
+                          {gradeLabel(p.grade)}
                         </span>
                         <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                       </div>

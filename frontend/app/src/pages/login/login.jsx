@@ -3,10 +3,19 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Toast, ToastToggle } from "flowbite-react";
 import { HiExclamation, HiEye, HiEyeOff, HiX } from "react-icons/hi";
 import { employeeLogin, userLogin } from "../../services/auth.service";
+import { ADMIN_ROLES } from "../../utils/roles";
 import uaLogo from '../../assets/img/UA_Logo2.jpg';
 import { Avatar } from "flowbite-react";
 
 const CONFIG = {
+  // employee
+  demo: [
+    { label: "Directeur", code: "DEMO_CODE_1", pwd: "DemoPassword1!" },
+    { label: "Professeur", code: "DEMO_CODE_2", pwd: "DemoPassword2!" },
+  ],
+  // student
+  demo: [{ label: "Étudiant démo", code: "DEMO_PERMANENT_CODE", pwd: "DemoPassword3!" }],
+
   employee: {
     title: "Espace Employé",
     subtitle: "Connectez-vous avec votre code employé.",
@@ -15,12 +24,10 @@ const CONFIG = {
     codeHint: "Votre code vous a été fourni par l'administration.",
     loginFn: employeeLogin,
     roleRedirects: {
-      admin: "/adminspace",
-      director: "/adminspace",
       default: "/professorspace",
     },
-    setCoKey: "employee", // pour savoir quel setter appeler
   },
+
   student: {
     title: "Espace Étudiant",
     subtitle: "Connectez-vous avec votre matricule étudiant.",
@@ -31,16 +38,15 @@ const CONFIG = {
     roleRedirects: {
       default: "/studentspace",
     },
-    setCoKey: "student",
   },
 };
 
-function Login({ type, setUser }) {
+function Login({ type, onLogin }) {
   const config = CONFIG[type];
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [form, setForm] = useState({ code: "", pwd: "" });
+  const [form, setForm] = useState({ code: location.state?.code ?? "", pwd: "" });
   const [codeFocused, setCodeFocused] = useState(false);
   const [pwdFocused, setPwdFocused] = useState(false);
   const [errorToast, setErrorToast] = useState({ show: false, message: "" });
@@ -53,7 +59,7 @@ function Login({ type, setUser }) {
     setTimeout(() => setErrorToast({ show: false, message: "" }), 5000);
   };
 
-  const onLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
@@ -62,21 +68,16 @@ function Login({ type, setUser }) {
       const result = await config.loginFn(payload);
 
       if (result.success) {
-        const user = result.userConnected;
-        setUser((prev) => ({ ...prev, ...user }));
-
-        localStorage.setItem("justLoggedIn", true);
-        localStorage.setItem("userRole", user.userRole);
-        localStorage.setItem("user", JSON.stringify(user));
-
-        const role = user.userRole.toLowerCase();
-        const redirect = config.roleRedirects[role] ?? config.roleRedirects.default;
+        onLogin(result.userConnected);
+        const role = result.userConnected.userRole.toLowerCase();
+        const redirect = ADMIN_ROLES.includes(role) ? "/adminspace" : config.roleRedirects.default;
         const from = location.state?.from?.pathname || redirect;
         navigate(from, { replace: true });
       } else {
         showError(result.message);
       }
-    } catch {
+    } catch (e) {
+      console.error(e);
       setWarnToast(true);
       setTimeout(() => setWarnToast(false), 5000);
     } finally {
@@ -134,7 +135,7 @@ function Login({ type, setUser }) {
         </div>
 
         {/* Form */}
-        <form onSubmit={onLogin} className="flex flex-col gap-5">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
 
           {/* Code */}
           <div className="flex flex-col gap-1.5">
@@ -209,6 +210,19 @@ function Login({ type, setUser }) {
             )}
           </button>
         </form>
+
+        <div className="mt-6 border border-dashed border-slate-300 rounded-xl p-4 bg-slate-50">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Comptes de démonstration</p>
+          {config.demo.map((d) => (
+            <button key={d.code} type="button"
+              onClick={() => setForm({ code: d.code, pwd: d.pwd })}
+              className="w-full flex items-center justify-between text-left text-xs text-slate-600 hover:text-blue-800 py-1.5">
+              <span>{d.label}</span>
+              <span className="font-mono text-slate-400">{d.code}</span>
+            </button>
+          ))}
+          <p className="text-xs text-slate-400 mt-2">Cliquez pour remplir. Ces comptes sont en lecture seule.</p>
+        </div>
 
         {/* Back */}
         <button onClick={handleForgotPassword}

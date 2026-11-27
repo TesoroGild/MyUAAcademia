@@ -5,14 +5,7 @@ import { HiCheck, HiExclamation, HiX, HiSearch, HiPlus } from "react-icons/hi";
 import { getProgramStudentsS } from "../../../services/user.service";
 import { enrollStudentsInCoursesS, getProgramSessionCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
-
-// const GRADE_BADGE = {
-//   "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-//   "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-//   "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-//   "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-//   "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-// };
+import { gradeLabel } from "../../../utils/grades.utill";
 
 const Alert = ({ type, message }) => {
   const s = { success: "bg-green-50 border-green-200 text-green-700", error: "bg-red-50 border-red-200 text-red-700", warning: "bg-amber-50 border-amber-200 text-amber-700" }[type];
@@ -159,7 +152,7 @@ const CourseEnrollment = ({ user }) => {
                         className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${!programGradeFilter ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
                         Tous
                       </button>
-                      {[...new Set(programs.map((p) => p.grade).filter(Boolean))].map((g) => (
+                      {[...new Set(programs.map((p) => gradeLabel(p.grade)).filter(Boolean))].map((g) => (
                         <button type="button" key={g} onClick={() => setProgramGradeFilter(programGradeFilter === g ? "" : g)}
                           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${programGradeFilter === g ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
                           {g}
@@ -177,14 +170,14 @@ const CourseEnrollment = ({ user }) => {
                 {/* Liste */}
                     <div className="border border-slate-200 rounded-xl overflow-hidden max-h-48 overflow-y-auto">
                       {programs
-                        .filter((p) => (!programGradeFilter || p.grade === programGradeFilter) &&
+                        .filter((p) => (!programGradeFilter || gradeLabel(p.grade) === programGradeFilter) &&
                           (!programSearch || p.title.toLowerCase().includes(programSearch.toLowerCase()) || p.programName.toLowerCase().includes(programSearch.toLowerCase())))
                         .map((p) => (
                           <button type="button" key={p.title} onClick={() => handleProgramChange(p.title)}
                             className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left border-b border-slate-50 last:border-0 hover:bg-blue-50 transition-colors">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold border px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border-slate-200 shrink-0">{p.grade}</span>
+                                <span className="text-xs font-semibold border px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border-slate-200 shrink-0">{gradeLabel(p.grade)}</span>
                                 <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                               </div>
                               <p className="text-xs text-slate-400 mt-0.5 truncate">{p.programName}</p>

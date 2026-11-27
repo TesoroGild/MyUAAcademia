@@ -1,6 +1,6 @@
-import emailjs from "@emailjs/browser";
+//import emailjs from "@emailjs/browser";
 import {
-  HiCheck, HiExclamation, HiX, HiFire, HiOutlineDownload, HiOutlinePencilAlt, HiOutlineQuestionMarkCircle,
+  HiCheck, HiExclamation, HiX, HiOutlineDownload, HiOutlinePencilAlt, HiOutlineQuestionMarkCircle,
 } from "react-icons/hi";
 import logo from "../../../assets/img/UA_Logo.png";
 import userPicture from "../../../assets/img/User_Icon.png";
@@ -10,8 +10,12 @@ import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Avatar, Tooltip, Toast, ToastToggle } from "flowbite-react";
 import { getStudentS } from "../../../services/user.service";
 import { downloadStudentFileS, getFilesS } from "../../../services/files.service";
-import { getStudentProgramsS, registerToAProgramS } from "../../../services/program.service";
+import { getStudentProgramsS, reviewApplicationsS } from "../../../services/program.service";
 import { update } from "../../../services/profile.service";
+import StatusBadge from "../../../components/statusBadge";
+import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
+import { ADMIN_ROLES } from "../../../utils/roles.util";
+import { gradeLabel } from "../../../utils/grades.utill";
 
 const your_service_id = import.meta.env.VITE_YOUR_SERVICE_ID;
 const your_template_id = import.meta.env.VITE_YOUR_TEMPLATE_ID;
@@ -77,7 +81,9 @@ const StudentDetails = ({ user }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const userToDisplay = location.state?.userInProcess;
-  const isAdmin = user?.userRole?.toLowerCase() === "admin" || user?.userRole?.toLowerCase() === "director";
+  const isAdmin = ADMIN_ROLES.includes(user?.userRole?.toLowerCase());
+  const isStudent  = user?.userRole?.toLowerCase() === "student";
+  const targetCode = isStudent ? user.permanentCode : permanentcode;
 
   const [student, setStudent] = useState({
     firstName: "", lastName: "", sexe: "", userRole: "",
@@ -86,8 +92,7 @@ const StudentDetails = ({ user }) => {
     professionalEmail: "", nationality: "", streetAddress: "",
   });
   const [files, setFiles] = useState([]);
-  const [programsEnrolled, setProgramsEnrolled] = useState([]);
-  const [programsNotEnrolled, setProgramsNotEnrolled] = useState([]);
+  const [programs, setPrograms] = useState([]);
   const [decisions, setDecisions] = useState({});
   const [openModal, setOpenModal] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
@@ -100,33 +105,28 @@ const StudentDetails = ({ user }) => {
     setTimeout(() => setToasts((t) => ({ ...t, [type]: false })), 5000);
   };
 
-  const getStudentPrograms = useCallback(async () => {
+  const loadPrograms = useCallback(async () => {
     try {
-      const result = await getStudentProgramsS(permanentcode);
-      if (result.success) {
-        const enrolled = [], notEnrolled = [];
-        result.programs.forEach((p) => {
-          if (p.isEnrolled) enrolled.push(p);
-          else if (!p.hasFinished) notEnrolled.push({ ...p, isEnrolled: null });
-        });
-        setProgramsEnrolled(enrolled);
-        setProgramsNotEnrolled(notEnrolled);
-      }
+      const result = await getStudentProgramsS(targetCode);
+      if (result.success) setPrograms(result.programs);
     } catch (e) { console.error(e); }
-  }, [permanentcode])
+  }, [targetCode]);
 
   useEffect(() => {
-    const getStudent = async () => {
-      try { 
-        setStudent(await getStudentS(permanentcode)); 
-      } catch (e) { 
-        console.error(e); 
+    const getStudent = async (code) => {
+      if (!code) return;
+      
+      try {
+        const student = await getStudentS(code);
+        setStudent(student);
+      } catch (error) {
+        console.error(error.response?.data?.[""]?.[0] || error.response?.data?.message || "Erreur lors du chargement de l'étudiant");
       }
     };
 
     const getFiles = async () => {
       try {
-      const response = await getFilesS(permanentcode);
+      const response = await getFilesS(targetCode);
        setFiles(response.files);
       } catch {
         setWarnToast(true);
@@ -135,14 +135,14 @@ const StudentDetails = ({ user }) => {
     };
 
     if (userToDisplay) setStudent(userToDisplay); 
-    else getStudent();
+    else getStudent(targetCode);
     getFiles();
-    getStudentPrograms();
-  }, [getStudentPrograms, permanentcode, userToDisplay]);
+    loadPrograms();
+  }, [loadPrograms, targetCode, userToDisplay]);
 
   const downloadStudentFile = async (fileName) => {
     try {
-      const result = await downloadStudentFileS(student.permanentCode, fileName);
+      const result = await downloadStudentFileS(targetCode, fileName);
       if (result.success) {
         const url = window.URL.createObjectURL(new Blob([result.studentFile]));
         const link = document.createElement("a");
@@ -155,23 +155,8 @@ const StudentDetails = ({ user }) => {
     } catch (e) { console.error(e); }
   };
 
-  const registerToAProgram = async () => {
-    const finalDecisions = programsNotEnrolled.map((p) => ({ title: p.title, isAccepted: p.isEnrolled }));
-    try {
-      const result = await registerToAProgramS({ permanentCode: permanentcode, finalDecisions });
-      if (result.success) {
-        showToast("success");
-        getStudentPrograms();
-        const accepted = finalDecisions.filter((d) => d.isAccepted).map((d) => d.title).join(", ") + ".";
-        if (accepted.trim().length > 1) sendUserCredentialsEmail(accepted);
-      } else {
-        showToast("error", result.message);
-      }
-    } catch { showToast("warning"); }
-  };
-
   const initUpdForm = () => {
-    setProfileModForm({ permanentCode: student.permanentCode, phoneNumber: student.phoneNumber || "", nas: student.nas || "", pwd: "" });
+    setProfileModForm({ permanentCode: targetCode, phoneNumber: student.phoneNumber || "", nas: student.nas || "", pwd: "" });
     setOpenModal(true);
   };
 
@@ -180,7 +165,7 @@ const StudentDetails = ({ user }) => {
   const updateProfile = async (e) => {
     e.preventDefault();
     try {
-      const modified = await update({ permanentCode: student.permanentCode, phoneNumber: profileModForm.phoneNumber, nas: profileModForm.nas, pwd: profileModForm.pwd });
+      const modified = await update({ permanentCode: targetCode, phoneNumber: profileModForm.phoneNumber, nas: profileModForm.nas, pwd: profileModForm.pwd });
       if (modified) { setOpenModal(false); setStudent((s) => ({ ...s, ...modified })); }
       else setShowAlert(true);
     } catch (e) { console.error(e); }
@@ -189,7 +174,7 @@ const StudentDetails = ({ user }) => {
   const sendUserCredentialsEmail = (progsAccepted) => {
     emailjs.send(your_service_id, your_template_id, {
       email: "qwerty01@yopmail.com",
-      permanentCode: student.permanentCode,
+      permanentCode: targetCode,
       pwd: "motDePasseSecret",
       lastName: student.lastName,
       firstName: student.firstName,
@@ -198,7 +183,7 @@ const StudentDetails = ({ user }) => {
     }, your_public_key).catch(console.error);
   };
 
-  if (!student.permanentCode) {
+  if (!targetCode) {
     return (
       <div className="flex h-screen bg-slate-50">
         <Sidebar user={user} profilePic={userPicture} />
@@ -206,6 +191,29 @@ const StudentDetails = ({ user }) => {
       </div>
     );
   }
+
+  const pending = programs.filter((p) => p.status === PROGRAM_STATUS.Pending);
+
+  const decide = (title, status) =>
+    setDecisions((d) => ({ ...d, [title]: status }));   // plus de mutation de l'objet
+
+  const acceptAll = () =>
+    setDecisions(Object.fromEntries(pending.map((p) => [p.title, PROGRAM_STATUS.Accepted])));
+
+  const submitDecisions = async () => {
+    const payload = Object.entries(decisions).map(([title, status]) => ({ title, status }));
+    if (payload.length === 0) return;
+    try {
+      const result = await reviewApplicationsS({ permanentCode: targetCode, decisions: payload });
+      if (result.success) {
+        showToast("success");
+        setDecisions({});
+        loadPrograms();
+      } else {
+        showToast("error", result.message);
+      }
+    } catch { showToast("warning"); }
+  };
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -216,7 +224,7 @@ const StudentDetails = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
           <div>
             <p className="text-sm font-semibold text-slate-900">{student.firstName} {student.lastName}</p>
-            <p className="text-xs text-slate-400">{student.permanentCode}</p>
+            <p className="text-xs text-slate-400">{targetCode}</p>
           </div>
           <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
             <HiOutlinePencilAlt className="w-4 h-4" />
@@ -265,7 +273,7 @@ const StudentDetails = ({ user }) => {
                 <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
                   <InfoRow label="Nom" value={student.lastName} />
                   <InfoRow label="Prénom" value={student.firstName} />
-                  <InfoRow label="Code permanent" value={student.permanentCode} />
+                  <InfoRow label="Code permanent" value={targetCode} />
                   <InfoRow label="Date de naissance" value={student.birthDay} />
                   <InfoRow label="Sexe" value={student.sexe} />
                   <InfoRow label="Nationalité" value={student.nationality} />
@@ -302,7 +310,7 @@ const StudentDetails = ({ user }) => {
               <div className="border-t border-slate-100 px-6 py-3 bg-slate-50 flex justify-between items-center">
                 <span className="text-xs text-slate-400">Session en cours</span>
                 <button
-                  onClick={() => navigate("/bulletin", { state: { studentToShow: student.permanentCode } })}
+                  onClick={() => navigate("/bulletin", { state: { studentToShow: targetCode } })}
                   className="text-xs font-medium text-blue-700 hover:underline"
                 >
                   Voir le bulletin →
@@ -311,83 +319,69 @@ const StudentDetails = ({ user }) => {
             </div>
           </section>
 
-          {/* ── Programmes inscrits ── */}
-          {programsEnrolled.length > 0 && (
+          {programs.length > 0 && (
             <section>
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Programmes en cours d&apos;obtention</h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {programsEnrolled.map((p) => (
-                  <div key={p.title} className="bg-white border border-green-200 rounded-xl p-5">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-7 h-7 rounded-full bg-green-100 flex items-center justify-center">
-                        <HiFire className="w-4 h-4 text-green-600" />
-                      </div>
-                      <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-100 px-2 py-0.5 rounded-full">En cours</span>
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900">{p.title}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{p.programName}</p>
-                    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
-                      <InfoRow label="Niveau" value={p.grade} />
-                      <InfoRow label="Faculté" value={p.faculty} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* ── Inscriptions à valider (admin seulement) ── */}
-          {isAdmin && programsNotEnrolled.length > 0 && (
-            <section>
-              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Inscriptions à valider</h2>
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Candidatures</h2>
               <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-4">
 
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {programsNotEnrolled.map((program) => (
-                    <div key={program.title} className={`border rounded-xl p-4 transition-colors ${
-                      decisions[program.title] === true  ? "border-green-300 bg-green-50" :
-                      decisions[program.title] === false ? "border-red-300 bg-red-50" :
-                      "border-slate-200 bg-slate-50"
-                    }`}>
-                      <p className="text-sm font-semibold text-slate-900">{program.title}</p>
-                      <p className="text-xs text-slate-500 mb-1">{program.programName}</p>
-                      <div className="grid grid-cols-2 gap-2 mb-4">
-                        <InfoRow label="Niveau" value={program.grade} />
-                        <InfoRow label="Faculté" value={program.faculty} />
+                  {programs.map((p) => {
+                    const isPending = p.status === PROGRAM_STATUS.Pending;
+                    const choice    = decisions[p.title];
+                    return (
+                      <div key={p.title} className={`border rounded-xl p-4 transition-colors ${
+                        choice === PROGRAM_STATUS.Accepted ? "border-blue-300 bg-blue-50" :
+                        choice === PROGRAM_STATUS.Refused  ? "border-red-300 bg-red-50" :
+                        "border-slate-200 bg-slate-50"
+                      }`}>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <p className="text-sm font-semibold text-slate-900">{p.title}</p>
+                          <StatusBadge status={choice ?? p.status} />
+                        </div>
+                        <p className="text-xs text-slate-500 mb-1">{p.programName}</p>
+                        <div className="grid grid-cols-2 gap-2 mb-3">
+                          <InfoRow label="Niveau"  value={gradeLabel(p.grade)} />
+                          <InfoRow label="Faculté" value={p.faculty} />
+                        </div>
+
+                        {p.status === PROGRAM_STATUS.Refused && p.refusalReason && (
+                          <p className="text-xs text-red-600 mb-2">Motif : {p.refusalReason}</p>
+                        )}
+
+                        {/* Boutons de décision : admin uniquement, candidature en attente uniquement */}
+                        {isAdmin && isPending && (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => decide(p.title, PROGRAM_STATUS.Refused)}
+                              className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                                choice === PROGRAM_STATUS.Refused ? "bg-red-500 text-white border-red-500" : "bg-white text-slate-500 border-slate-200 hover:border-red-300"
+                              }`}
+                            >
+                              <HiX className="w-4 h-4" /> Refuser
+                            </button>
+                            <button
+                              onClick={() => decide(p.title, PROGRAM_STATUS.Accepted)}
+                              className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                                choice === PROGRAM_STATUS.Accepted ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200 hover:border-blue-300"
+                              }`}
+                            >
+                              <HiCheck className="w-4 h-4" /> Accepter
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => { program.isEnrolled = false; setDecisions((d) => ({ ...d, [program.title]: false })); }}
-                          className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
-                            decisions[program.title] === false ? "bg-red-500 text-white border-red-500" : "bg-white text-slate-500 border-slate-200 hover:border-red-300"
-                          }`}
-                        >
-                          <HiX className="w-4 h-4" /> Refuser
-                        </button>
-                        <button
-                          onClick={() => { program.isEnrolled = true; setDecisions((d) => ({ ...d, [program.title]: true })); }}
-                          className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
-                            decisions[program.title] === true ? "bg-green-500 text-white border-green-500" : "bg-white text-slate-500 border-slate-200 hover:border-green-300"
-                          }`}
-                        >
-                          <HiCheck className="w-4 h-4" /> Accepter
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
-                {/* Fichiers */}
-                {files.length > 0 && (
+                {/* Documents : admin uniquement (ils appartiennent à l'étudiant, pas au programme) */}
+                {isAdmin && files.length > 0 && (
                   <div className="border border-slate-200 rounded-xl p-4">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Documents joints</p>
                     <div className="flex flex-col gap-2">
                       {files.map((file) => (
-                        <button
-                          key={file.fileName}
-                          onClick={() => downloadStudentFile(file.fileName)}
-                          className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors"
-                        >
+                        <button key={file.fileName} onClick={() => downloadStudentFile(file.fileName)}
+                          className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors">
                           <HiOutlineDownload className="w-4 h-4 shrink-0" />
                           {file.fileName}
                         </button>
@@ -396,17 +390,27 @@ const StudentDetails = ({ user }) => {
                   </div>
                 )}
 
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    onClick={registerToAProgram}
-                    className="bg-blue-800 hover:bg-blue-900 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
-                  >
-                    Confirmer les décisions
-                  </button>
-                  {toasts.success  && <span className="text-xs text-green-700">Programme(s) mis à jour.</span>}
-                  {toasts.warning  && <span className="text-xs text-orange-600">Impossible de contacter le serveur.</span>}
-                  {toasts.error    && <span className="text-xs text-red-600">{toasts.errorMsg}</span>}
-                </div>
+                {/* Actions admin */}
+                {isAdmin && pending.length > 0 && (
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      onClick={submitDecisions}
+                      disabled={Object.keys(decisions).length === 0}
+                      className="bg-blue-800 hover:bg-blue-900 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+                    >
+                      Confirmer les décisions
+                    </button>
+                    {pending.length > 1 && (
+                      <button onClick={acceptAll}
+                        className="text-sm font-medium text-blue-700 border border-blue-200 hover:border-blue-400 px-4 py-2.5 rounded-lg transition-colors">
+                        Tout accepter
+                      </button>
+                    )}
+                    {toasts.success && <span className="text-xs text-green-700">Décisions enregistrées.</span>}
+                    {toasts.warning && <span className="text-xs text-orange-600">Impossible de contacter le serveur.</span>}
+                    {toasts.error   && <span className="text-xs text-red-600">{toasts.errorMsg}</span>}
+                  </div>
+                )}
               </div>
             </section>
           )}

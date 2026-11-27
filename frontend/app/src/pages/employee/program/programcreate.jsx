@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { HiCheck, HiPencil, HiTrash, HiPlus, HiX, HiExclamation } from "react-icons/hi";
 import { createProgramS, getProgramsS } from "../../../services/program.service";
+import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 
 // ── Options formulaire ────────────────────────────────────────────────────────
-const GRADES = ["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"];
 const DEPARTMENTS = [
   "Art visuel et médiatique", "Enseignement", "Informatique",
   "Mathématiques", "Ressources Humaines",
@@ -118,14 +118,6 @@ const ProgramCreate = ({ user }) => {
     }
   };
 
-  const GRADE_BADGE = {
-    "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-    "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-    "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-    "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-    "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-  };
-
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={adminPicture} />
@@ -174,8 +166,8 @@ const ProgramCreate = ({ user }) => {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                          {p.grade}
+                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[gradeLabel(p.grade)] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
+                          {gradeLabel(p.grade)}
                         </span>
                         <p className="text-sm font-semibold text-slate-900 truncate">{p.title}</p>
                       </div>
@@ -258,7 +250,7 @@ const ProgramCreate = ({ user }) => {
                     <Field label="Niveau d'étude" error={errors.grade?.message}>
                       <select className={inputCls} {...register("grade", { required: "Le niveau est requis." })}>
                         <option value="" disabled>Sélectionner</option>
-                        {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+                        {GRADE_KEYS.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
                       </select>
                     </Field>
 

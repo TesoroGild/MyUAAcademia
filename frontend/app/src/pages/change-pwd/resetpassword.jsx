@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { HiCheck, HiX, HiExclamation, HiEye, HiEyeOff, HiArrowLeft } from "react-icons/hi";
 import { verifyUserForResetS, verifyUser1ForResetS, modifyPasswordS, modifyPassword1S } from "../../services/auth.service";
-import { RULES, getStrength } from "../../utils/password.util";
+import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/passwordRules";
 
 const PwdInput = ({ id, value, onChange, placeholder, borderClass }) => {
   const [show, setShow] = useState(false);
@@ -31,7 +31,10 @@ const ResetPassword = ({user}) => {
   const navigate = useNavigate();
   const isConnected = !!user;
   const [searchParams] = useSearchParams();
-  const role = searchParams.get("role");
+  // Connecté : le rôle vient de la session (pas de ?role= dans l'URL)
+  const role = isConnected
+    ? (user.userRole?.toLowerCase() === "student" ? "student" : "employee")
+    : searchParams.get("role");
 
   // Étapes : "identify" → "reset" → "success"
   const [step, setStep]                       = useState(isConnected ? "reset" : "identify");
@@ -46,8 +49,8 @@ const ResetPassword = ({user}) => {
   const [loginRoute, setLoginRoute]           = useState("/login/employee");
 
   const passwordsMatch = newPassword !== "" && newPassword === confirmPassword;
-  const allRulesPassed = RULES.every((r) => r.test(newPassword));
-  const strength       = newPassword ? getStrength(newPassword) : null;
+  const allRulesPassed = allPasswordRulesPassed(newPassword);
+  const strength       = newPassword ? getPasswordStrength(newPassword) : null;
 
   const confirmBorderClass =
     confirmPassword === "" ? "border-slate-300" :
@@ -86,7 +89,8 @@ const ResetPassword = ({user}) => {
       } else {
         showAlert("error", res.message);
       }
-    } catch {
+    } catch (e) {
+      console.error(e);
       showAlert("warning", "Impossible de contacter le serveur.");
     } finally {
       setIsLoading(false);
@@ -102,8 +106,7 @@ const ResetPassword = ({user}) => {
     setIsLoading(true);
     try {
       const userResetCred = {
-        userCode: userCode, 
-        currentPwd: "", 
+        userCode: isConnected ? (user.permanentCode ?? user.userCode) : userCode,
         newPwd: newPassword 
       }
       let res;
@@ -257,7 +260,7 @@ const ResetPassword = ({user}) => {
               </label>
               <PwdInput id="newPassword" value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Choisissez un mot de passe sécurisé"
+                placeholder={`Au moins ${MIN_PASSWORD_LENGTH} caractères`}
                 borderClass="border-slate-300"
               />
               {newPassword && (
@@ -270,7 +273,7 @@ const ResetPassword = ({user}) => {
                     <div className={`h-1.5 rounded-full transition-all ${strength.color} ${strength.width}`}/>
                   </div>
                   <div className="flex flex-col gap-1">
-                    {RULES.map((rule) => {
+                    {PASSWORD_RULES.map((rule) => {
                       const ok = rule.test(newPassword);
                       return (
                         <div key={rule.id} className={`flex items-center gap-1.5 text-xs ${ok ? "text-green-700" : "text-slate-400"}`}>

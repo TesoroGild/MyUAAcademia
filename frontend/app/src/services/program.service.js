@@ -21,7 +21,7 @@ export const createProgramS = async (programToCreate) => {
 
 export const programRegistrationS = async (requestParams) => {
     try {
-        const response = await axios.post(`${backend_url}/UserProgram/register-student`, requestParams, {withCredentials: true});
+        const response = await axios.post(`${backend_url}/UserProgram/employee-register-student`, requestParams, {withCredentials: true});
         return response.data;
     } catch (error) {
         if (error.response) {
@@ -34,6 +34,22 @@ export const programRegistrationS = async (requestParams) => {
         return { success: false, message: "Impossible de contacter le serveur" };
     }
 }
+
+export const respondToApplicationsS = async (payload) => {
+  const response = await axios.post("/Program/applications/respond", payload, { withCredentials: true });
+  return response.data;
+};
+
+export const applyToProgramsS = async (titles) => {
+  const res = await axios.post("/Program/applications/apply", { titles }, { withCredentials: true });
+  return res.data;
+};
+
+export const createApplicationsForStudentS = async ({ permanentCode, titles }) => {
+  const res = await axios.post("/Program/applications/create-for-student", { permanentCode, titles }, { withCredentials: true });
+  return res.data;
+};
+
 
 //Read
 export const getProgramsS = async () => {
@@ -90,26 +106,17 @@ export const getStudentProgramsS = async (permanentcode) => {
     }
 }
 
+export const getMyApplicationsS = async () => {
+  const response = await axios.get(`${backend_url}"/Program/applications/me`, { withCredentials: true });
+  return response.data; // { success, programs: [...] }
+};
+
 
 //Update
-export const registerToAProgramS = async (requestParams) => {
-    try {
-        const response = await axios.put(`${backend_url}/UserProgram/programs-admitted`, requestParams, {withCredentials: true});
-        return {
-            success: true, 
-            isEnrolleed: response.data
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
+export const reviewApplicationsS = async (payload) => {
+  const response = await axios.post(`${backend_url}/UserProgram/applications/review`, payload, { withCredentials: true });
+  return response.data;
+};
 
 
 //Delete

@@ -1,7 +1,9 @@
-import { useState, useEffect } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import ApplyPrograms from "./pages/student/choice/apply.jsx";
+import { ADMIN_ROLES } from "./utils/roles.js";
 
 // ── Public ────────────────────────────────────────────────────────────────────
 import Home             from "./pages/home/home.jsx";
@@ -27,6 +29,7 @@ import PaymentCourse    from "./pages/payment/paymentcourse.jsx";
 import Progress         from "./pages/progress/progress";
 import Subscribe        from "./pages/subscribe/subscribe";
 import StudentDetails   from "./pages/student/details/details.jsx";
+import ProgramChoice    from "./pages/student/choice/choice.jsx";
 
 // ── Professor ─────────────────────────────────────────────────────────────────
 import ProfessorSpace   from "./pages/space/professorspace.jsx";
@@ -54,50 +57,60 @@ import ContractCreate   from "./pages/employee/contract/contract.jsx";
 
 import { getUserBySessionS } from "./services/auth.service.js";
 
+const readStoredUser = () => {
+  try { return JSON.parse(localStorage.getItem("user")); } catch { return null; }
+};
+
 const App = () => {
-  const navigate = useNavigate();
+  const [user, setUser] = useState(readStoredUser);
+  const [demoBlocked, setDemoBlocked] = useState(false);
+  
+  const saveUser = useCallback((u) => {
+    setUser(u);
+    localStorage.setItem("user", JSON.stringify(u));
+    localStorage.setItem("userRole", u.userRole);
+    localStorage.setItem("justLoggedIn", "true");
+  }, []);
 
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem("user");
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
+  const refreshUser = useCallback(async () => {
+    const response = await getUserBySessionS();
+    if (response.success) saveUser(response.userConnected);
+    return response.success;
+  }, [saveUser]);
 
-  useEffect(() => { 
-    const getUserBySession = async () => {
+  useEffect(() => {
+    if (!localStorage.getItem("user")) return;
+    const validate = async () => {
       try {
-        const justLoggedIn = localStorage.getItem("justLoggedIn");
-        const userRole     = localStorage.getItem("userRole");
-        const stored = localStorage.getItem("user");
-        if (!justLoggedIn) return;
-  
-        if (stored) {
-          setUser(JSON.parse(stored));
-          return;
+        const response = await getUserBySessionS();
+        if (response.success) {
+          saveUser(response.userConnected);
         } else {
-          const response = await getUserBySessionS();
-    
-          if (response.success) {
-            setUser(response.userConnected);
-            localStorage.setItem("user", JSON.stringify(response.userConnected));
-          } else {
-            localStorage.clear();
-            const role = userRole?.toLowerCase();
-            if (role === "student") navigate("/login/user");
-            else navigate("/login/employee");
-          }
+          localStorage.clear();
+          setUser(null);
         }
-  
       } catch (error) {
         console.error(error);
       }
     };
+    validate();
+  }, [saveUser]);
 
-    getUserBySession(); 
-  }, [navigate]);
+  useEffect(() => {
+    const show = () => { setDemoBlocked(true); setTimeout(() => setDemoBlocked(false), 5000); };
+    window.addEventListener("demo-blocked", show);
+    return () => window.removeEventListener("demo-blocked", show);
+  }, []);
 
 
   return (
     <div>
+      {demoBlocked && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl px-5 py-3 text-sm shadow-md">
+          Compte de démonstration : cette action est désactivée.
+        </div>
+      )}
+
       <Routes>
 
         {/* ── Public ── */}
@@ -109,21 +122,12 @@ const App = () => {
         <Route path="/admission/payment"  element={<PaymentAdmission />} />
         <Route path="/admission/verify"   element={<AdmissionVerify />} />
         <Route path="/contact"            element={<Contact />} />
-        <Route path="/login/user"         element={<Login type="student" setUser={setUser} />} />
-        <Route path="/login/employee"     element={<Login type="employee" setUser={setUser} />} />
+        <Route path="/login/user"         element={<Login type="student"  onLogin={saveUser} />} />
+        <Route path="/login/employee"     element={<Login type="employee" onLogin={saveUser} />} />
         <Route path="/forbidden"          element={<Forbidden />} />
 
         {/* ── Users ── */}
         <Route path="/resetpwd"  element={<ResetPassword user={user} />} />
-
-        {/* ── Student & Admin ── */}
-        <Route element={<ProtectedRoute 
-            allowedRoles={["admin", "student", "director"]}
-            redirectPath="/login/user"
-          />} 
-        >
-          <Route path="/student/:permanentcode" element={<StudentDetails user={user} />} />
-        </Route>
 
         {/* ── Student ── */}
         <Route element={<ProtectedRoute 
@@ -134,10 +138,13 @@ const App = () => {
           <Route path="/studentspace"           element={<StudentSpace user={user} />} />
           <Route path="/bill/courses"           element={<Bill user={user} />} />
           <Route path="/bulletin"               element={<Bulletin user={user} />} />
-          <Route path="/StudentPlanning"               element={<StudentPlanning user={user} />} />
+          <Route path="/StudentPlanning"        element={<StudentPlanning user={user} />} />
           <Route path="/payment/courses"        element={<PaymentCourse user={user} />} />
           <Route path="/progress"               element={<Progress user={user} />} />
           <Route path="/subscribe"              element={<Subscribe user={user} />} />
+          <Route path="/applications"           element={<ProgramChoice user={user} refreshUser={refreshUser} />} />
+          <Route path="/applications/apply"     element={<ApplyPrograms user={user} refreshUser={refreshUser} />} />
+          <Route path="/student/:permanentcode" element={<StudentDetails user={user} />} />
         </Route>
 
         {/* ── Employees ── */}
@@ -182,6 +189,7 @@ const App = () => {
           <Route path="/employee/student/course"        element={<Course          user={user} />} />
           <Route path="/employee/student/inscription"   element={<Inscription     user={user} />} />
           <Route path="/employee/contracts"             element={<ContractCreate user={user} />} />
+          <Route path="/admin/student/:permanentcode"   element={<StudentDetails user={user} />} />
         </Route>
 
         {/* ── Fallback ── */}

@@ -45,7 +45,7 @@ export const createContractS  = async (contractToCreate) => {
 export const getEmployeeS = async (code) => {
   try {
       const response = await axios.get(`${backend_url}/Employee/employee/${code}`, {withCredentials: true});
-      return { success: true, employeeFounded: response.data };
+      return response.data;
   } catch (error) {
     if (error.response) {
       return {
@@ -61,6 +61,8 @@ export const getEmployeeS = async (code) => {
 export const getEmployeesS = async () => {
   try {
     const response = await axios.get(`${backend_url}/Employee/employees`, {withCredentials: true});
+    console.log("MY EPLOYEEEEEEEEEEEEES")
+    console.log(response.data)
     return response.data;
   } catch (error) {
     if (error.response) {
@@ -110,20 +112,5 @@ export const activeEmployeeAccountS = async (activateAccount) => {
   }
 }
 
-export const validateEmployeeS = async (validateFile) => {
-  try {
-      const response = await axios.put(`${backend_url}/Employee/validate`, validateFile, {withCredentials: true});
-      return response.data;
-  } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data.message
-      };
-    }
-    
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
-}
 
 //Delete

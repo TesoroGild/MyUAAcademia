@@ -1,6 +1,14 @@
 import "./space.css";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  HiAcademicCap, HiUserAdd, HiClipboardList,
+  HiPencilAlt, HiUserGroup, HiCalendar,
+} from "react-icons/hi";
 import Sidebar from "../sidebar/sidebar";
 import adminPicture from "../../assets/img/Admin.jpg";
+import PendingDossiersCard from "../../components/PendingDossiersCard";
+import { getPendingCountsS } from "../../services/user.service";
 
 const StatCard = ({ label, value, sub, accent }) => (
   <div className={`bg-white border rounded-xl p-5 flex flex-col gap-1 ${accent ? "border-blue-200" : "border-slate-200"}`}>
@@ -11,8 +19,8 @@ const StatCard = ({ label, value, sub, accent }) => (
 );
 
 const QuickAction = ({ label, to, icon: Icon }) => (
-  <a
-    href={to}
+  <Link
+    to={to}
     className="flex items-center gap-3 border border-slate-200 hover:border-blue-700 hover:bg-blue-50 rounded-xl px-4 py-3 transition-all group"
   >
     <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 group-hover:bg-blue-800 group-hover:text-white transition-colors shrink-0">
@@ -21,7 +29,7 @@ const QuickAction = ({ label, to, icon: Icon }) => (
     <span className="text-sm font-medium text-slate-700 group-hover:text-blue-800 transition-colors">
       {label}
     </span>
-  </a>
+  </Link>
 );
 
 // Données fictives — à brancher sur ton API
@@ -38,13 +46,24 @@ const STATUS_STYLE = {
   "Suspendu":   "bg-red-50 text-red-700 border-red-100",
 };
 
-import {
-  HiAcademicCap, HiUserAdd, HiClipboardList,
-  HiPencilAlt, HiUserGroup, HiCalendar,
-} from "react-icons/hi";
-
 const AdminSpace = ({ user }) => {
   const firstName = user?.firstName ?? "Administrateur";
+
+  // null tant que les compteurs ne sont pas chargés (ou en cas d'erreur) :
+  // on n'affiche jamais "Tout est à jour" par défaut, ce serait un faux positif.
+  const [pending, setPending] = useState(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await getPendingCountsS();
+        setPending({ students: res.students ?? 0, employees: res.employees ?? 0 });
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    load();
+  }, []);
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -67,6 +86,16 @@ const AdminSpace = ({ user }) => {
 
         <div className="p-8 flex flex-col gap-8">
 
+          {/* ── À traiter : ce qui demande une action passe avant les chiffres ── */}
+          {pending && (
+            <section>
+              <PendingDossiersCard
+                studentsCount={pending.students}
+                employeesCount={pending.employees}
+              />
+            </section>
+          )}
+
           {/* ── Stats ── */}
           <section>
             <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">
@@ -86,9 +115,9 @@ const AdminSpace = ({ user }) => {
             <section className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm font-semibold text-slate-900">Dossiers récents</h2>
-                <a href="/employee/student/list" className="text-xs text-blue-700 hover:underline">
+                <Link to="/employee/student/list" className="text-xs text-blue-700 hover:underline">
                   Voir tout →
-                </a>
+                </Link>
               </div>
               <table className="w-full text-sm">
                 <thead>
@@ -121,12 +150,12 @@ const AdminSpace = ({ user }) => {
             <section className="bg-white border border-slate-200 rounded-xl p-6">
               <h2 className="text-sm font-semibold text-slate-900 mb-4">Actions rapides</h2>
               <div className="flex flex-col gap-3">
-                <QuickAction label="Créer un dossier étudiant" to="/employee/student/create"      icon={HiUserAdd} />
-                <QuickAction label="Inscrire à un programme"   to="/employee/student/inscription" icon={HiAcademicCap} />
+                <QuickAction label="Créer un dossier étudiant" to="/employee/student/create"         icon={HiUserAdd} />
+                <QuickAction label="Inscrire à un programme"   to="/employee/student/inscription"    icon={HiAcademicCap} />
                 <QuickAction label="Attribuer un professeur"   to="/employee/employee/assign-course" icon={HiPencilAlt} />
-                <QuickAction label="Gérer les programmes"      to="/employee/program/program"     icon={HiClipboardList} />
-                <QuickAction label="Liste des employés"        to="/employee/employee/list"       icon={HiUserGroup} />
-                <QuickAction label="Planning"                  to="/adminplanning"                icon={HiCalendar} />
+                <QuickAction label="Gérer les programmes"      to="/employee/program/program"        icon={HiClipboardList} />
+                <QuickAction label="Liste des employés"        to="/employee/employee/list"          icon={HiUserGroup} />
+                <QuickAction label="Planning"                  to="/adminplanning"                   icon={HiCalendar} />
               </div>
             </section>
 

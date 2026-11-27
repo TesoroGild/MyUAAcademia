@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { HiCheck, HiX, HiPlus, HiPencil, HiExclamation } from "react-icons/hi";
 import { createCourseS, getCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
+import { gradeLabel } from "../../../utils/grades.utill";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
@@ -260,7 +261,7 @@ const Class = ({ user }) => {
                     <option value="">Sélectionner un programme</option>
                     {programs.map((p) => (
                       <option key={p.title} value={p.title}>
-                        {p.title} — {p.grade} : {p.programName}
+                        {p.title} — {gradeLabel(p.grade)} : {p.programName}
                       </option>
                     ))}
                   </select>

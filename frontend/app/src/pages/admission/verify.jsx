@@ -3,6 +3,7 @@ import { HiOutlineArrowLeft, HiOutlineArrowRight, HiExclamation, HiX, HiCheck } 
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { admissionS } from "../../services/user.service";
+import { APPLICATION_FEE, applicationTotal } from "../../utils/fees";
 
 const InfoRow = ({ label, value }) => (
   <div className="flex flex-col gap-0.5 py-2 border-b border-slate-50 last:border-0">
@@ -17,6 +18,8 @@ const AdmissionVerify = () => {
   const str       = location.state?.studentToRegister;
   const [alert, setAlert]       = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const titles    = (str?.programTitle ?? []).map((p) => p.value ?? p);
 
   const showAlert = (type, message) => {
     setAlert({ type, message });
@@ -41,7 +44,7 @@ const AdmissionVerify = () => {
       if (str.identityProof?.[0])   fd.append("identityProof",   str.identityProof[0]);
       if (str.picture?.[0])         fd.append("picture",         str.picture[0]);
       if (str.schoolTranscript?.[0]) fd.append("schoolTranscript", str.schoolTranscript[0]);
-      str.programTitle.forEach((p) => fd.append("programTitle", p.value ?? p));
+      titles.forEach((t) => fd.append("programTitle", t));
 
       const result = await admissionS(fd);
 
@@ -51,13 +54,19 @@ const AdmissionVerify = () => {
           lastName:  result.studentRegistered.lastName,
           email:     result.studentRegistered.personalEmail,
           program:   result.studentRegistered.userProgramEnrollments?.map((p) => p.title).join(", "),
-          permanentCode: result.studentRegistered.permanentCode
+          permanentCode: result.studentRegistered.permanentCode,
+          titles,
         };
-        navigate("/admission/payment", { state: { userInProcess } });
+        // 0 programme = 0 $ : on saute le paiement
+        navigate(titles.length ? "/admission/payment" : "/admission/bill", {
+          state: { userInProcess, paid: 0 },
+          replace: true,
+        });
       } else {
         showAlert("error", result.message);
       }
-    } catch {
+    } catch (e) {
+      console.error(e);
       showAlert("warning", "Impossible de contacter le serveur. Veuillez réessayer.");
     } finally {
       setIsLoading(false);
@@ -125,11 +134,19 @@ const AdmissionVerify = () => {
         {/* Programme */}
         <div className="bg-white border border-slate-200 rounded-xl p-6">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Programme(s) demandé(s)</p>
+          {str.programTitle.length === 0 && (
+            <p className="text-sm text-slate-500">Aucun programme : vous pourrez postuler plus tard depuis votre espace.</p>
+          )}
           {str.programTitle.map((p, i) => (
             <div key={i} className="flex items-center gap-2 py-1.5 border-b border-slate-50 last:border-0">
               <span className="text-sm text-slate-800">{p.label ?? p}</span>
             </div>
           ))}
+          <p className="text-xs text-slate-500 mt-3">
+            {titles.length === 0
+              ? "Frais de dossier : 0 $"
+              : `Frais de dossier : ${applicationTotal(titles.length)} $ (${titles.length} × ${APPLICATION_FEE} $)`}
+          </p>
         </div>
 
         {/* Documents */}
@@ -155,7 +172,7 @@ const AdmissionVerify = () => {
         {/* Mot de passe */}
         <div className="bg-white border border-slate-200 rounded-xl p-6">
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Accès au compte</p>
-          <p className="text-xs text-slate-400">Un mot de passe a été défini. Il vous servira à vous connecter une fois votre dossier validé.</p>
+          <p className="text-xs text-slate-400">Un mot de passe a été défini. Vous vous connecterez avec votre code permanent (affiché à la fin) et ce mot de passe.</p>
         </div>
 
         {/* Navigation */}
@@ -167,7 +184,7 @@ const AdmissionVerify = () => {
           </button>
           <button onClick={apply} disabled={isLoading}
             className="flex-1 flex items-center justify-center gap-2 bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition-colors">
-            {isLoading ? "Envoi en cours..." : "Confirmer et passer au paiement"}
+            {isLoading ? "Envoi en cours..." : titles.length ? "Confirmer et passer au paiement" : "Créer mon compte"}
             <HiOutlineArrowRight className="w-4 h-4"/>
           </button>
         </div>

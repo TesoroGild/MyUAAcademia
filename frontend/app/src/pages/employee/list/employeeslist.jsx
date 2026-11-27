@@ -4,13 +4,8 @@ import { Switch } from "antd";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HiSearch, HiX, HiExternalLink, HiCheck, HiEye, HiChevronDown, HiChevronUp } from "react-icons/hi";
-import { activeEmployeeAccountS, getEmployeesS, validateEmployeeS } from "../../../services/employee.service";
+import { activeEmployeeAccountS, getEmployeesS } from "../../../services/employee.service";
 
-// ── Note : ajoute validateEmployeeS dans employee.service.js ──
-// export const validateEmployeeS = async (payload) => {
-//   const response = await axios.post("/employee/validate", payload);
-//   return response.data;
-// };
 
 const ROLE_BADGE = {
   admin:     "bg-purple-50 text-purple-700 border-purple-100",
@@ -32,7 +27,7 @@ const EmployeesList = ({ user }) => {
 
   useEffect(() => {
     // On filtre uniquement les employés validés pour la table principale
-    let list = employees.filter((e) => e.userStatus == 1);
+    let list = employees.filter((e) => e.isValidated);
     if (deptFilter) list = list.filter((e) => e.department === deptFilter);
     if (search)     list = list.filter((e) =>
       e.code?.toUpperCase().includes(search.toUpperCase())     ||
@@ -60,17 +55,14 @@ const EmployeesList = ({ user }) => {
 
   const validateEmployee = async (code) => {
     setValidatingCode(code);
-    try {
-      const res = await validateEmployeeS({ code, isValidated: true });
-      if (res) await getEmployees();
-    } catch (e) { console.error(e); }
-    finally { setValidatingCode(null); }
+    //TODO
+    //supprimer
   };
 
   const departments  = [...new Set(employees.filter((e) => e.userStatus == 1).map((e) => e.department).filter(Boolean))].sort();
-  const pendingList  = employees.filter((e) => e.userStatus != 1);
-  const activeCount  = employees.filter((e) => e.userStatus == 1 && e.isActivated == 1).length;
-  const inactiveCount = employees.filter((e) => e.userStatus == 1 && e.isActivated != 1).length;
+  const pendingList  = employees.filter((e) => !e.isValidated);
+  const activeCount  = employees.filter((e) => e.isValidated).length;
+  const inactiveCount = employees.filter((e) => e.isValidated).length;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -82,7 +74,7 @@ const EmployeesList = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
           <div>
             <p className="text-sm font-semibold text-slate-900">Liste des employés</p>
-            <p className="text-xs text-slate-400">{employees.filter((e) => e.userStatus == 1).length} employé(s) validé(s)</p>
+            <p className="text-xs text-slate-400">{employees.filter((e) => e.isValidated).length} employé(s) validé(s)</p>
           </div>
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-xs text-green-700">

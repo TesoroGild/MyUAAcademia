@@ -10,8 +10,11 @@ import { getEmployeeS } from "../../../services/employee.service";
 import { updateUser } from "../../../services/profile.service";
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams, Navigate } from "react-router-dom";
 import { Avatar } from "flowbite-react";
+
+const pictureFor = (role) =>
+  role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -38,7 +41,7 @@ const RoleBadge = ({ role }) => {
 };
 
 // ── Modal modification ───────────────────────────────────────────────────────
-const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role }) => {
+const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role, isOwnProfile }) => {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
@@ -63,16 +66,15 @@ const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role })
               />
             </div>
           ))}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <Link 
-                to={`/resetpwd?role=${role === "student" ? "student" : "employee"}`}
-                className="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline transition-colors"
-              >
-                Modifier votre mot de passe?
-              </Link>
+          {isOwnProfile && (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <Link to={`/resetpwd?role=${role === "student" ? "student" : "employee"}`} className="...">
+                  Modifier votre mot de passe?
+                </Link>
+              </div>
             </div>
-          </div>
+          )}
           {showAlert && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
               Une erreur serveur est survenue.
@@ -92,6 +94,7 @@ const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role })
 
 // ── Page principale ──────────────────────────────────────────────────────────
 const EmployeeDetails = ({ user }) => {
+  const { usercode } = useParams();   // même nom que dans la route
   const [profile, setProfile] = useState({
     firstName: "", lastName: "", code: "", userCode: "", department: "",
     faculty: "", job: "", sexe: "", professionalEmail: "", personalEmail: "",
@@ -101,18 +104,35 @@ const EmployeeDetails = ({ user }) => {
   const [openModal, setOpenModal] = useState(false);
   const [showAlert, setShowAlert] = useState(false);
   const [profileModForm, setProfileModForm] = useState({ code: "", phoneNumber: "", lastname: "", firstname: "", pwd: "" });
+  const viewerRole   = user?.userRole?.toLowerCase();
+  const canSeeAll    = viewerRole === "admin" || viewerRole === "director";
+  const targetCode   = usercode ?? user?.code;
+  const isOwnProfile = targetCode === user?.code;
+  const canView      = isOwnProfile || canSeeAll;
+  
+  const getEmployee = async (employeeCode) => {
+    if (!employeeCode) return;
 
-  useEffect(() => {
-    if (user) getEmployee(user.code);
-  }, [user]);
-
-  const getEmployee = async (code) => {
     try {
-      const res = await getEmployeeS(code);
-      if (res.success) setProfile(res.employeeFounded);
-    } catch (e) { console.error(e); }
+      const employee = await getEmployeeS(employeeCode);
+      setProfile(employee);
+    } catch (e) { 
+      console.error(error.response.data[""]?.[0] || error.response?.data?.message || "Erreur lors du chargement de l'étudiant"); 
+    }
   };
 
+  useEffect(() => {
+    if (!canView || !targetCode) return;
+    const load = async () => {
+      try {
+        setProfile(await getEmployeeS(targetCode));
+      } catch (e) {
+        console.error(e.response?.data?.message ?? "Erreur lors du chargement du profil");
+      }
+    };
+    load();
+  }, [targetCode, canView]);
+  
   const initUpdForm = () => {
     setProfileModForm({
       code: profile.code || profile.userCode,
@@ -143,15 +163,14 @@ const EmployeeDetails = ({ user }) => {
         setShowAlert(true);
       }
     } catch (e) { console.error(e); }
-  };
+  }
 
-  const profilePicture = user?.userRole?.toLowerCase() === "professor"
-    ? professorPicture
-    : adminPicture;
+  if (!user) return null;
+  if (!canView) return <Navigate to="/forbidden" replace />;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
-      <Sidebar user={user} profilePic={profilePicture} />
+      <Sidebar user={user} profilePic={pictureFor(user?.userRole)} />
 
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
@@ -179,7 +198,7 @@ const EmployeeDetails = ({ user }) => {
               <div className="p-6 flex gap-6 items-start">
                 {/* Photo */}
                 <div className="shrink-0 flex flex-col items-center gap-2">
-                  <Avatar img={profilePicture} bordered size="xl" rounded />
+                  <Avatar img={pictureFor(profile.userRole)} bordered size="xl" rounded />
                   <RoleBadge role={profile.userRole} />
                 </div>
                 {/* Infos pro */}
@@ -237,7 +256,8 @@ const EmployeeDetails = ({ user }) => {
         onChange={handleModifyChange}
         onSubmit={updateProfile}
         showAlert={showAlert}
-        role={user.userRole}
+        role={user.userRole} 
+        isOwnProfile={isOwnProfile}
       />
     </div>
   );

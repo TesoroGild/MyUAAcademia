@@ -2,19 +2,11 @@ import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useCallback, useEffect, useState } from "react";
 import { HiCheck, HiExclamation, HiX, HiSearch, HiPlus } from "react-icons/hi";
-import { getProgramsS, programRegistrationS } from "../../../services/program.service";
+import { getProgramsS, createApplicationsForStudentS } from "../../../services/program.service";
 import { getStudentsS } from "../../../services/user.service";
+import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const GRADES = ["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"];
-const GRADE_BADGE = {
-  "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-  "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-  "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-  "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-  "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-};
-
 const Alert = ({ type, message }) => {
   const s = { success: "bg-green-50 border-green-200 text-green-700", error: "bg-red-50 border-red-200 text-red-700", warning: "bg-amber-50 border-amber-200 text-amber-700" }[type];
   const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
@@ -72,7 +64,7 @@ const Inscription = ({ user }) => {
   const removeStudent = (pc) => setSelectedStudents((prev) => prev.filter((s) => s.permanentCode !== pc));
 
   const filteredPrograms = programs.filter((p) => {
-    const matchGrade  = !gradeFilter || p.grade === gradeFilter;
+    const matchGrade  = !gradeFilter || gradeLabel(p.grade) === gradeFilter;
     const matchSearch = !programSearch || p.title.toLowerCase().includes(programSearch.toLowerCase()) || p.programName.toLowerCase().includes(programSearch.toLowerCase());
     return matchGrade && matchSearch;
   });
@@ -82,17 +74,31 @@ const Inscription = ({ user }) => {
     if (!selectedProgram || selectedStudents.length === 0) return;
     setIsLoading(true);
     try {
-      const result = await programRegistrationS({ title: selectedProgram.title, permanentCodes: selectedStudents.map((s) => s.permanentCode) });
-      if (result !== null && result !== undefined) {
+      const results = await Promise.allSettled(
+        selectedStudents.map((s) =>
+          createApplicationsForStudentS({ permanentCode: s.permanentCode, titles: [selectedProgram.title] })
+        )
+      );
+      const failed = results
+        .map((r, i) => ({ r, s: selectedStudents[i] }))
+        .filter(({ r }) => r.status === "rejected" || !r.value?.success);
+
+      if (failed.length === 0) {
         showAlert("success", `${selectedStudents.length} étudiant(s) inscrit(s) au programme ${selectedProgram.title}.`);
         setSelectedStudents([]);
         setSelectedProgram(null);
-        await getStudents();
       } else {
-        showAlert("error", "Une erreur est survenue.");
+        const detail = failed
+          .map(({ r, s }) => `${s.permanentCode} : ${r.reason?.response?.data?.message ?? r.value?.message ?? "refusé"}`)
+          .join(" · ");
+        showAlert("warning", `${results.length - failed.length} réussie(s), ${failed.length} refusée(s) — ${detail}`);
+        setSelectedStudents(failed.map(({ s }) => s));  // on garde ceux qui ont échoué
       }
-    } catch { showAlert("warning", "Impossible de contacter le serveur."); }
-    finally { setIsLoading(false); }
+      await getStudents();
+    } catch (e) {
+      console.error(e);
+      showAlert("warning", "Impossible de contacter le serveur.");
+    } finally { setIsLoading(false); }
   };
 
   const canSubmit = selectedProgram && selectedStudents.length > 0;
@@ -141,10 +147,10 @@ const Inscription = ({ user }) => {
                         className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${!gradeFilter ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
                         Tous
                       </button>
-                      {GRADES.map((g) => (
+                      {GRADE_KEYS.map((g) => (
                         <button type="button" key={g} onClick={() => setGradeFilter(gradeFilter === g ? "" : g)}
                           className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${gradeFilter === g ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
-                          {g}
+                          {gradeLabel(g)}
                         </button>
                       ))}
                     </div>
@@ -164,7 +170,7 @@ const Inscription = ({ user }) => {
                           className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left border-b border-slate-50 last:border-0 hover:bg-blue-50 transition-colors">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{p.grade}</span>
+                              <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[gradeLabel(p.grade)] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{gradeLabel(p.grade)}</span>
                               <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                             </div>
                             <p className="text-xs text-slate-400 mt-0.5 truncate">{p.programName} · {p.faculty}</p>

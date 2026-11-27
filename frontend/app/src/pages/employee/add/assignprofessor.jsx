@@ -5,6 +5,7 @@ import { HiSearch, HiX, HiCheck, HiExclamation, HiAcademicCap, HiUser } from "re
 import { getProgramsS } from "../../../services/program.service";
 import { getClassesCoursesByProgramS, assignProfessorToClasseCourseS } from "../../../services/course.service";
 import { getEmployeesS } from "../../../services/employee.service";
+import { gradeLabel } from "../../../utils/grades.utill";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "w-full text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700 transition bg-white";
@@ -87,10 +88,10 @@ const AssignProfessor = ({ user }) => {
   };
 
   // Filtrages
-  const grades = [...new Set(programs.map((p) => p.grade).filter(Boolean))];
+  const grades = [...new Set(programs.map((p) => gradeLabel(p.grade)).filter(Boolean))];
 
   const filteredPrograms = programs.filter((p) => {
-    const matchGrade  = !gradeFilter || p.grade === gradeFilter;
+    const matchGrade  = !gradeFilter || gradeLabel(p.grade) === gradeFilter;
     const matchSearch = !programSearch || p.title.toLowerCase().includes(programSearch.toLowerCase()) || p.programName.toLowerCase().includes(programSearch.toLowerCase());
     return matchGrade && matchSearch;
   });
@@ -189,7 +190,7 @@ const AssignProfessor = ({ user }) => {
                     ) : filteredPrograms.map((p) => (
                       <button key={p.title} onClick={() => setSelectedProgram(p)}
                         className="w-full flex items-center gap-3 px-4 py-3 text-left border-b border-slate-50 last:border-0 hover:bg-blue-50 transition-colors">
-                        <span className="text-xs font-semibold border px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border-slate-200 shrink-0">{p.grade}</span>
+                        <span className="text-xs font-semibold border px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border-slate-200 shrink-0">{gradeLabel(p.grade)}</span>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                           <p className="text-xs text-slate-400 truncate">{p.programName}</p>
