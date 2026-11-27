@@ -7,7 +7,6 @@ namespace MyUAAcademiaB.Models
         public DateOnly BirthDay { get; set; }
         public LegalStatus LegalStatus { get; set; }
         public string FirstName { get; set; }
-        public bool IsValidated { get; set; } = false;
         public string LastName { get; set; }
         public int? Nas { get; set; }
         public string Nationality { get; set; }

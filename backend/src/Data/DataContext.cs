@@ -176,6 +176,13 @@ namespace MyUAAcademiaB.Data
                 .HasOne(up => up.Programs)
                 .WithMany(p => p.UserProgramEnrollments)
                 .HasForeignKey(up => up.Title);
+            modelBuilder.Entity<UserProgramEnrollment>().ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_enrollment_review_pair",
+                    "(reviewed_at IS NULL) = (reviewed_by_code IS NULL)");
+                t.HasCheckConstraint("ck_enrollment_response_after_review",
+                    "responded_at IS NULL OR reviewed_at IS NOT NULL");
+            });
 
             /*USERS*/
             modelBuilder.Entity<Users>()
@@ -193,6 +200,7 @@ namespace MyUAAcademiaB.Data
             cb.Properties<WorkShift>().HaveConversion<string>();
             cb.Properties<Grade>().HaveConversion<string>();
             cb.Properties<Mention>().HaveConversion<string>();
+            cb.Properties<ApplicationStatus>().HaveConversion<string>();
         }
     }
 }

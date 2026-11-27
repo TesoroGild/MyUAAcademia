@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Interfaces;
@@ -55,10 +54,12 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public Employees GetUserForReset(ResetCredentialsDto resetCredentials)
+        public Employees GetEmployeeForReset(ResetCredentialsDto resetCredentials)
         {
             return _context.Employees.SingleOrDefault(e => e.Code == resetCredentials.Code && e.PersonalEmail == resetCredentials.Email);
         }
+
+        public int CountNotValidated() => _context.Employees.Count(e => !e.IsValidated);
 
 
         /*UPDATE*/
@@ -74,22 +75,6 @@ namespace MyUAAcademiaB.Repository
             //employee.UpdatedAt = DateTime.UtcNow;
 
             return await _context.SaveChangesAsync();
-        }
-
-        public bool ValidateEmployeeAccount(ValidationRequest validationRequest)
-        {
-            var employee = GetEmployee(validationRequest.Code);
-            int validateAccount;
-            if (validationRequest.IsValidated) validateAccount = 1;
-            else validateAccount = 0;
-
-            if (employee != null)
-            {
-                _context.Employees.Update(employee);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
         }
 
         public Employees UpdateEmployee(EmployeeTU eltsToUpdate)

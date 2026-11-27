@@ -16,7 +16,8 @@ namespace MyUAAcademiaB.Controllers
     [Route("api/[controller]")]
     [ApiController]
     public class AuthController(IAuthService authService, IMapper mapper, IEmployeeInterface employeeInterface,
-        IUserInterface userInterface, JwtService jwtService, IConfiguration configuration) : ControllerBase
+        IUserInterface userInterface, JwtService jwtService, IConfiguration configuration,
+        IUserProgramService userProgramService) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IMapper _mapper = mapper;
@@ -24,6 +25,7 @@ namespace MyUAAcademiaB.Controllers
         private readonly IUserInterface _userInterface = userInterface;
         private readonly JwtService _jwtService = jwtService;
         private readonly IConfiguration _configuration = configuration;
+        private readonly IUserProgramService _userProgramService = userProgramService;
 
         //CREATE
         [HttpPost("login")]
@@ -42,7 +44,7 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(loginCredentials.Code, userConnected.UserRole, userConnected.IsDemo);
+                var token = _jwtService.GenerateToken(userConnected.Code, userConnected.UserRole, userConnected.IsDemo);
 
                 Response.Cookies.Append("SESSION_ID", token, new CookieOptions
                 {
@@ -75,7 +77,7 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(loginCredentialsStudent.PermanentCode, userConnected.UserRole, userConnected.IsDemo);
+                var token = _jwtService.GenerateToken(userConnected.PermanentCode, userConnected.UserRole, userConnected.IsDemo);
 
                 Response.Cookies.Append("SESSION_ID", token, new CookieOptions
                 {
@@ -87,6 +89,7 @@ namespace MyUAAcademiaB.Controllers
                 });
 
                 var userMapped = _mapper.Map<StudentCoDto>(userConnected);
+                userMapped.NeedsProgramChoice = _userProgramService.NeedsProgramChoice(userConnected.PermanentCode);
 
                 return Ok(userMapped);
             }
@@ -99,7 +102,7 @@ namespace MyUAAcademiaB.Controllers
         {
             if (resetCredentials == null) return BadRequest("Format invalide.");
 
-            var user = _employeeInterface.GetUserForReset(resetCredentials);
+            var user = _employeeInterface.GetEmployeeForReset(resetCredentials);
 
             if (user == null)
             {
@@ -107,20 +110,31 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var resetToken = _jwtService.GenerateResetToken(user.Code, user.UserRole);
-
-                Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
+                if (user is { IsDemo : true }) 
                 {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.None,
-                    Expires = DateTimeOffset.UtcNow.AddMinutes(10),
-                    Path = "/api/Auth/reset"
-                });
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        code = resetCredentials.Code,
+                        message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
+                    });
+                } 
+                else
+                {
+                    var resetToken = _jwtService.GenerateResetToken(user.Code, user.UserRole);
 
-                var userMapped = _mapper.Map<EmployeeCoDto>(user);
+                    Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
+                    {
+                        HttpOnly = true,
+                        Secure = true,
+                        SameSite = SameSiteMode.None,
+                        Expires = DateTimeOffset.UtcNow.AddMinutes(10),
+                        Path = "/api/Auth/reset"
+                    });
 
-                return Ok(userMapped);
+                    var userMapped = _mapper.Map<EmployeeCoDto>(user);
+
+                    return Ok(userMapped);
+                }
             }
         }
 
@@ -139,20 +153,31 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var resetToken = _jwtService.GenerateResetToken(user.PermanentCode, user.UserRole);
-
-                Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
+                if (user is { IsDemo: true })
                 {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.None,
-                    Expires = DateTimeOffset.UtcNow.AddMinutes(10),
-                    Path = "/api/Auth/reset"
-                });
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        code = resetCredentials.Code,
+                        message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
+                    });
+                }
+                else
+                {
+                    var resetToken = _jwtService.GenerateResetToken(user.PermanentCode, user.UserRole);
 
-                var userMapped = _mapper.Map<StudentCoDto>(user);
+                    Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
+                    {
+                        HttpOnly = true,
+                        Secure = true,
+                        SameSite = SameSiteMode.None,
+                        Expires = DateTimeOffset.UtcNow.AddMinutes(10),
+                        Path = "/api/Auth/reset"
+                    });
 
-                return Ok(userMapped);
+                    var userMapped = _mapper.Map<StudentCoDto>(user);
+
+                    return Ok(userMapped);
+                }
             }
         }
 
@@ -181,16 +206,17 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetCurrentUser()
         {
             var code = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var currentUser = _employeeInterface.GetEmployee(code);
+            var currenEmployee = _employeeInterface.GetEmployee(code);
 
-            if (currentUser == null)
+            if (currenEmployee == null)
             {
-                var cU = _userInterface.GetUser(code);
+                var currentStudent = _userInterface.GetUser(code);
 
-                if (cU != null)
+                if (currentStudent != null)
                 {
-                    var cUM = _mapper.Map<StudentCoDto>(cU);
-                    return Ok(cUM);
+                    var currentStudentMapped = _mapper.Map<StudentCoDto>(currentStudent);
+                    currentStudentMapped.NeedsProgramChoice = _userProgramService.NeedsProgramChoice(currentStudent.PermanentCode);
+                    return Ok(currentStudentMapped);
                 }
 
                 ModelState.AddModelError("", "Erreur lors de la tentative de connection!");
@@ -198,14 +224,13 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var userMapped = _mapper.Map<EmployeeCoDto>(currentUser);
+                var userMapped = _mapper.Map<EmployeeCoDto>(currenEmployee);
                 return Ok(userMapped);
             }
         }
 
 
         //UPDATE
-        [Authorize(Policy = "NotDemo")]
         [HttpPut("reset/password")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
@@ -213,9 +238,13 @@ namespace MyUAAcademiaB.Controllers
         {
             if (resetPasswordCredentials == null) return BadRequest("Format invalide.");
 
-            if (resetPasswordCredentials.UserCode.Contains("DEMO", StringComparison.OrdinalIgnoreCase))
+            if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
             {
-                return Ok(new { message = "Ce compte est un compte de démonstration. Vous n'êtes pas autorisé à modifier le mot de passe." });
+                return StatusCode(StatusCodes.Status401Unauthorized, new
+                {
+                    code = resetPasswordCredentials.UserCode,
+                    message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
+                });
             }
 
             string token = Request.Cookies["RESET_TOKEN"] ?? Request.Cookies["SESSION_ID"];
@@ -272,13 +301,21 @@ namespace MyUAAcademiaB.Controllers
             }
         }
 
-        [Authorize(Policy = "NotDemo")]
         [HttpPut("reset/password2")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
         public async Task<IActionResult> UpdatePassword1([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
             if (resetPasswordCredentials == null) return BadRequest("Format invalide.");
+
+            if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCode(StatusCodes.Status401Unauthorized, new
+                {
+                    code = resetPasswordCredentials.UserCode,
+                    message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
+                });
+            }
 
             string token = Request.Cookies["RESET_TOKEN"] ?? Request.Cookies["SESSION_ID"];
 

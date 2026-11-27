@@ -1,12 +1,12 @@
-﻿using MyUAAcademiaB.Interfaces;
-using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Interfaces;
 using System.Text;
 
 namespace MyUAAcademiaB.Services
 {
     public class UserService : IUserService
     {
-        Random rnd = new Random();
 
         public string GenerateEmail(string firstName, string lastName)
         {
@@ -56,5 +56,32 @@ namespace MyUAAcademiaB.Services
             firstPwd.Append(firstName.Substring(0, 2).ToUpper());
             return firstPwd.ToString();
         }
+
+        public List<UserTDDto> AttachDossierInfo(
+            List<UserTDDto> students,
+            IReadOnlyDictionary<string, ApplicationCountsDto> countsByStudent,
+            DossierStatus? filter)
+        {
+            foreach (var s in students)
+            {
+                s.Counts = countsByStudent.TryGetValue(s.PermanentCode, out var c) ? c : new ApplicationCountsDto();
+                s.DossierStatus = DossierStatusCalculator.Compute(s.Counts);
+            }
+
+            return students
+                .Where(s => filter is null || s.DossierStatus == filter)
+                .OrderBy(s => Rank(s.DossierStatus))
+                .ThenBy(s => s.Counts!.FirstAppliedAt ?? DateTime.MaxValue)
+                .ThenBy(s => s.LastName)
+                .ToList();
+        }
+
+        private static int Rank(DossierStatus? s) => s switch
+        {
+            DossierStatus.ToProcess => 0,
+            DossierStatus.Admitted => 1,
+            DossierStatus.Refused => 2,
+            _ => 3
+        };
     }
 }

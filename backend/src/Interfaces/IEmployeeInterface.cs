@@ -16,12 +16,11 @@ namespace MyUAAcademiaB.Interfaces
         /*READ*/
         Employees GetEmployee(string code);
         ICollection<Employees> GetEmployees();
-        Employees GetUserForReset(ResetCredentialsDto resetCredentials);
-        //ICollection<EmployeeV2Dto> GetEmployeesV2();
+        Employees GetEmployeeForReset(ResetCredentialsDto resetCredentials);
+        int CountNotValidated();
 
         /*UPDATE*/
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
-        bool ValidateEmployeeAccount(ValidationRequest validationRequest);
         Employees UpdateEmployee(EmployeeTU eltsToUpdate);
 
         /*DELETE*/

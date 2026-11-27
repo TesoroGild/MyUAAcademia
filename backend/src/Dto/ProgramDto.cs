@@ -18,7 +18,11 @@ namespace MyUAAcademiaB.Dto
 
         public string EmployeeCode { get; set; }
 
-        public bool IsEnrolled { get; set; }
+        public ApplicationStatus? Status { get; set; }
+        public DateTime? AppliedAt { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public DateTime? RespondedAt { get; set; }
+        public string? RefusalReason { get; set; }
 
         public bool HasFinished { get; set; }
     }

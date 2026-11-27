@@ -2,12 +2,15 @@
 using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MyUAAcademiaB;
+using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
@@ -113,6 +116,7 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserProgramService, UserProgramService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<JwtService>();
+//builder.Services.AddScoped<>();
 
 // 7. Auth JWT
 builder.Services.AddAuthentication("Bearer")
@@ -154,11 +158,14 @@ builder.Services.AddAuthentication("Bearer")
     });
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy("NotDemo", p =>
-        p.RequireAuthenticatedUser()
-         .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true"))
-    );
+    //options.AddPolicy("NotDemo", p =>
+    //    p.RequireAuthenticatedUser()
+    //     .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true"))
+    //);
+    options.AddPolicy("NotDemo", p => p.RequireAuthenticatedUser().AddRequirements(new NotDemoRequirement()));
 });
+builder.Services.AddSingleton<IAuthorizationHandler, NotDemoHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenCodeResultHandler>();
 
 
 // 8. Swagger

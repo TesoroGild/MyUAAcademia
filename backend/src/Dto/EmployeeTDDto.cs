@@ -18,5 +18,6 @@ namespace MyUAAcademiaB.Dto
         public UserRole UserRole { get; set; }
         public char Sexe { get; set; }
         public LegalStatus UserStatus { get; set; }
+        public bool IsValidated { get; set; }
     }
 }

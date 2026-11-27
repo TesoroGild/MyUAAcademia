@@ -107,7 +107,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("employees")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<EmployeeTDDto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
-        public IActionResult GetEmployeesV2()
+        public IActionResult GetEmployees()
         {
             var identity = HttpContext.User.Identity as ClaimsIdentity;
             var claims = identity?.Claims.Select(c => new { c.Type, c.Value });
@@ -162,32 +162,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*UPDATE*/
-        [HttpPut("validate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
-        public IActionResult ValidateEmployeeAccount([FromBody] ValidationRequest validationRequest)
-        {
-            if (validationRequest == null) return BadRequest(ModelState);
-
-            if (!_employeeInterface.EmployeeExists(validationRequest.Code))
-            {
-                ModelState.AddModelError("", "L'employé n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
-
-            var isActivated = _employeeInterface.ValidateEmployeeAccount(validationRequest);
-
-            if (!isActivated)
-            {
-                ModelState.AddModelError("", "Erreur lors de la validation de l'employé.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isActivated);
-        }
-
         [HttpPut("users")]
         [ProducesResponseType(200, Type = typeof(Employees))]
         [ProducesResponseType(400)]

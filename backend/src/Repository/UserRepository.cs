@@ -37,14 +37,6 @@ namespace MyUAAcademiaB.Repository
             return _context.Users.Any(e => e.PermanentCode == permanentCode && e.PersonalEmail == email);
         }
 
-        public ICollection<Users> GetProfessors()
-        {
-            return _context.Users
-                .Where(u => u.UserRole == UserRole.Professor)
-                .OrderBy(u => u.LastName)
-                .ToList();
-        }
-
         public ICollection<Users> GetStudents()
         {
             return _context.Users
@@ -106,23 +98,6 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
-        public bool ValidateUserAccount(ValidationRequest validationRequest)
-        {
-            var student = GetUser(validationRequest.Code);
-            bool validateAccount;
-            if (validationRequest.IsValidated) validateAccount = true;
-            else validateAccount = false;
-
-            if (student != null)
-            {
-                student.IsValidated = validateAccount;
-                _context.Users.Update(student);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
         public async Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials)
         {//Employees - Users
             var employee = await _context.Users

@@ -26,7 +26,7 @@ namespace MyUAAcademiaB.Services
             var now = DateTime.UtcNow;
             var unixTimestamp = new DateTimeOffset(now).ToUnixTimeSeconds();
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, code),
                 new Claim(JwtRegisteredClaimNames.Iat, unixTimestamp.ToString(), ClaimValueTypes.Integer64),
@@ -34,7 +34,7 @@ namespace MyUAAcademiaB.Services
             };
 
             if (isDemo)
-                claims.Append(new Claim("isDemo", "true"));
+                claims.Add(new Claim("isDemo", "true"));
 
             var token = new JwtSecurityToken(
                 issuer: issuer,

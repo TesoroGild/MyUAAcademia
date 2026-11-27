@@ -8,5 +8,6 @@ namespace MyUAAcademiaB.Dto
         public string FirstName { get; set; }
         public string LastName { get; set; }
         public UserRole UserRole { get; set; }
+        public bool NeedsProgramChoice { get; set; }
     }
 }

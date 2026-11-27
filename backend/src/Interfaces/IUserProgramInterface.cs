@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Dto;
+﻿using Microsoft.EntityFrameworkCore;
+using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -13,10 +14,13 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<UserProgramEnrollment> GetStudentsRegistered();
         ICollection<string> GetStudentsInTheProgram(string progTitle);
         List<ProgEnrFinDto> GetStudentPrograms(string permanentcode);
+        List<UserProgramEnrollment> GetEnrollments(string permanentCode, IEnumerable<string> titles);
+        int Save();
+        Dictionary<string, ApplicationCountsDto> GetApplicationCounts();
+        bool IsDemoStudent(string permanentCode);
 
 
         /*UPDATE*/
-        int ActiveAndDelete(StudentProgramDecisionDto studentProgramDecisionDto);
 
 
         /*DELETE*/

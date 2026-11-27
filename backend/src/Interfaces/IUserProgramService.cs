@@ -6,6 +6,11 @@ namespace MyUAAcademiaB.Interfaces
 {
     public interface IUserProgramService
     {
-        UserProgramEnrollmentDto setEstimatedDates(UserProgramEnrollmentDto userProgramToRegister, Grade grade);
+        DateOnly SetEstimatedEndDates(UserProgramEnrollmentDto userProgramToRegister, Grade grade, DateTime now);
+        ReviewResult Review(string adminCode, ReviewApplicationsDto dto);
+        ReviewResult Respond(string permanentCode, RespondApplicationsDto dto);
+        List<ProgramDto> BuildStudentPrograms(string permanentCode);
+        bool NeedsProgramChoice(string permanentCode);
+        int CountStudentsToProcess();
     }
 }

@@ -16,5 +16,6 @@
         public virtual ICollection<Employees>? CreatedEmployees { get; set; }
 
         public ICollection<ClassesCourses> TaughtCourses { get; set; } = new List<ClassesCourses>();
+        public bool IsValidated { get; set; } = false;
     }
 }

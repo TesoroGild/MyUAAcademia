@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
+using MyUAAcademiaB.Services;
 using System.Data;
-using System.Globalization;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -16,17 +17,19 @@ namespace MyUAAcademiaB.Controllers
     public class UserController(IUserInterface userInterface, IUserService userService,
         IMapper mapper, IAuthService authService, IUserProgramInterface userProgramInterface,
         IFileService fileService, IUserCourseInterface userCourseInterface, IClasseCourseInterface classeCourseInterface,
-        IBulletinInterface bulletinInterface) : ControllerBase
+        IBulletinInterface bulletinInterface, IUserProgramService userProgramService, IEmployeeInterface employeeInterface) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IUserInterface _userInterface = userInterface;
         private readonly IUserService _userService = userService;
         private readonly IUserProgramInterface _userProgramInterface = userProgramInterface;
+        private readonly IUserProgramService _userProgramService = userProgramService;
         private readonly IMapper _mapper = mapper;
         private readonly IFileService _fileService = fileService;
         private readonly IClasseCourseInterface _classeCourseInterface = classeCourseInterface;
         private readonly IUserCourseInterface _userCourseInterface = userCourseInterface;
         private readonly IBulletinInterface _bulletinInterface = bulletinInterface;
+        private readonly IEmployeeInterface _employeeInterface = employeeInterface;
 
         //EXIST
         [HttpPost("exist")]
@@ -58,12 +61,17 @@ namespace MyUAAcademiaB.Controllers
 
         /*CREATE*/
         /*TODO : logique, refuser tous les roles en dehors de admin et aucun car un random sur l'admission peut creer un profil, un admin aussi mais pas un prof ou un etudiant avec leurs comptes*/
-        [HttpPost("students")]
+        [HttpPost("student")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Users>))]
         [ProducesResponseType(400)]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
             if (studentTocreate == null) return BadRequest(ModelState);
+
+            var titles = studentTocreate.ProgramTitle ?? Array.Empty<string>();
+
+            if (titles.Length > ApplicationRules.MaxApplications || titles.Distinct().Count() != titles.Length)
+                return BadRequest(new { message = $"Maximum {ApplicationRules.MaxApplications} programmes distincts." });
 
             //DateOnly parseBirthDay;
 
@@ -71,6 +79,17 @@ namespace MyUAAcademiaB.Controllers
             //               CultureInfo.InvariantCulture,
             //               DateTimeStyles.None,
             //               out parseBirthDay);
+            string plainPassword;
+            if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
+            {
+                if (!PasswordPolicy.IsValid(studentTocreate.Password))
+                    return BadRequest(new { message = PasswordPolicy.Message });
+                plainPassword = studentTocreate.Password;
+            }
+            else
+            {
+                plainPassword = _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName);
+            }
 
             var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, studentTocreate.BirthDay, studentTocreate.Sexe);
             var studentExist = _userInterface.StudentExists(permanentCode);
@@ -86,9 +105,7 @@ namespace MyUAAcademiaB.Controllers
             studentTocreate.PermanentCode = permanentCode;
             var email = _userService.GenerateEmail(studentTocreate.FirstName, studentTocreate.LastName);
             var studentMap = _mapper.Map<Users>(studentTocreate);
-            if (string.IsNullOrWhiteSpace(studentTocreate.EmployeeCode)) studentMap.Pwd =
-                    _authService.HashPassword(permanentCode, _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName));
-            else studentMap.Pwd = _authService.HashPassword(permanentCode, studentTocreate.Password);
+            studentMap.Pwd = _authService.HashPassword(permanentCode, plainPassword);
             studentMap.ProfessionalEmail = email;
             var userCreated = _userInterface.CreateStudent(studentMap);
 
@@ -98,16 +115,15 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(500, ModelState);
             }
 
-            if (studentTocreate.ProgramTitle.Length > 0)
+            if (titles.Length > 0)
             {
-                foreach (var prog in studentTocreate.ProgramTitle)
+                var appliedAt = DateTime.UtcNow;
+                foreach (var prog in titles)
                 {
-                    UserProgramEnrollmentDto reg = new UserProgramEnrollmentDto
-                    {
-                        PermanentCode = userCreated.PermanentCode,
-                        Title = prog
-                    };
+                    var reg = new UserProgramEnrollmentDto { PermanentCode = userCreated.PermanentCode, Title = prog };
                     var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
+                    registrationMap.Status = ApplicationStatus.Pending;
+                    registrationMap.AppliedAt = appliedAt;
                     var userProgramRegistered = _userProgramInterface.RegisterAStudentToAProgram(registrationMap);
 
                     if (userProgramRegistered == null)
@@ -136,29 +152,30 @@ namespace MyUAAcademiaB.Controllers
             return Ok(userCreated);
         }
 
+
         /*READ*/
-        [HttpGet("professors")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult GetProfessors()
-        {
-            var professors = _mapper.Map<List<UserTDDto>>(_userInterface.GetProfessors());
+        //[HttpGet("students")]
+        //[ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
+        //[Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        //public IActionResult GetStudents()
+        //{
+        //    var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
+        //    if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            return Ok(professors);
-        }
-
+        //    return Ok(students);
+        //}
         [HttpGet("students")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult GetStudents()
+        public IActionResult GetStudents([FromQuery] DossierStatus? dossierStatus)
         {
+            if (dossierStatus.HasValue && !Enum.IsDefined(dossierStatus.Value)) return BadRequest();
+
             var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
+            var counts = _userProgramInterface.GetApplicationCounts();
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(students);
+            return Ok(_userService.AttachDossierInfo(students, counts, dossierStatus));
         }
 
         [HttpGet("studentsV2")]
@@ -179,6 +196,7 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudent(string permanentCode)
         {
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
 
             var student = _mapper.Map<UserTDDto>(_userInterface.GetUser(permanentCode));
@@ -285,33 +303,16 @@ namespace MyUAAcademiaB.Controllers
             return Ok(studentsAndNotes);
         }
 
-        /*UPDATE*/
-        [HttpPut("validate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
+        [HttpGet("pending-counts")]
+        [ProducesResponseType(200, Type = typeof(PendingCountsDto))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult ValidateUserAccount([FromBody] ValidationRequest validationRequest)
-        {
-            if (validationRequest == null) return BadRequest(ModelState);
+        public IActionResult GetPendingCounts() =>
+        Ok(new PendingCountsDto(
+            _userProgramService.CountStudentsToProcess(),
+            _employeeInterface.CountNotValidated()));
 
-            if (!_userInterface.StudentExists(validationRequest.Code))
-            {
-                ModelState.AddModelError("", "Aucun étudiant trouvé.");
-                return StatusCode(400, ModelState);
-            }
 
-            var isValidated = _userInterface.ValidateUserAccount(validationRequest);
-
-            if (!isValidated)
-            {
-                ModelState.AddModelError("", "Erreur lors de la validation de l'employé.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isValidated);
-        }
-
+        /*UPDATE*/
         [HttpPut("students")]
         [ProducesResponseType(200, Type = typeof(Users))]
         [ProducesResponseType(400)]

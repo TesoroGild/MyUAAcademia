@@ -1,4 +1,6 @@
 ﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
+using System.Text.Json.Serialization;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -13,8 +15,6 @@ namespace MyUAAcademiaB.Dto
         public string PermanentCode { get; set; }
 
         public string ProfessionalEmail { get; set; }
-
-        public bool IsValidated { get; set; }
 
         public string Nationality { get; set; }
 
@@ -36,6 +36,12 @@ namespace MyUAAcademiaB.Dto
 
         public string StreetAddress { get; set; }
 
-        public LegalStatus? UserStatus { get; set; }
+        public LegalStatus? LegalStatus { get; set; }
+
+        public bool IsDemo { get; set; }
+
+        [JsonConverter(typeof(CamelCaseEnumConverter<DossierStatus>))]
+        public DossierStatus DossierStatus { get; set; }
+        public ApplicationCountsDto? Counts { get; set; }
     }
 }

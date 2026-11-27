@@ -13,7 +13,6 @@ namespace MyUAAcademiaB.Interfaces
         Users CreateStudent(Users student);
 
         /*READ*/
-        ICollection<Users> GetProfessors();
         ICollection<Users> GetStudents();
         ICollection<UserV3Dto> GetStudentsByCodes(ICollection<string> permanentCodes);
         ICollection<Users> GetStudentsV2();
@@ -24,7 +23,6 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Users> GetUsersByName(string userName);
 
         /*UPDATE*/
-        bool ValidateUserAccount(ValidationRequest validationRequest);
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
         Users UpdateStudentProfile(SStudentEltToUpdate eltToUpdate);
 

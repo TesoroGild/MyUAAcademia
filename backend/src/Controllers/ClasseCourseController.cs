@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -113,9 +114,12 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetClasseCourseBySessions([FromBody] SessionsAvailables sessionsAvailables, string permanentCode)
         {
             if (sessionsAvailables == null) return BadRequest(ModelState);
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
 
             var studentPrograms = _userProgramInterface.GetStudentPrograms(permanentCode);
-            var studentPrograms1 = studentPrograms.Where(sp => sp.HasFinished == false).Select(sp => sp.Title);
+            var studentPrograms1 = studentPrograms
+                .Where(sp => sp.Status == ApplicationStatus.Enrolled && !sp.HasFinished)
+                .Select(sp => sp.Title);
             var classesCourses = _classeCourseInterface.GetClasseCourseBySessions(sessionsAvailables);
             var test = _classeCourseInterface.GetProgramsSessionCourses(classesCourses, studentPrograms1);
             var coursesIds = test.Select(c => c.CourseSigle).ToList();
