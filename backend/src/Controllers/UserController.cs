@@ -73,12 +73,6 @@ namespace MyUAAcademiaB.Controllers
             if (titles.Length > ApplicationRules.MaxApplications || titles.Distinct().Count() != titles.Length)
                 return BadRequest(new { message = $"Maximum {ApplicationRules.MaxApplications} programmes distincts." });
 
-            //DateOnly parseBirthDay;
-
-            //DateOnly.TryParseExact(studentTocreate.BirthDay, "yyyy-MM-dd",
-            //               CultureInfo.InvariantCulture,
-            //               DateTimeStyles.None,
-            //               out parseBirthDay);
             string plainPassword;
             if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
             {
@@ -105,11 +99,12 @@ namespace MyUAAcademiaB.Controllers
             studentTocreate.PermanentCode = permanentCode;
             var email = _userService.GenerateEmail(studentTocreate.FirstName, studentTocreate.LastName);
             var studentMap = _mapper.Map<Users>(studentTocreate);
+            studentMap.UserRole = UserRole.Student;
             studentMap.Pwd = _authService.HashPassword(permanentCode, plainPassword);
             studentMap.ProfessionalEmail = email;
-            var userCreated = _userInterface.CreateStudent(studentMap);
+            var studentCreated = _userInterface.CreateStudent(studentMap);
 
-            if (userCreated == null)
+            if (studentCreated == null)
             {
                 ModelState.AddModelError("", "Erreur lors de la création de l'étudiant.");
                 return StatusCode(500, ModelState);
@@ -120,7 +115,7 @@ namespace MyUAAcademiaB.Controllers
                 var appliedAt = DateTime.UtcNow;
                 foreach (var prog in titles)
                 {
-                    var reg = new UserProgramEnrollmentDto { PermanentCode = userCreated.PermanentCode, Title = prog };
+                    var reg = new UserProgramEnrollmentDto { PermanentCode = studentCreated.PermanentCode, Title = prog };
                     var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
                     registrationMap.Status = ApplicationStatus.Pending;
                     registrationMap.AppliedAt = appliedAt;
@@ -147,9 +142,9 @@ namespace MyUAAcademiaB.Controllers
                 await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", studentTocreate.PermanentCode, "Relevés scolaires");
             }
 
-            userCreated.Pwd = null;
+            studentCreated.Pwd = null;
 
-            return Ok(userCreated);
+            return Ok(studentCreated);
         }
 
 

@@ -56,7 +56,7 @@ namespace MyUAAcademiaB.Controllers
         {
             foreach (var dto in userProgramToRegister.PermanentCodes.Select(code => new UserProgramEnrollmentDto { PermanentCode = code, Title = userProgramToRegister.Title }))
             {
-                if (User.HasClaim(ForbiddenCodes.DemoAccount, "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
+                if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
                     return StatusCode(403, new
                     {
                         success = false,
@@ -101,6 +101,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("employee-register-student")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
         public IActionResult CreateStudentRegistrationByEmployee([FromBody] UsersProgramEnrollmentDto userProgramToRegister)
         {
             if (userProgramToRegister == null) return BadRequest(ModelState);
