@@ -11,13 +11,11 @@ namespace MyUAAcademiaB.Services
         private readonly IUserInterface _userInterface;
         private readonly IEmployeeInterface _employeeInterface;
         private readonly PasswordHasher<string> _passwordHasher = new();
-        private readonly IUserProgramInterface _userProgramInterface;
 
-        public AuthService(IUserInterface userInterface, IEmployeeInterface employeeInterface, IUserProgramInterface userProgramInterface)
+        public AuthService(IUserInterface userInterface, IEmployeeInterface employeeInterface)
         {
             _userInterface = userInterface;
             _employeeInterface = employeeInterface;
-            _userProgramInterface = userProgramInterface;
         }
 
         public string HashPassword(string usercode, string password)
@@ -59,24 +57,27 @@ namespace MyUAAcademiaB.Services
 
                 var result = _passwordHasher.VerifyHashedPassword(user.PermanentCode, user.Pwd, credentials.Pwd);
 
+                //if (result == PasswordVerificationResult.Success)
+                //{
+                //    var counts = ApplicationCountsDto.From(
+                //        _userProgramInterface.GetStudentPrograms(user.PermanentCode).Select(p => p.Status));
+
+                //    if (!ApplicationRules.CanLogin(counts))
+                //    {
+                //        return new AuthResponse
+                //        {
+                //            StatusCode = 403,
+                //            ErrorMessage = counts.Pending > 0
+                //                ? "Votre dossier est en cours d'étude."
+                //                : "Votre candidature a été refusée."
+                //        };
+                //    }
+
+                //    return new AuthResponse { User = user, StatusCode = 200 };
+                //}
+
                 if (result == PasswordVerificationResult.Success)
-                {
-                    var counts = ApplicationCountsDto.From(
-                        _userProgramInterface.GetStudentPrograms(user.PermanentCode).Select(p => p.Status));
-
-                    if (!ApplicationRules.CanLogin(counts))
-                    {
-                        return new AuthResponse
-                        {
-                            StatusCode = 403,
-                            ErrorMessage = counts.Pending > 0
-                                ? "Votre dossier est en cours d'étude."
-                                : "Votre candidature a été refusée."
-                        };
-                    }
-
                     return new AuthResponse { User = user, StatusCode = 200 };
-                }
 
                 return new AuthResponse { StatusCode = 400, ErrorMessage = "Identifiants invalides." };
             }

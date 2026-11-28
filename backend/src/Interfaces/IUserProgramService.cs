@@ -10,7 +10,7 @@ namespace MyUAAcademiaB.Interfaces
         ReviewResult Review(string adminCode, ReviewApplicationsDto dto);
         ReviewResult Respond(string permanentCode, RespondApplicationsDto dto);
         List<ProgramDto> BuildStudentPrograms(string permanentCode);
-        bool NeedsProgramChoice(string permanentCode);
         int CountStudentsToProcess();
+        PhaseInfo GetPhaseInfo(string permanentCode);
     }
 }

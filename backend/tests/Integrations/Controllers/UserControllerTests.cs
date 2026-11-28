@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using integrations.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
@@ -6,7 +7,6 @@ using MyUAAcademiaB.Interfaces;
 using System.Net;
 using System.Net.Http.Json;
 using tests.Helpers;
-using Xunit.Abstractions;
 
 namespace integrations.Controllers
 {
@@ -28,14 +28,8 @@ namespace integrations.Controllers
             }).CreateClient();
         }
 
-        private HttpRequestMessage Req(HttpMethod m, string url, string role, bool demo = false, string? code = null)
-        {
-            var r = new HttpRequestMessage(m, url);
-            r.Headers.Add("X-Test-Role", role);
-            if (demo) r.Headers.Add("X-Test-Demo", "true");
-            if (code != null) r.Headers.Add("X-Test-Code", code);
-            return r;
-        }
+        private static HttpRequestMessage Req(HttpMethod m, string url, string role, bool demo = false, string? code = null)
+            => TestRequests.Create(m, url, role, demo, code);
 
         [Theory]
         [InlineData("Admin", HttpStatusCode.OK)]
@@ -96,6 +90,8 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
+            _userProgramInterfaceMock.Verify(x => x.GetEnrollments(It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+            _userProgramInterfaceMock.Verify(x => x.Save(), Times.Never);
         }
 
         [Fact]
@@ -108,7 +104,10 @@ namespace integrations.Controllers
             });
 
             var response = await _client.SendAsync(req);
-            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            _userProgramInterfaceMock.Verify(x => x.GetEnrollments(It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+            _userProgramInterfaceMock.Verify(x => x.Save(), Times.Never);
         }
     }
 }

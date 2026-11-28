@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MyUAAcademiaB;
@@ -193,6 +194,19 @@ builder.Services.AddCors(options =>
     });
 });
 
+// 9b. Rate limiting (10 requêtes/minute par IP sur les routes d'auth)
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1)
+        }));
+});
+
 // 10. Base de données
 builder.Services.AddDbContext<DataContext>(options =>
 {
@@ -284,6 +298,7 @@ app.Use(async (context, next) =>
 
 // 16. CORS (avant auth — pour gérer le preflight OPTIONS)
 app.UseCors();
+app.UseRateLimiter();
 
 // 17. Auth (dans le bon ordre : d'abord identifier, ensuite autoriser)
 app.UseAuthentication();

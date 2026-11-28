@@ -41,7 +41,7 @@ namespace MyUAAcademiaB.Dto
         public bool IsDemo { get; set; }
 
         [JsonConverter(typeof(CamelCaseEnumConverter<DossierStatus>))]
-        public DossierStatus DossierStatus { get; set; }
+        public DossierStatus? DossierStatus { get; set; }
         public ApplicationCountsDto? Counts { get; set; }
     }
 }

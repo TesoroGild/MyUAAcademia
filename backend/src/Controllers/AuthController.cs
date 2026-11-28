@@ -1,7 +1,9 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
+using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
@@ -27,7 +29,25 @@ namespace MyUAAcademiaB.Controllers
         private readonly IConfiguration _configuration = configuration;
         private readonly IUserProgramService _userProgramService = userProgramService;
 
-        //CREATE
+        private StudentCoDto MapStudentWithPhase(Users user)
+        {
+            var dto = _mapper.Map<StudentCoDto>(user);
+            var info = _userProgramService.GetPhaseInfo(user.PermanentCode);
+            dto.Phase = info.Phase;
+            dto.HasPendingResponse = info.HasPendingResponse;
+            return dto;
+        }
+
+        private void SetSessionCookie(string token) =>
+            Response.Cookies.Append("SESSION_ID", token, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Expires = DateTimeOffset.UtcNow.AddHours(2),
+                Path = "/"
+            });
+
         [HttpPost("login")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
@@ -88,11 +108,41 @@ namespace MyUAAcademiaB.Controllers
                     Path = "/"
                 });
 
-                var userMapped = _mapper.Map<StudentCoDto>(userConnected);
-                userMapped.NeedsProgramChoice = _userProgramService.NeedsProgramChoice(userConnected.PermanentCode);
-
-                return Ok(userMapped);
+                return Ok(MapStudentWithPhase(userConnected));
             }
+        }
+
+        [HttpPost("demo-login")]
+        [EnableRateLimiting("auth")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(404)]
+        public IActionResult DemoLogin([FromBody] DemoLoginDto dto)
+        {
+            if (!_configuration.GetValue<bool>("Demo:Enabled")) return NotFound();
+            if (dto is null || string.IsNullOrWhiteSpace(dto.Role))
+                return BadRequest(new { message = "Rôle démo manquant." });
+
+            // Liste blanche dans DemoAccounts : le client n'envoie jamais de code
+            var code = DemoAccounts.Resolve(dto.Role.Trim(), dto.Account);
+            if (code is null) return BadRequest(new { message = "Compte démo inconnu." });
+
+            var employee = _employeeInterface.GetEmployee(code);
+            if (employee is { IsDemo: true })
+            {
+                SetSessionCookie(_jwtService.GenerateToken(employee.Code, employee.UserRole, employee.IsDemo));
+                return Ok(_mapper.Map<EmployeeCoDto>(employee));
+            }
+
+            var student = _userInterface.GetUser(code);
+            if (student is { IsDemo: true })
+            {
+                SetSessionCookie(_jwtService.GenerateToken(student.PermanentCode, student.UserRole, student.IsDemo));
+                return Ok(MapStudentWithPhase(student));
+            }
+
+            // Code connu mais compte absent ou non démo : on ne l'ouvre jamais
+            return NotFound();
         }
 
         [HttpPost("prelogin")]
@@ -214,9 +264,7 @@ namespace MyUAAcademiaB.Controllers
 
                 if (currentStudent != null)
                 {
-                    var currentStudentMapped = _mapper.Map<StudentCoDto>(currentStudent);
-                    currentStudentMapped.NeedsProgramChoice = _userProgramService.NeedsProgramChoice(currentStudent.PermanentCode);
-                    return Ok(currentStudentMapped);
+                    return Ok(MapStudentWithPhase(currentStudent));
                 }
 
                 ModelState.AddModelError("", "Erreur lors de la tentative de connection!");

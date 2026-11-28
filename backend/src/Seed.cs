@@ -1,11 +1,12 @@
-﻿using MyUAAcademiaB.Data;
+﻿using MyUAAcademiaB.Authorization;
+using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB
 {
-    public class Seed(DataContext dataContext, IAuthService authService, IConfiguration config)
+    public class Seed(DataContext dataContext, IAuthService authService)
     {
         private readonly DataContext _dataContext = dataContext;
         private readonly IAuthService _authService = authService;
@@ -19,21 +20,11 @@ namespace MyUAAcademiaB
 
         public void SeedDataContext()
         {
-            // l'ordre compte : le programme référence l'admin, les candidatures référencent le programme
-            SeedAdmin();
-            SeedDirector();
-            SeedProfessor();
-            SeedStudent();
+            // l'ordre compte : le programme référence l'admin, les inscriptions référencent programme et étudiants
+            SeedDemoAccounts();
             SeedDemoProgram();
             SeedStudentEnrollment();
             SeedDemoApplicants();
-        }
-
-        private bool TryGetCredentials(string prefix, out string code, out string password)
-        {
-            code = config[$"{prefix}Code"] ?? "";
-            password = config[$"{prefix}Password"] ?? "";
-            return !string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(password);
         }
 
         private Employees BuildEmployee(string code, string password, string lastName, UserRole role,
@@ -57,66 +48,63 @@ namespace MyUAAcademiaB
                 IsDemo = true
             };
 
-        private void SeedAdmin()
+        // 2 comptes par rôle, mots de passe aléatoires : on y entre uniquement via demo-login
+        private void SeedDemoAccounts()
         {
-            if (!TryGetCredentials("Admin", out var code, out var password)) return;
-            if (_dataContext.Employees.Any(e => e.Code == code)) return;
-
-            _dataContext.Employees.Add(BuildEmployee(code, password, "Admin", UserRole.Admin,
-                'M', new DateOnly(1990, 10, 1), 987987987, "5149876543", "123 rue Demo, Montréal, QC"));
-            _dataContext.SaveChanges();
-        }
-
-        private void SeedDirector()
-        {
-            if (!TryGetCredentials("Director", out var code, out var password)) return;
-            if (_dataContext.Employees.Any(e => e.Code == code)) return;
-
-            _dataContext.Employees.Add(BuildEmployee(code, password, "Director", UserRole.Director,
-                'F', new DateOnly(1990, 10, 1), 947628346, "5149876543", "123 rue Demo, Montréal, QC"));
-            _dataContext.SaveChanges();
-        }
-
-        private void SeedProfessor()
-        {
-            if (!TryGetCredentials("Professor", out var code, out var password)) return;
-            if (_dataContext.Employees.Any(e => e.Code == code)) return;
-
-            _dataContext.Employees.Add(BuildEmployee(code, password, "Professor", UserRole.Professor,
-                'M', new DateOnly(1990, 5, 13), 524698317, "5149357894", "456 rue Demo, Montréal, QC"));
-            _dataContext.SaveChanges();
-        }
-
-        private void SeedStudent()
-        {
-            if (!TryGetCredentials("Student", out var code, out var password)) return;
-            if (_dataContext.Users.Any(u => u.PermanentCode == code)) return;
-
-            _dataContext.Users.Add(new Users
+            var employeeRoles = new Dictionary<string, UserRole>
             {
-                PermanentCode = code,
-                LegalStatus = LegalStatus.Citizen,
-                BirthDay = new DateOnly(2004, 2, 21),
-                FirstName = "Demo",
-                LastName = "Student",
-                Nas = 253697415,
-                Nationality = "Canadian",
-                PersonalEmail = "student@demo.ca",
-                PhoneNumber = "5149876543",
-                ProfessionalEmail = "student.demo@myua.ca",
-                Pwd = _authService.HashPassword(code, password),
-                Sexe = '-',
-                StreetAddress = "789 rue Demo, Montréal, QC",
-                UserRole = UserRole.Student,
-                IsDemo = true
-            });
+                ["admin"] = UserRole.Admin,
+                ["director"] = UserRole.Director,
+                ["secretary"] = UserRole.Secretary,
+                ["professor"] = UserRole.Professor
+            };
+
+            var n = 0;
+            foreach (var (role, userRole) in employeeRoles)
+            {
+                foreach (var code in DemoAccounts.Codes[role])
+                {
+                    n++;
+                    if (_dataContext.Employees.Any(e => e.Code == code)) continue;
+
+                    // le nom de famille dérive du code : e-mails uniques (admin001@demo.ca…)
+                    var lastName = $"{userRole}{code[^3..]}";
+                    _dataContext.Employees.Add(BuildEmployee(code, Guid.NewGuid().ToString("N"), lastName, userRole,
+                        'M', new DateOnly(1990, 1, 1), 900000000 + n, "5140000000", "1 rue Demo, Montréal, QC"));
+                }
+            }
+            _dataContext.SaveChanges();
+
+            foreach (var code in DemoAccounts.Codes["student"])
+            {
+                if (_dataContext.Users.Any(u => u.PermanentCode == code)) continue;
+
+                var suffix = code[^3..];
+                _dataContext.Users.Add(new Users
+                {
+                    PermanentCode = code,
+                    LegalStatus = LegalStatus.Citizen,
+                    BirthDay = new DateOnly(2004, 6, 15),
+                    FirstName = "Demo",
+                    LastName = $"Student{suffix}",
+                    Nas = 910000000 + int.Parse(suffix),
+                    Nationality = "Canadian",
+                    PersonalEmail = $"student{suffix}@demo.ca",
+                    PhoneNumber = "5140000000",
+                    ProfessionalEmail = $"student{suffix}.demo@myua.ca",
+                    Pwd = _authService.HashPassword(code, Guid.NewGuid().ToString("N")),
+                    Sexe = '-',
+                    StreetAddress = "1 rue Demo, Montréal, QC",
+                    UserRole = UserRole.Student,
+                    IsDemo = true
+                });
+            }
             _dataContext.SaveChanges();
         }
 
         private void SeedDemoProgram()
         {
-            var adminCode = config["AdminCode"];
-            if (string.IsNullOrWhiteSpace(adminCode)) return;
+            var adminCode = DemoAccounts.Codes["admin"][0];
             if (!_dataContext.Employees.Any(e => e.Code == adminCode)) return;
             if (_dataContext.Programs.Any(p => p.Title == DemoProgramTitle)) return;
 
@@ -133,28 +121,30 @@ namespace MyUAAcademiaB
             _dataContext.SaveChanges();
         }
 
-        // L'étudiant démo est inscrit : il peut se connecter et voir le dashboard
+        // Les étudiants démo sont inscrits : ils peuvent se connecter et voir le dashboard
         private void SeedStudentEnrollment()
         {
-            var code = config["StudentCode"];
-            if (string.IsNullOrWhiteSpace(code)) return;
-            if (!_dataContext.Users.Any(u => u.PermanentCode == code)) return;
             if (!_dataContext.Programs.Any(p => p.Title == DemoProgramTitle)) return;
-            if (_dataContext.UserProgramEnrollments.Any(e => e.PermanentCode == code && e.Title == DemoProgramTitle)) return;
 
-            var now = DateTime.UtcNow;
-            _dataContext.UserProgramEnrollments.Add(new UserProgramEnrollment
+            foreach (var code in DemoAccounts.Codes["student"])
             {
-                PermanentCode = code,
-                Title = DemoProgramTitle,
-                Status = ApplicationStatus.Enrolled,
-                AppliedAt = now,
-                ReviewedAt = now,
-                ReviewedByCode = "SEED",   // les contraintes exigent ReviewedAt et ReviewedByCode ensemble
-                RespondedAt = now,
-                EnrollmentDate = now,
-                EndDateEstimate = DateOnly.FromDateTime(now).AddYears(3)
-            });
+                if (!_dataContext.Users.Any(u => u.PermanentCode == code)) continue;
+                if (_dataContext.UserProgramEnrollments.Any(e => e.PermanentCode == code && e.Title == DemoProgramTitle)) continue;
+
+                var now = DateTime.UtcNow;
+                _dataContext.UserProgramEnrollments.Add(new UserProgramEnrollment
+                {
+                    PermanentCode = code,
+                    Title = DemoProgramTitle,
+                    Status = ApplicationStatus.Enrolled,
+                    AppliedAt = now,
+                    ReviewedAt = now,
+                    ReviewedByCode = "SEED",   // les contraintes exigent ReviewedAt et ReviewedByCode ensemble
+                    RespondedAt = now,
+                    EnrollmentDate = now,
+                    EndDateEstimate = DateOnly.FromDateTime(now).AddYears(3)
+                });
+            }
             _dataContext.SaveChanges();
         }
 

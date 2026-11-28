@@ -36,5 +36,23 @@ namespace tests.Unit.Services
 
             result.Should().Be(DateOnly.FromDateTime(now).AddYears(expectedYears));
         }
+
+        [Theory]
+        [InlineData(new[] { ApplicationStatus.Enrolled, ApplicationStatus.Pending }, StudentPhase.Active, false)]
+        [InlineData(new[] { ApplicationStatus.Enrolled, ApplicationStatus.Accepted }, StudentPhase.Active, true)]   // admission en attente de réponse
+        [InlineData(new[] { ApplicationStatus.Accepted, ApplicationStatus.Pending }, StudentPhase.Choosing, true)]
+        [InlineData(new[] { ApplicationStatus.Pending }, StudentPhase.Waiting, false)]
+        [InlineData(new[] { ApplicationStatus.Refused }, StudentPhase.Refused, false)]
+        [InlineData(new ApplicationStatus[0], StudentPhase.None, false)]
+        public void GetPhaseInfo_ReturnsPhaseAndPendingResponse(ApplicationStatus[] statuses, StudentPhase phase, bool pendingResponse)
+        {
+            _userProgramInterface.Setup(x => x.GetStudentPrograms("STU-1"))
+                .Returns(statuses.Select(s => new ProgEnrFinDto { Title = s.ToString(), Status = s }).ToList());
+
+            var info = _sut.GetPhaseInfo("STU-1");
+
+            info.Phase.Should().Be(phase);
+            info.HasPendingResponse.Should().Be(pendingResponse);
+        }
     }
 }

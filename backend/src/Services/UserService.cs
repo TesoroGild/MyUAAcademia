@@ -81,6 +81,7 @@ namespace MyUAAcademiaB.Services
             DossierStatus.ToProcess => 0,
             DossierStatus.Admitted => 1,
             DossierStatus.Refused => 2,
+            DossierStatus.None => 3,
             _ => 3
         };
     }

@@ -9,7 +9,7 @@ namespace MyUAAcademiaB.Authorization
     {
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext ctx, NotDemoRequirement req)
         {
-            if (!ctx.User.HasClaim(ForbiddenCodes.DemoAccount, "true")) ctx.Succeed(req);
+            if (!ctx.User.HasClaim(ForbiddenCodes.DemoClaim, "true")) ctx.Succeed(req);
             return Task.CompletedTask;
         }
     }

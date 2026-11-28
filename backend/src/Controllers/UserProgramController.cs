@@ -128,13 +128,8 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
         public IActionResult Review([FromBody] ReviewApplicationsDto dto)
         {
-            if (User.HasClaim(ForbiddenCodes.DemoAccount, "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
-                return StatusCode(403, new
-                {
-                    success = false,
-                    code = "DEMO_ACCOUNT",
-                    message = "Un compte de démonstration ne peut traiter que les dossiers de démonstration."
-                });
+            if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.DemoAccount, "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
 
             var adminCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
             

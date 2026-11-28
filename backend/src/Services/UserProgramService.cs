@@ -125,10 +125,6 @@ namespace MyUAAcademiaB.Services
             return new(ReviewOutcome.Ok);
         }
 
-        public bool NeedsProgramChoice(string permanentCode) =>
-            ApplicationRules.NeedsProgramChoice(
-                _userProgramInterface.GetStudentPrograms(permanentCode).Select(p => p.Status));
-
         public List<ProgramDto> BuildStudentPrograms(string permanentCode)
         {
             var enrollments = _userProgramInterface.GetStudentPrograms(permanentCode)
@@ -152,5 +148,15 @@ namespace MyUAAcademiaB.Services
         public int CountStudentsToProcess() =>
             _userProgramInterface.GetApplicationCounts().Values
                 .Count(c => DossierStatusCalculator.Compute(c) == DossierStatus.ToProcess);
+
+        public PhaseInfo GetPhaseInfo(string permanentCode)
+        {
+            var counts = ApplicationCountsDto.From(
+                _userProgramInterface.GetStudentPrograms(permanentCode).Select(p => p.Status));
+
+            return new PhaseInfo(
+                DossierStatusCalculator.ComputePhase(counts),
+                DossierStatusCalculator.HasPendingResponse(counts));
+        }
     }
 }
