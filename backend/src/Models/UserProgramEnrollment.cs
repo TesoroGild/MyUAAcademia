@@ -25,5 +25,6 @@ namespace MyUAAcademiaB.Models
         public DateTime? ReviewedAt { get; set; }
         public string? RefusalReason { get; set; }
         public DateTime? RespondedAt { get; set; }
+        public string? AppliedByCode { get; set; }
     }
 }

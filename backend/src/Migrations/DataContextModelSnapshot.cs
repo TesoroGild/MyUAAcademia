@@ -17,7 +17,7 @@ namespace MyUAAcademiaB.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.14")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -606,6 +606,10 @@ namespace MyUAAcademiaB.Migrations
                     b.Property<DateTime>("AppliedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("applied_at");
+
+                    b.Property<string>("AppliedByCode")
+                        .HasColumnType("text")
+                        .HasColumnName("applied_by_code");
 
                     b.Property<DateOnly?>("EndDateEstimate")
                         .HasColumnType("date")
