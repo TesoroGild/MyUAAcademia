@@ -2,20 +2,12 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Toast, ToastToggle } from "flowbite-react";
 import { HiExclamation, HiEye, HiEyeOff, HiX } from "react-icons/hi";
-import { employeeLogin, userLogin } from "../../services/auth.service";
-import { ADMIN_ROLES } from "../../utils/roles";
+import { demoLoginS, employeeLogin, userLogin } from "../../services/auth.service";
+import { ADMIN_ROLES } from "../../utils/roles.util";
 import uaLogo from '../../assets/img/UA_Logo2.jpg';
 import { Avatar } from "flowbite-react";
 
-const CONFIG = {
-  // employee
-  demo: [
-    { label: "Directeur", code: "DEMO_CODE_1", pwd: "DemoPassword1!" },
-    { label: "Professeur", code: "DEMO_CODE_2", pwd: "DemoPassword2!" },
-  ],
-  // student
-  demo: [{ label: "Étudiant démo", code: "DEMO_PERMANENT_CODE", pwd: "DemoPassword3!" }],
-
+const PROFILES = {
   employee: {
     title: "Espace Employé",
     subtitle: "Connectez-vous avec votre code employé.",
@@ -26,8 +18,14 @@ const CONFIG = {
     roleRedirects: {
       default: "/professorspace",
     },
+    // Position des floaters (grand écran) : coins autour de la carte
+    demo: [
+      { role: "admin",     label: "Administrateur", pos: "-left-52 top-6",     dur: "6s",   delay: "0s" },
+      { role: "director",  label: "Directeur",      pos: "-left-52 bottom-6",  dur: "7s",   delay: "1.2s" },
+      { role: "secretary", label: "Secrétaire",     pos: "-right-52 top-6",    dur: "6.5s", delay: "0.6s" },
+      { role: "professor", label: "Professeur",     pos: "-right-52 bottom-6", dur: "7.5s", delay: "1.8s" },
+    ],
   },
-
   student: {
     title: "Espace Étudiant",
     subtitle: "Connectez-vous avec votre matricule étudiant.",
@@ -38,11 +36,30 @@ const CONFIG = {
     roleRedirects: {
       default: "/studentspace",
     },
+    demo: [{ role: "student", label: "Étudiant" }],
   },
 };
 
+// Carte de connexion démo : aucun identifiant côté front, seulement un rôle
+const DemoButton = ({ item, onPick, disabled, floating }) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={() => onPick(item.role)}
+    style={floating ? { animationDuration: item.dur, animationDelay: item.delay } : undefined}
+    className={
+      floating
+        ? `demo-float hidden lg:flex absolute ${item.pos} w-44 flex-col items-start gap-0.5 bg-white/90 backdrop-blur border border-slate-200 rounded-xl px-4 py-3 text-left shadow-lg shadow-slate-200/70 hover:-translate-y-1 hover:border-blue-700 hover:shadow-xl transition disabled:opacity-50`
+        : "flex items-center justify-between w-full text-left text-sm text-slate-600 hover:text-blue-800 border border-slate-200 rounded-lg px-3 py-2 disabled:opacity-50 transition-colors"
+    }
+  >
+    <span className={floating ? "text-sm font-semibold text-slate-900" : ""}>{item.label}</span>
+    <span className="text-xs text-blue-700">Connexion démo →</span>
+  </button>
+);
+
 function Login({ type, onLogin }) {
-  const config = CONFIG[type];
+  const config = PROFILES[type];
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -59,31 +76,44 @@ function Login({ type, onLogin }) {
     setTimeout(() => setErrorToast({ show: false, message: "" }), 5000);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  // Suite commune à la connexion normale et à la connexion démo
+  const finishLogin = (result) => {
+    onLogin(result.userConnected);
+    const role = result.userConnected.userRole.toLowerCase();
+    const redirect = ADMIN_ROLES.includes(role) ? "/adminspace" : config.roleRedirects.default;
+    const from = location.state?.from?.pathname || redirect;
+    navigate(from, { replace: true });
+  };
+
+  const attempt = async (call) => {
     setLoading(true);
     try {
-      const payload = type === "student" ? { permanentCode: form.code, pwd: form.pwd } : { code: form.code, pwd: form.pwd };
-
-      const result = await config.loginFn(payload);
-
-      if (result.success) {
-        onLogin(result.userConnected);
-        const role = result.userConnected.userRole.toLowerCase();
-        const redirect = ADMIN_ROLES.includes(role) ? "/adminspace" : config.roleRedirects.default;
-        const from = location.state?.from?.pathname || redirect;
-        navigate(from, { replace: true });
-      } else {
-        showError(result.message);
-      }
+      const result = await call();
+      console.log(result)
+      if (result.success) finishLogin(result);
+      else showError(result.message);
     } catch (e) {
       console.error(e);
-      setWarnToast(true);
-      setTimeout(() => setWarnToast(false), 5000);
+      const status = e.response?.status;
+      if (status === 429) showError("Trop de tentatives. Réessayez dans un instant.");
+      else if (status === 404) showError("La démonstration est désactivée.");
+      else if (status === 400) showError("Compte de démonstration inconnu.");
+      else {
+        setWarnToast(true);
+        setTimeout(() => setWarnToast(false), 5000);
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const payload = type === "student" ? { permanentCode: form.code, pwd: form.pwd } : { code: form.code, pwd: form.pwd };
+    attempt(() => config.loginFn(payload));
+  };
+
+  const handleDemo = (role) => attempt(() => demoLoginS(role));
 
   const handleForgotPassword = () => {
     // On passe le type actuel dans l'URL pour la page suivante
@@ -119,8 +149,15 @@ function Login({ type, onLogin }) {
         )}
       </div>
 
+      <div className="relative w-full max-w-md">
+
+      {/* Floaters démo (grand écran, employés) */}
+      {type === "employee" && config.demo.map((d) => (
+        <DemoButton key={d.role} item={d} onPick={handleDemo} disabled={loading} floating />
+      ))}
+
       {/* Card */}
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-8">
+      <div className="w-full bg-white border border-slate-200 rounded-2xl shadow-sm p-8">
 
         {/* Header */}
         <div className="mb-8">
@@ -211,17 +248,12 @@ function Login({ type, onLogin }) {
           </button>
         </form>
 
-        <div className="mt-6 border border-dashed border-slate-300 rounded-xl p-4 bg-slate-50">
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Comptes de démonstration</p>
+        {/* Comptes démo : étudiant toujours ici ; employés seulement sous lg (sinon floaters) */}
+        <div className={`mt-6 flex flex-col gap-2 ${type === "employee" ? "lg:hidden" : ""}`}>
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Compte de démonstration</p>
           {config.demo.map((d) => (
-            <button key={d.code} type="button"
-              onClick={() => setForm({ code: d.code, pwd: d.pwd })}
-              className="w-full flex items-center justify-between text-left text-xs text-slate-600 hover:text-blue-800 py-1.5">
-              <span>{d.label}</span>
-              <span className="font-mono text-slate-400">{d.code}</span>
-            </button>
+            <DemoButton key={d.role} item={d} onPick={handleDemo} disabled={loading} />
           ))}
-          <p className="text-xs text-slate-400 mt-2">Cliquez pour remplir. Ces comptes sont en lecture seule.</p>
         </div>
 
         {/* Back */}
@@ -235,6 +267,7 @@ function Login({ type, onLogin }) {
         >
           ← Retour à l&apos;accueil
         </button>
+      </div>
       </div>
     </div>
   );

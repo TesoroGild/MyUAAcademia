@@ -2,7 +2,7 @@ import logo2 from "../../assets/img/UA_Logo2.jpg";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import PaymentForm from "../../components/payment";
-import { APPLICATION_FEE, applicationTotal } from "../../utils/fees";
+import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 
 const PaymentAdmission = () => {
   const navigate       = useNavigate();

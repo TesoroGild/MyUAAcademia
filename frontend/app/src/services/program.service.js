@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 
@@ -36,18 +37,24 @@ export const programRegistrationS = async (requestParams) => {
 }
 
 export const respondToApplicationsS = async (payload) => {
-  const response = await axios.post("/Program/applications/respond", payload, { withCredentials: true });
-  return response.data;
+  try {
+    const response = await axios.post(`${backend_url}/Program/applications/respond`, payload, { withCredentials: true });
+    return { success: true, data: response.data };
+  } catch (error) { return fail(error); }
 };
 
 export const applyToProgramsS = async (titles) => {
-  const res = await axios.post("/Program/applications/apply", { titles }, { withCredentials: true });
-  return res.data;
+  try {
+    const response = await axios.post(`${backend_url}/Program/applications/apply`, { titles }, { withCredentials: true });
+    return { success: true, data: response.data };
+  } catch (error) { return fail(error); }
 };
 
 export const createApplicationsForStudentS = async ({ permanentCode, titles }) => {
-  const res = await axios.post("/Program/applications/create-for-student", { permanentCode, titles }, { withCredentials: true });
-  return res.data;
+  try {
+    const response = await axios.post(`${backend_url}/Program/applications/create-for-student`, { permanentCode, titles }, { withCredentials: true });
+    return { success: true, data: response.data };
+  } catch (error) { return fail(error); }
 };
 
 
@@ -107,15 +114,19 @@ export const getStudentProgramsS = async (permanentcode) => {
 }
 
 export const getMyApplicationsS = async () => {
-  const response = await axios.get(`${backend_url}"/Program/applications/me`, { withCredentials: true });
-  return response.data; // { success, programs: [...] }
+  try {
+    const response = await axios.get(`${backend_url}/Program/applications/me`, { withCredentials: true });
+    return { success: true, programs: response.data?.programs ?? response.data };
+  } catch (error) { return fail(error); }
 };
 
 
 //Update
 export const reviewApplicationsS = async (payload) => {
-  const response = await axios.post(`${backend_url}/UserProgram/applications/review`, payload, { withCredentials: true });
-  return response.data;
+  try {
+    const response = await axios.post(`${backend_url}/Program/applications/review`, payload, { withCredentials: true });
+    return { success: true, data: response.data };
+  } catch (error) { return fail(error); }
 };
 
 

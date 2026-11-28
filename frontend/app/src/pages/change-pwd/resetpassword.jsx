@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { HiCheck, HiX, HiExclamation, HiEye, HiEyeOff, HiArrowLeft } from "react-icons/hi";
 import { verifyUserForResetS, verifyUser1ForResetS, modifyPasswordS, modifyPassword1S } from "../../services/auth.service";
-import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/passwordRules";
+import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/password.util";
 
 const PwdInput = ({ id, value, onChange, placeholder, borderClass }) => {
   const [show, setShow] = useState(false);

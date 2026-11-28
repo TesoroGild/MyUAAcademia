@@ -3,7 +3,7 @@ import { HiOutlineArrowLeft, HiOutlineArrowRight, HiExclamation, HiX, HiCheck } 
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { admissionS } from "../../services/user.service";
-import { APPLICATION_FEE, applicationTotal } from "../../utils/fees";
+import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 
 const InfoRow = ({ label, value }) => (
   <div className="flex flex-col gap-0.5 py-2 border-b border-slate-50 last:border-0">

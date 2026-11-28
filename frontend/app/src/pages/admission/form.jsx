@@ -1,13 +1,13 @@
 import logo2 from "../../assets/img/UA_Logo2.jpg";
 import { HiOutlineArrowLeft, HiOutlineArrowRight, HiEye, HiEyeOff, HiCheck, HiExclamation } from "react-icons/hi";
 import { Datepicker, FileInput, Label } from "flowbite-react";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import Select from "react-select";
 import { getProgramsS } from "../../services/program.service";
-import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/passwordRules";
-import { APPLICATION_FEE, applicationTotal } from "../../utils/fees";
+import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/password.util";
+import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 import { gradeLabel } from "../../utils/grades.utill";
 
 const MAX_PROGRAMS = 3;

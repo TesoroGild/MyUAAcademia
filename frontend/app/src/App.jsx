@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
-import { ADMIN_ROLES } from "./utils/roles.js";
+import { ADMIN_ROLES } from "./utils/roles.util";
 
 // ── Public ────────────────────────────────────────────────────────────────────
 import Home             from "./pages/home/home.jsx";
@@ -25,7 +25,7 @@ import StudentSpace     from "./pages/space/studentspace.jsx";
 import Bill             from "./pages/bill/bill";
 import Bulletin         from "./pages/bulletin/bulletin";
 import StudentPlanning  from "./pages/planning/studentplanning.jsx";
-import PaymentCourse    from "./pages/payment/paymentcourse.jsx";
+import PaymentCourse    from "./pages/admission/paymentcourse.jsx";
 import Progress         from "./pages/progress/progress";
 import Subscribe        from "./pages/subscribe/subscribe";
 import StudentDetails   from "./pages/student/details/details.jsx";

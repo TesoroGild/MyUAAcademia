@@ -5,9 +5,9 @@ import { HiArrowLeft, HiExclamation } from "react-icons/hi";
 import Sidebar from "../../sidebar/sidebar";
 import logo from "../../../assets/img/UA_Logo2.jpg";
 import userPicture from "../../../assets/img/User_Icon.png";
-import PaymentForm from "../../../components/PaymentForm";
-import { PROGRAM_STATUS } from "../../../utils/programStatus";
-import { APPLICATION_FEE, applicationTotal } from "../../../utils/fees";
+import PaymentForm from "../../../components/payment";
+import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
+import { APPLICATION_FEE, applicationTotal } from "../../../utils/fees.util";
 import { applyToProgramsS, getMyApplicationsS, getProgramsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
 
@@ -32,6 +32,7 @@ const ApplyPrograms = ({ user, refreshUser }) => {
     Promise.all([getProgramsS(), getMyApplicationsS()])
       .then(([all, apps]) => {
         if (cancelled) return;
+        if (!apps.success) { setError(apps.message); return; }
         setPrograms(all);
         setMine(apps.programs ?? []);
       })

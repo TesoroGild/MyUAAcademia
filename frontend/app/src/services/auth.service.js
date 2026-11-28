@@ -79,6 +79,24 @@ export const userLogin = async (credentials) => {
   }
 };
 
+export const demoLoginS = async (role) => {
+  try {
+    const response = await axios.post(`${backend_url}/Auth/demo-login`, { role }, { withCredentials: true });
+    return { success: true, userConnected: response.data };
+  } catch (error) {
+    if (error.response) {
+      const status = error.response.status;
+      const byStatus = {
+        429: "Trop de tentatives. Réessayez dans un instant.",
+        404: "La démonstration est désactivée.",
+        400: "Compte de démonstration inconnu.",
+      };
+      return { success: false, message: error.response.data?.message ?? byStatus[status] ?? "Connexion impossible." };
+    }
+    return { success: false, message: "Impossible de contacter le serveur" };
+  }
+};
+
 export const logoutS = async () => {
   try {
     const response = await axios.post(`${backend_url}/Auth/logout`, {}, {withCredentials: true});

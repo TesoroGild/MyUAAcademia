@@ -8,6 +8,7 @@ import StatusBadge from "../../../components/statusBadge";
 import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
 import { getMyApplicationsS, respondToApplicationsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import { logoutS } from "../../../services/auth.service";
 
 // Règle du back (3 candidatures vivantes max) : ici pour l'affichage seulement, le back reste juge
 const MAX_LIVE_APPLICATIONS = 3;
@@ -64,6 +65,7 @@ const ProgramChoice = ({ user, refreshUser }) => {
     try {
       const res = await getMyApplicationsS();
       if (res.success) setPrograms(res.programs);
+      else setError(res.message ?? "Impossible de charger vos candidatures.");
     } catch (e) {
       console.error(e);
       setError(e.response?.data?.message ?? "Impossible de charger vos candidatures.");

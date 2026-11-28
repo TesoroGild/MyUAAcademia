@@ -2,7 +2,7 @@ import logo2 from "../../assets/img/UA_Logo2.jpg";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { HiCheck, HiHome, HiMail, HiClock, HiClipboardCopy } from "react-icons/hi";
-import { APPLICATION_FEE } from "../../utils/fees";
+import { APPLICATION_FEE } from "../../utils/fees.util";
 
 const AdmissionBill = () => {
   const navigate      = useNavigate();
