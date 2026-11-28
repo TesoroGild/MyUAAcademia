@@ -9,6 +9,7 @@ using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using MyUAAcademiaB.Services;
 using System.Data;
+using System.Security.Claims;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -62,16 +63,23 @@ namespace MyUAAcademiaB.Controllers
         /*CREATE*/
         /*TODO : logique, refuser tous les roles en dehors de admin et aucun car un random sur l'admission peut creer un profil, un admin aussi mais pas un prof ou un etudiant avec leurs comptes*/
         [HttpPost("student")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<Users>))]
+        [ProducesResponseType(200, Type = typeof(StudentCreatedDto))]
         [ProducesResponseType(400)]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
             if (studentTocreate == null) return BadRequest(ModelState);
 
-            var titles = studentTocreate.ProgramTitle ?? Array.Empty<string>();
-
-            if (titles.Length > ApplicationRules.MaxApplications || titles.Distinct().Count() != titles.Length)
-                return BadRequest(new { message = $"Maximum {ApplicationRules.MaxApplications} programmes distincts." });
+            var isStaff = User.IsInRole(nameof(UserRole.Admin))
+                || User.IsInRole(nameof(UserRole.Director))
+                || User.IsInRole(nameof(UserRole.Secretary));
+            var titles = studentTocreate.ProgramTitle ?? [];
+            
+            if (titles.Length > 0)
+            {
+                var check = _userProgramService.ValidateTitles(titles);
+                if (check.Outcome != ReviewOutcome.Ok)
+                    return BadRequest(new { success = false, message = check.Message });
+            }
 
             string plainPassword;
             if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
@@ -82,6 +90,8 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
+                if (!isStaff)
+                    return BadRequest(new { success = false, message = "Mot de passe requis." });
                 plainPassword = _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName);
             }
 
@@ -112,21 +122,10 @@ namespace MyUAAcademiaB.Controllers
 
             if (titles.Length > 0)
             {
-                var appliedAt = DateTime.UtcNow;
-                foreach (var prog in titles)
-                {
-                    var reg = new UserProgramEnrollmentDto { PermanentCode = studentCreated.PermanentCode, Title = prog };
-                    var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
-                    registrationMap.Status = ApplicationStatus.Pending;
-                    registrationMap.AppliedAt = appliedAt;
-                    var userProgramRegistered = _userProgramInterface.RegisterAStudentToAProgram(registrationMap);
-
-                    if (userProgramRegistered == null)
-                    {
-                        ModelState.AddModelError("", "Erreur lors de l'enregistrement de l'étudiant à ce programme.");
-                        return StatusCode(500, ModelState);
-                    }
-                }
+                var appliedBy = isStaff ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+                var applied = _userProgramService.Apply(studentCreated.PermanentCode, appliedBy, titles);
+                if (applied.Outcome != ReviewOutcome.Ok)
+                    return StatusCode(500, new { success = false, message = "Compte créé, mais les candidatures n'ont pas pu être enregistrées." });
             }
 
             if (studentTocreate.IdentityProof != null)
@@ -142,9 +141,7 @@ namespace MyUAAcademiaB.Controllers
                 await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", studentTocreate.PermanentCode, "Relevés scolaires");
             }
 
-            studentCreated.Pwd = null;
-
-            return Ok(studentCreated);
+            return Ok(new StudentCreatedDto(studentCreated.PermanentCode, studentCreated.FirstName, studentCreated.LastName, studentCreated.PersonalEmail));
         }
 
 
