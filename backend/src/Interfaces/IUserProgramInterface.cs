@@ -18,6 +18,7 @@ namespace MyUAAcademiaB.Interfaces
         int Save();
         Dictionary<string, ApplicationCountsDto> GetApplicationCounts();
         bool IsDemoStudent(string permanentCode);
+        void AddApplications(List<UserProgramEnrollment> applications);
 
 
         /*UPDATE*/

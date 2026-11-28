@@ -158,5 +158,48 @@ namespace MyUAAcademiaB.Services
                 DossierStatusCalculator.ComputePhase(counts),
                 DossierStatusCalculator.HasPendingResponse(counts));
         }
+
+        public ReviewResult ValidateTitles(IReadOnlyCollection<string> titles)
+        {
+            if (titles.Count == 0 || titles.Distinct().Count() != titles.Count)
+                return new(ReviewOutcome.BadRequest, "Liste de programmes invalide.");
+
+            if (titles.Count > ApplicationRules.MaxApplications)
+                return new(ReviewOutcome.BadRequest, $"Maximum {ApplicationRules.MaxApplications} programmes.");
+
+            if (_programInterface.GetPrograms(titles.ToList()).Count != titles.Count)
+                return new(ReviewOutcome.BadRequest, "Programme inconnu.");
+
+            return new(ReviewOutcome.Ok);
+        }
+
+        public ReviewResult Apply(string permanentCode, string? appliedByCode, IReadOnlyCollection<string> titles)
+        {
+            var valid = ValidateTitles(titles);
+            if (valid.Outcome != ReviewOutcome.Ok) return valid;
+
+            var existing = _userProgramInterface.GetStudentPrograms(permanentCode);
+
+            // la clé (code, titre) interdit de postuler deux fois, même après un refus
+            if (existing.Any(e => titles.Contains(e.Title)))
+                return new(ReviewOutcome.Conflict, "Une candidature existe déjà pour l'un de ces programmes.");
+
+            var living = existing.Count(e => ApplicationRules.CountsTowardLimit(e.Status, e.HasFinished));
+            if (living + titles.Count > ApplicationRules.MaxApplications)
+                return new(ReviewOutcome.BadRequest,
+                    $"Maximum {ApplicationRules.MaxApplications} candidatures actives ({living} déjà en cours).");
+
+            var now = DateTime.UtcNow;
+            _userProgramInterface.AddApplications(titles.Select(t => new UserProgramEnrollment
+            {
+                PermanentCode = permanentCode,
+                Title = t,
+                Status = ApplicationStatus.Pending,
+                AppliedAt = now,
+                AppliedByCode = appliedByCode
+            }).ToList());
+
+            return new(ReviewOutcome.Ok);
+        }
     }
 }

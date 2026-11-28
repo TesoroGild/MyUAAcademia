@@ -97,8 +97,15 @@ namespace MyUAAcademiaB.Repository
         public bool IsDemoStudent(string permanentCode) =>
             _context.Users.Any(u => u.PermanentCode.ToUpper() == permanentCode.ToUpper() && u.IsDemo);
 
+        public void AddApplications(List<UserProgramEnrollment> applications)
+        {
+            _context.UserProgramEnrollments.AddRange(applications);
+            _context.SaveChanges();
+        }
+
+
         /*UPDATE*/
-       
+
 
         /*DELETE*/
         public bool DeleteStudent(string permanentCode)

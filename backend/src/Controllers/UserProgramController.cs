@@ -154,6 +154,36 @@ namespace MyUAAcademiaB.Controllers
             return ToResponse(_userProgramService.Respond(code, dto), code, "Réponses enregistrées.", includePrograms: false);
         }
 
+        [HttpPost("applications/apply")]
+        [Authorize(Roles = nameof(UserRole.Student))]
+        [Authorize(Policy = "NotDemo")]
+        public IActionResult Apply([FromBody] ApplyDto dto)
+        {
+            var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (code == null) return Unauthorized();
+
+            return ToResponse(_userProgramService.Apply(code, null, dto.Titles), code,
+                "Candidatures enregistrées.", includePrograms: false);
+        }
+
+        [HttpPost("applications/create-for-student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
+        public IActionResult CreateForStudent([FromBody] CreateForStudentDto dto)
+        {
+            var staffCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (staffCode == null) return Unauthorized();
+
+            if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.DemoAccount,
+                    "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
+
+            if (_userInterface.GetUser(dto.PermanentCode) == null)
+                return NotFound(new { success = false, message = "Étudiant introuvable." });
+
+            return ToResponse(_userProgramService.Apply(dto.PermanentCode, staffCode, dto.Titles),
+                dto.PermanentCode, "Candidatures enregistrées.", includePrograms: false);
+        }
+
 
         /*READ*/
         [HttpGet("students-registered")]

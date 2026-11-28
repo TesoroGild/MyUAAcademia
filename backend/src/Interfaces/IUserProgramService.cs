@@ -12,5 +12,7 @@ namespace MyUAAcademiaB.Interfaces
         List<ProgramDto> BuildStudentPrograms(string permanentCode);
         int CountStudentsToProcess();
         PhaseInfo GetPhaseInfo(string permanentCode);
+        ReviewResult ValidateTitles(IReadOnlyCollection<string> titles);
+        ReviewResult Apply(string permanentCode, string? appliedByCode, IReadOnlyCollection<string> titles);
     }
 }
