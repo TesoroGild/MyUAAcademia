@@ -101,7 +101,7 @@ namespace MyUAAcademiaB.Services
                 .Select(p => dto.Decisions.FirstOrDefault(d => d.Title == p.Title)?.Status ?? p.Status);
 
             if (!ApplicationRules.HasPathForward(resulting))
-                return new(ReviewOutcome.Conflict, "Vous devez conserver au moins un programme.");
+                return new(ReviewOutcome.BadRequest, "Vous devez conserver au moins un programme.");
 
             // 3. appliquer, un seul SaveChanges
             var now = DateTime.UtcNow;

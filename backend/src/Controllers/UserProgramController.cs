@@ -32,16 +32,20 @@ namespace MyUAAcademiaB.Controllers
             _userInterface = userInterface;
         }
 
-        private IActionResult ToResponse(ReviewResult result, string permanentCode, string okMessage) =>
+        private IActionResult ToResponse(ReviewResult result, string permanentCode, string okMessage,
+            bool includePrograms = true) =>
             result.Outcome switch
             {
-                ReviewOutcome.Ok => Ok(new { success = true, message = okMessage, programs = _userProgramService.BuildStudentPrograms(permanentCode) }),
+                ReviewOutcome.Ok when includePrograms =>
+                    Ok(new { success = true, message = okMessage, programs = _userProgramService.BuildStudentPrograms(permanentCode) }),
+                ReviewOutcome.Ok =>
+                    Ok(new { success = true, message = okMessage }),
                 ReviewOutcome.BadRequest => BadRequest(new { success = false, message = result.Message }),
                 ReviewOutcome.NotFound => NotFound(new { success = false, message = result.Message }),
                 ReviewOutcome.Conflict => Conflict(new { success = false, message = result.Message }),
                 _ => StatusCode(500)
             };
-        
+
 
         /*CREATE*/
         [HttpPost("register-student")]
@@ -146,7 +150,7 @@ namespace MyUAAcademiaB.Controllers
             var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (code == null) return Unauthorized();
 
-            return ToResponse(_userProgramService.Respond(code, dto), code, "Réponses enregistrées.");
+            return ToResponse(_userProgramService.Respond(code, dto), code, "Réponses enregistrées.", includePrograms: false);
         }
 
 
@@ -179,6 +183,22 @@ namespace MyUAAcademiaB.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(studentsInTheProgram);
+        }
+
+        [HttpGet("applications/me")]
+        [Authorize(Roles = nameof(UserRole.Student))]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(401)]
+        public IActionResult GetMyApplications()
+        {
+            var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (code == null) return Unauthorized();
+
+            var programs = _userProgramService.BuildStudentPrograms(code)
+                .OrderBy(p => p.AppliedAt)
+                .ToList();
+
+            return Ok(new { success = true, programs });
         }
 
 
