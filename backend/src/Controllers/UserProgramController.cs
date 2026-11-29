@@ -57,12 +57,7 @@ namespace MyUAAcademiaB.Controllers
             foreach (var dto in userProgramToRegister.PermanentCodes.Select(code => new UserProgramEnrollmentDto { PermanentCode = code, Title = userProgramToRegister.Title }))
             {
                 if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
-                    return StatusCode(403, new
-                    {
-                        success = false,
-                        code = "DEMO_ACCOUNT",
-                        message = "Un compte de démonstration ne peut traiter que les dossiers de démonstration."
-                    });
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
             }
 
             if (userProgramToRegister == null) return BadRequest(ModelState);

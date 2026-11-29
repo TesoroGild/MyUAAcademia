@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using MyUAAcademiaB.Services;
@@ -162,11 +163,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 if (user is { IsDemo : true }) 
                 {
-                    return StatusCode(StatusCodes.Status403Forbidden, new
-                    {
-                        code = resetCredentials.Code,
-                        message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
-                    });
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
                 } 
                 else
                 {
@@ -205,11 +202,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 if (user is { IsDemo: true })
                 {
-                    return StatusCode(StatusCodes.Status403Forbidden, new
-                    {
-                        code = resetCredentials.Code,
-                        message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
-                    });
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
                 }
                 else
                 {
