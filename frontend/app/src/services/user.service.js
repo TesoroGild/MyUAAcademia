@@ -24,7 +24,7 @@ export const admissionS = async (studentToRegister) => {
 
 export const createStudentS = async (studentToRegister) => {
   try {
-    const response = await axios.post(`${backend_url}/User/students`, studentToRegister);
+    const response = await axios.post(`${backend_url}/User/student`, studentToRegister);
     return { success: true, studentRegistered: response.data }
   } catch (error) {
     if (error.response) {

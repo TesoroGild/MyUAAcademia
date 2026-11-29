@@ -4,7 +4,6 @@ const backend_url = import.meta.env.VITE_API_URL;
 
 //Create
 export const createEmployee = async (employeeTocreate) => {
-  console.log("TODO : EMPLOYEE SERVICE : CREATE");
   try {
     const response = await axios.post(`${backend_url}/Employee/employee`, employeeTocreate, {withCredentials: true});
     return { success: true, employeeAdded: response.data };
@@ -61,8 +60,6 @@ export const getEmployeeS = async (code) => {
 export const getEmployeesS = async () => {
   try {
     const response = await axios.get(`${backend_url}/Employee/employees`, {withCredentials: true});
-    console.log("MY EPLOYEEEEEEEEEEEEES")
-    console.log(response.data)
     return response.data;
   } catch (error) {
     if (error.response) {

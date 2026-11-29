@@ -38,21 +38,21 @@ export const programRegistrationS = async (requestParams) => {
 
 export const respondToApplicationsS = async (payload) => {
   try {
-    const response = await axios.post(`${backend_url}/Program/applications/respond`, payload, { withCredentials: true });
+    const response = await axios.post(`${backend_url}/UserProgram/applications/respond`, payload, { withCredentials: true });
     return { success: true, data: response.data };
   } catch (error) { return fail(error); }
 };
 
 export const applyToProgramsS = async (titles) => {
   try {
-    const response = await axios.post(`${backend_url}/Program/applications/apply`, { titles }, { withCredentials: true });
+    const response = await axios.post(`${backend_url}/UserProgram/applications/apply`, { titles }, { withCredentials: true });
     return { success: true, data: response.data };
   } catch (error) { return fail(error); }
 };
 
 export const createApplicationsForStudentS = async ({ permanentCode, titles }) => {
   try {
-    const response = await axios.post(`${backend_url}/Program/applications/create-for-student`, { permanentCode, titles }, { withCredentials: true });
+    const response = await axios.post(`${backend_url}/UserProgram/applications/create-for-student`, { permanentCode, titles }, { withCredentials: true });
     return { success: true, data: response.data };
   } catch (error) { return fail(error); }
 };
@@ -116,7 +116,6 @@ export const getStudentProgramsS = async (permanentcode) => {
 export const getMyApplicationsS = async () => {
   try {
     const response = await axios.get(`${backend_url}/UserProgram/applications/me`, { withCredentials: true });
-    console.log(response)
     return { success: true, programs: response.data?.programs ?? response.data };
   } catch (error) { return fail(error); }
 };
