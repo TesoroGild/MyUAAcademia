@@ -157,6 +157,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("student-session-courses")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<CoursePriceDto>))]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetSessionCoursePrice(UserSessionInfos userSessionInfos)
         {
             if (userSessionInfos == null) return BadRequest(ModelState);

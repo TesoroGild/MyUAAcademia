@@ -57,6 +57,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("course-mention")]
         [ProducesResponseType(200, Type = typeof(string))]
         [ProducesResponseType(400)]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetCourseMention(SchoolReportKeysDto schoolReportKeys)
         {
             if (schoolReportKeys == null) return BadRequest(ModelState);
@@ -75,6 +76,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(IEnumerable<BulletinResponse>))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentBulletin(string permanentCode)
         {
             if (!this.IsOwnerOrStaff(permanentCode))

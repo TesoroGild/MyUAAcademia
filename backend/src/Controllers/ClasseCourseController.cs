@@ -90,6 +90,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("student-courses-by-ids")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourses1>))]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetClasseCourseById(ICollection<int> courseIds)
         {
             if (courseIds.Count == 0) return BadRequest(ModelState);
@@ -100,6 +101,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("student-session-courses")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Student)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentSessionCourse(UserSessionInfos userSessionInfos)
         {
             if (userSessionInfos == null) return BadRequest(ModelState);
@@ -111,6 +113,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("courses/sessions/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCoursesName>))]
         [ProducesResponseType(400)]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetClasseCourseBySessions([FromBody] SessionsAvailables sessionsAvailables, string permanentCode)
         {
             if (sessionsAvailables == null) return BadRequest(ModelState);

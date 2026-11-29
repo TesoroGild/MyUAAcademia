@@ -45,6 +45,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public async Task<IActionResult> RegisterStudentsToCourse([FromBody] UsersCoursesList userCourseToCreate)
         {
             if (userCourseToCreate == null) return BadRequest(ModelState);
@@ -235,6 +236,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("student-courses/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClassesCourses>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentClasseCourse(string permanentCode)
         {
             if (!this.IsOwnerOrStaff(permanentCode))

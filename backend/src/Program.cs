@@ -116,7 +116,9 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserProgramService, UserProgramService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<JwtService>();
-//builder.Services.AddScoped<>();
+
+// Helpers
+builder.Services.AddScoped<IAuthorizationHandler, ActiveStudentHandler>();
 
 // 7. Auth JWT
 builder.Services.AddAuthentication("Bearer")
@@ -158,11 +160,9 @@ builder.Services.AddAuthentication("Bearer")
     });
 builder.Services.AddAuthorization(options =>
 {
-    //options.AddPolicy("NotDemo", p =>
-    //    p.RequireAuthenticatedUser()
-    //     .RequireAssertion(ctx => !ctx.User.HasClaim("isDemo", "true"))
-    //);
     options.AddPolicy("NotDemo", p => p.RequireAuthenticatedUser().AddRequirements(new NotDemoRequirement()));
+    options.AddPolicy("ActiveStudent", p =>
+        p.RequireAuthenticatedUser().AddRequirements(new ActiveStudentRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, NotDemoHandler>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenCodeResultHandler>();

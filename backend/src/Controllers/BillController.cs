@@ -156,6 +156,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentBills(string permanentCode)
         {
             if (!this.IsOwnerOrStaff(permanentCode))
@@ -218,6 +219,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(500)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public async Task<IActionResult> PayTheBillAsync([FromBody] BillToUpdateDto billToUpdate)
         {
             if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
