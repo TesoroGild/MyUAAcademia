@@ -146,17 +146,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*READ*/
-        //[HttpGet("students")]
-        //[ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        //[Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        //public IActionResult GetStudents()
-        //{
-        //    var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
-
-        //    if (!ModelState.IsValid) return BadRequest(ModelState);
-
-        //    return Ok(students);
-        //}
         [HttpGet("students")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
