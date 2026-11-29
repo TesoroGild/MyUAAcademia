@@ -64,6 +64,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200)]
         [ProducesResponseType(403)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Cashier)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentPrograms(string permanentCode)
         {
             if (!this.IsOwnerOrStaff(permanentCode))

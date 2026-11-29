@@ -91,6 +91,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("courses/program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<CourseDto>))]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetProgramCourses([FromBody] ProgramSelectionDto programsTitlesJson)
         {
             var programsTitles = programsTitlesJson.ProgramsTitles;
