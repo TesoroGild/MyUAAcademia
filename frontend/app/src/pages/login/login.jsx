@@ -89,7 +89,6 @@ function Login({ type, onLogin }) {
     setLoading(true);
     try {
       const result = await call();
-      console.log(result)
       if (result.success) finishLogin(result);
       else showError(result.message);
     } catch (e) {

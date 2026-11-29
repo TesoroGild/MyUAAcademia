@@ -115,7 +115,8 @@ export const getStudentProgramsS = async (permanentcode) => {
 
 export const getMyApplicationsS = async () => {
   try {
-    const response = await axios.get(`${backend_url}/Program/applications/me`, { withCredentials: true });
+    const response = await axios.get(`${backend_url}/UserProgram/applications/me`, { withCredentials: true });
+    console.log(response)
     return { success: true, programs: response.data?.programs ?? response.data };
   } catch (error) { return fail(error); }
 };
@@ -124,7 +125,7 @@ export const getMyApplicationsS = async () => {
 //Update
 export const reviewApplicationsS = async (payload) => {
   try {
-    const response = await axios.post(`${backend_url}/Program/applications/review`, payload, { withCredentials: true });
+    const response = await axios.post(`${backend_url}/UserProgram/applications/review`, payload, { withCredentials: true });
     return { success: true, data: response.data };
   } catch (error) { return fail(error); }
 };

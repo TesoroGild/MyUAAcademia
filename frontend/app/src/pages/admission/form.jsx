@@ -1,6 +1,5 @@
 import logo2 from "../../assets/img/UA_Logo2.jpg";
 import { HiOutlineArrowLeft, HiOutlineArrowRight, HiEye, HiEyeOff, HiCheck, HiExclamation } from "react-icons/hi";
-import { Datepicker, FileInput, Label } from "flowbite-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
@@ -9,6 +8,12 @@ import { getProgramsS } from "../../services/program.service";
 import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/password.util";
 import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 import { gradeLabel } from "../../utils/grades.utill";
+import { FileInput, Label } from "flowbite-react";   // Datepicker retiré
+import DatePickerModule from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { fr } from "date-fns/locale";
+
+const DatePicker = DatePickerModule.default || DatePickerModule;
 
 const MAX_PROGRAMS = 3;
 
@@ -132,9 +137,19 @@ const AdmissionForm = () => {
             <Controller name="birthDay" control={control}
               rules={{ required: "La date de naissance est requise." }}
               render={({ field }) => (
-                <Datepicker
-                  selectedDate={field.value ? new Date(field.value) : null}
-                  onSelectedDateChanged={(date) => field.onChange(date.toISOString().split("T")[0])}
+                <DatePicker
+                  locale={fr}
+                  dateFormat="dd/MM/yyyy"
+                  selected={field.value ? new Date(`${field.value}T00:00:00`) : null}
+                  onChange={(date) => field.onChange(date ? date.toLocaleDateString("en-CA") : "")}
+                  placeholderText="jj/mm/aaaa"
+                  showYearDropdown
+                  scrollableYearDropdown
+                  yearDropdownItemNumber={80}
+                  maxDate={new Date()}
+                  className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  popperPlacement="bottom-start"
+                  popperProps={{ strategy: "fixed" }}
                 />
               )}
             />
