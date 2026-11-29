@@ -7,7 +7,6 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
 using System.Data;
 using System.Security.Claims;
 
@@ -65,6 +64,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("student")]
         [ProducesResponseType(200, Type = typeof(StudentCreatedDto))]
         [ProducesResponseType(400)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
             if (studentTocreate == null) return BadRequest(ModelState);
@@ -99,10 +99,7 @@ namespace MyUAAcademiaB.Controllers
             var studentExist = _userInterface.StudentExists(permanentCode);
 
             if (studentExist)
-            {
-                ModelState.AddModelError("", "L'étudiant existe déjà.");
-                return StatusCode(422, ModelState);
-            }
+                return StatusCode(422, new { success = false, message = "L'étudiant existe déjà." });
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -115,10 +112,7 @@ namespace MyUAAcademiaB.Controllers
             var studentCreated = _userInterface.CreateStudent(studentMap);
 
             if (studentCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
+                return StatusCode(500, new { success = false, message = "Erreur lors de la création de l'étudiant." });
 
             if (titles.Length > 0)
             {
