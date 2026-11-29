@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Globalization;
@@ -157,6 +158,9 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
         public IActionResult GetStudentBills(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+
             if (permanentCode == null || permanentCode.Trim() == "") return NotFound();
 
             if (!_userInterface.StudentExists(permanentCode))

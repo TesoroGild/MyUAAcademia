@@ -188,6 +188,8 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudent(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
 
@@ -204,6 +206,8 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetAdmisionFiles(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
 
             var studentFiles = _fileService.GetFiles(permanentCode, "StudentsAdmission");
@@ -336,6 +340,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Users))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}")]
         public IActionResult DeleteStudentTest(string permanentCode)
         {
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);

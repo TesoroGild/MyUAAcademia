@@ -64,16 +64,18 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200)]
         [ProducesResponseType(403)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Cashier)}")]
-        public IActionResult GetStudentPrograms(string permanentcode)
+        public IActionResult GetStudentPrograms(string permanentCode)
         {
-            if (User.IsStudentAccessingOther(permanentcode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
-            if (!_userInterface.StudentExists(permanentcode)) return NotFound();
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
+            if (!_userInterface.StudentExists(permanentCode)) return NotFound();
             //if (User.IsInRole(nameof(UserRole.Student)) &&
             //    !string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), permanentcode,
             //                   StringComparison.OrdinalIgnoreCase))
             //    return Forbid();
 
-            return Ok(_userProgramService.BuildStudentPrograms(permanentcode));
+            return Ok(_userProgramService.BuildStudentPrograms(permanentCode));
         }
 
         [HttpGet("programs")]

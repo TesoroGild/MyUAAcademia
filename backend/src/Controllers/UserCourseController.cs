@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -236,6 +237,8 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentClasseCourse(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);
             var studentClassesCoursesId = _userCourseInterface.GetStudentClasseCourse(permanentCode);
             var studentCoursesSigle = _classeCourseInterface.GetCoursesSigle(studentClassesCoursesId.ToList());

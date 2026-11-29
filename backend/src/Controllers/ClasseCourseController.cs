@@ -198,29 +198,5 @@ namespace MyUAAcademiaB.Controllers
 
             return Ok(true);
         }
-
-        //[HttpPut("unsubcribe-student")]
-        //[ProducesResponseType(200)]
-        //[ProducesResponseType(400)]
-        //[ProducesResponseType(404)]
-        //public IActionResult UnsubcribeStudentToACourse(string permanentCode) {
-        //    if (permanentCode == null || permanentCode == "") return BadRequest(ModelState);
-
-        //    if (!_userInterface.StudentExists(permanentCode))
-        //    {
-        //        ModelState.AddModelError("", "L'étudiant n'existe pas.");
-        //        return StatusCode(400, ModelState);
-        //    }
-
-        //    var isUnsubcribe = _classeCourseInterface.UnsubcribeStudentToACourse(permanentCode);
-
-        //    if (!isUnsubcribe)
-        //    {
-        //        ModelState.AddModelError("", "Erreur lors de l'annulation de cours de l'étudiant.");
-        //        return StatusCode(500, ModelState);
-        //    }
-
-        //    return Ok(isUnsubcribe);
-        //}
     }
 }
