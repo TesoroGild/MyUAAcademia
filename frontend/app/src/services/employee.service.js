@@ -1,43 +1,22 @@
 import axios from 'axios';
+import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 
 //Create
 export const createEmployee = async (employeeTocreate) => {
   try {
-    const response = await axios.post(`${backend_url}/Employee/employee`, employeeTocreate, {withCredentials: true});
+    const response = await axios.post(`${backend_url}/Employee/employee`, employeeTocreate, { withCredentials: true });
     return { success: true, employeeAdded: response.data };
-  } catch (error) {
-    console.error('Erreur :', error);
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0]
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
+  } catch (error) { return fail(error); }
 };
 
-export const createContractS  = async (contractToCreate) => {
+export const createContractS = async (contractToCreate) => {
   try {
-    const response = await axios.post(`${backend_url}/Contract`, contractToCreate, {withCredentials: true});
-    return { 
-      success: true, 
-      contractCreated: response.data 
-    };
-  } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data.message
-      };
-    }
-    
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
-}
+    const response = await axios.post(`${backend_url}/Contract`, contractToCreate, { withCredentials: true });
+    return { success: true, contractCreated: response.data };
+  } catch (error) { return fail(error); }
+};
 
 
 //Read
@@ -73,24 +52,13 @@ export const getEmployeesS = async () => {
   }
 };
 
-export const getContractsS  = async () => {
+export const getContractsS = async () => {
   try {
-    const response = await axios.get(`${backend_url}/Contract`, {withCredentials: true});
-    return { 
-      success: true, 
-      contracts: response.data 
-    };
-  } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data.message
-      };
-    }
-    
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
-}
+    const response = await axios.get(`${backend_url}/Contract`, { withCredentials: true });
+    return { success: true, contracts: response.data };
+  } catch (error) { return fail(error); }
+};
+
 
 //Update
 export const activeEmployeeAccountS = async (activateAccount) => {

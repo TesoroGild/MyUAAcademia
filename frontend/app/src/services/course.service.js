@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 
@@ -24,25 +25,12 @@ export const createCourseS = async (course) => {
     }
 }
 
-//Register several students for a course
 export const enrollStudentsInCoursesS = async (requestParams) => {
-    try {
-        const response = await axios.post(`${backend_url}/UserCourse/students-courses`, requestParams, {withCredentials: true});
-        return {
-            success: true, 
-            response: response.data
-        };
-    } catch (error) {
-        if (error.response)
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
-
+  try {
+    const response = await axios.post(`${backend_url}/UserCourse/students-courses`, requestParams, { withCredentials: true });
+    return { success: true, response: response.data };
+  } catch (error) { return fail(error); }
+};
 
 //Read
 export const getAvailableCoursesS = async (availablePeriods, permanentCode) => {
@@ -94,66 +82,28 @@ export const getProgramCoursesS = async (programsTitles) => {
 }
 
 export const getStudentCoursesS = async (permanentCode) => {
-    try {
-        const response = await axios.get(`${backend_url}/UserCourse/student-courses/${permanentCode}`, {withCredentials: true});
-        return {
-            success: true, 
-            courses: response.data
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
+  try {
+    const response = await axios.get(`${backend_url}/UserCourse/student-courses/${permanentCode}`, { withCredentials: true });
+    return { success: true, courses: response.data };
+  } catch (error) { return fail(error); }
+};
 
 export const getStudentSessionCoursesS = async (requestParams) => {
-    try {
-        const response = await axios.post(`${backend_url}/ClasseCourse/student-session-courses`, requestParams, {withCredentials: true});
-        return {
-            success: true, 
-            courses: response.data
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
+  try {
+    const response = await axios.post(`${backend_url}/ClasseCourse/student-session-courses`, requestParams, { withCredentials: true });
+    return { success: true, courses: response.data };
+  } catch (error) { return fail(error); }
+};
 
 export const getSessionCoursePriceS = async (requestParams) => {
-    try {
-        const response = await axios.post(`${backend_url}/Course/student-session-courses`, requestParams, {withCredentials: true});
-        return {
-            success: true, 
-            courses: response.data
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
+  try {
+    const response = await axios.post(`${backend_url}/Course/student-session-courses`, requestParams, { withCredentials: true });
+    return { success: true, courses: response.data };
+  } catch (error) { return fail(error); }
+};
 
 //Update
-// export const updateCourses = async () => {
-    
-// }
+
 
 //Delete
 
@@ -199,6 +149,7 @@ export const getClassroomsS = async () => {
 
 //Update
 
+
 //Delete
 
 
@@ -225,22 +176,12 @@ export const createClasseCourseS = async (classeCourseToCreate) => {
 }
 
 export const assignProfessorToClasseCourseS = async (profCourseIds) => {
-    try {
-        await axios.put(`${backend_url}/ClasseCourse/assign-prof-course`, profCourseIds, {withCredentials: true});
-        return {
-            success: true
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
+  try {
+    await axios.put(`${backend_url}/ClasseCourse/assign-prof-course`, profCourseIds, { withCredentials: true });
+    return { success: true };
+  } catch (error) { return fail(error); }
+};
 
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
 
 //Read
 export const getClassesCoursesS = async () => {
@@ -292,23 +233,14 @@ export const getProgramSessionCoursesS = async (sessionProgram) => {
 }
 
 export const getProfCourseS = async (profCode) => {
-    try {
-    const response = await axios.get(`${backend_url}/ClasseCourse/professor-courses/${profCode}`, {withCredentials: true});
-    return { 
-      success: true, 
-      courses: response.data 
-    };
-  } catch (error) {
-    if (error.response)
-        return { 
-            success: false, 
-            message: error.response.data[""]?.[0] || error.response?.data?.message || "Aucun élement trouvé" 
-        };
+  try {
+    const response = await axios.get(`${backend_url}/ClasseCourse/professor-courses/${profCode}`, { withCredentials: true });
+    return { success: true, courses: response.data };
+  } catch (error) { return fail(error, "Aucun élément trouvé"); }
+};
 
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
-}
 
 //Update
+
 
 //Delete

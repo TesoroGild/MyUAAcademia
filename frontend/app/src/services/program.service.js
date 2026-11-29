@@ -20,22 +20,6 @@ export const createProgramS = async (programToCreate) => {
     }
 }
 
-export const programRegistrationS = async (requestParams) => {
-    try {
-        const response = await axios.post(`${backend_url}/UserProgram/employee-register-student`, requestParams, {withCredentials: true});
-        return response.data;
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response?.data?.message
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
-}
-
 export const respondToApplicationsS = async (payload) => {
   try {
     const response = await axios.post(`${backend_url}/UserProgram/applications/respond`, payload, { withCredentials: true });
