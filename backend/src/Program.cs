@@ -4,9 +4,9 @@ using Amazon.SecretsManager.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MyUAAcademiaB;
@@ -21,6 +21,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,7 +79,25 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 // 2. Controllers + JSON
+// /Program.cs
 builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Toute erreur de validation automatique devient { success, message, errors }
+        options.InvalidModelStateResponseFactory = ctx =>
+        {
+            var errors = ctx.ModelState
+                .Where(e => e.Value is { Errors.Count: > 0 })
+                .ToDictionary(
+                    e => e.Key,
+                    e => e.Value!.Errors
+                        .Select(x => string.IsNullOrWhiteSpace(x.ErrorMessage) ? "Valeur invalide." : x.ErrorMessage)
+                        .ToArray());
+
+            var message = errors.Values.SelectMany(x => x).FirstOrDefault() ?? "Requête invalide.";
+            return new BadRequestObjectResult(new { success = false, message, errors });
+        };
+    })
     .AddJsonOptions(x =>
     {
         x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
