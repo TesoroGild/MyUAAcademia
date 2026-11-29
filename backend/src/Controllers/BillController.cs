@@ -81,7 +81,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("bills")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetBills()
         {
             var bills = _mapper.Map<List<BillDto>>(_billInterface.GetBills());
@@ -93,7 +93,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("expiredBills")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetExpiredBills()
         {
             var expiredBills = _mapper.Map<List<BillDto>>(_billInterface.GetExpiredBills());
@@ -105,7 +105,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("billsPaidLate")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetBillsPaidLate()
         {
             var billsPaidLate = _mapper.Map<List<BillDto>>(_billInterface.GetBillsPaidLate());
@@ -117,7 +117,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("expiredBillsBefore")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetExpiredBillsBefore([FromBody] string date)
         {
             if (string.IsNullOrEmpty(date))
@@ -135,7 +135,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("expiredBillsAfter")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult GetExpiredBillsAfter([FromBody] string date)
         {
             if (string.IsNullOrEmpty(date))

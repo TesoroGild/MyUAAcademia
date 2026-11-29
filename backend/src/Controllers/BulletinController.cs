@@ -43,7 +43,7 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("bulletins")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Bulletins>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetBulletins()
         {
             var bulletins = _bulletinInterface.GetBulletins();
