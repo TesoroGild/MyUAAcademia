@@ -1,250 +1,213 @@
-# MyUAAcademia
+# MyUA Academia
+
+Plateforme de gestion académique multi-rôles (étudiant, professeur, administration), déployée en continu sur deux cibles : une infrastructure **AWS décrite en Terraform** et une version **gratuite Vercel + Render + Neon**.
+
 <p align="center">
-  <a href="https://my-ua-academia.vercel.app" target="_blank" rel="myua">
-    <picture>
-      <img alt="homepage" src="./frontend/app/src/assets/img/apercu.png" width="800" center>
-    </picture>
+  <a href="https://my-ua-academia.vercel.app" target="_blank">
+    <img alt="Aperçu de MyUA Academia" src="./frontend/app/src/assets/img/apercu.png" width="800">
   </a>
 </p>
-<br/>
+
 <p align="center">
+  <!-- DevOps & Cloud -->
+  <img src="https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" />
+  <img src="https://img.shields.io/badge/Terraform-844FBA?style=for-the-badge&logo=terraform&logoColor=white" />
+  <img src="https://img.shields.io/badge/AWS-232F3E?style=for-the-badge&logo=amazonwebservices&logoColor=white" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
+  <br/>
   <!-- Backend -->
-  <img src="https://img.shields.io/badge/dotnet%209.0-%23512BD4.svg?style=for-the-badge&logo=.net&logoColor=white" />
-  <img src="https://img.shields.io/badge/C%23-%23239120.svg?style=for-the-badge&logo=c-sharp&logoColor=white" />
-  <img src="https://img.shields.io/badge/EF%20Core-512BD4?style=for-the-badge&logo=.net&logoColor=white" />
-
+  <img src="https://img.shields.io/badge/.NET%209-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" />
+  <img src="https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white" />
+  <img src="https://img.shields.io/badge/EF%20Core-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" />
+  <br/>
   <!-- Frontend -->
-  <img src="https://img.shields.io/badge/React%2018.2.0-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB" />
-  <img src="https://img.shields.io/badge/Vite%208.0.3-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white" />
-
-  <!-- Database & Deploy -->
-  <img src="https://img.shields.io/badge/PostgreSQL-%23316192.svg?style=for-the-badge&logo=postgresql&logoColor=white" />
-  <img src="https://img.shields.io/badge/Railway-%23131415.svg?style=for-the-badge&logo=railway&logoColor=white" />
+  <img src="https://img.shields.io/badge/React%2018-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
+  <img src="https://img.shields.io/badge/Tailwind-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
 </p>
-<br/>
-Plateforme de gestion académique multi-rôles (étudiant, professeur, admin)
 
+## 🚀 Démo
 
-## 🚀 Demo
-https://my-ua-academia.vercel.app
+**https://my-ua-academia.vercel.app**
 
+Aucun compte à créer : sur les pages de connexion, un clic suffit pour entrer avec un compte de démonstration (administrateur, directeur, secrétaire, professeur ou étudiant). Ces comptes sont en lecture seule.
+
+> [!NOTE]
+> Le backend gratuit (Render) se met en veille après inactivité : le premier chargement peut prendre environ 60 secondes.
+
+## En bref
+
+- **CI/CD multi-cibles** : GitHub Actions teste chaque push, lance les tests E2E sur chaque PR et déploie `main` à la fois sur AWS et sur Vercel/Render.
+- **Infrastructure AWS en code** : VPC public/privé, CloudFront, Elastic Beanstalk (Docker), RDS PostgreSQL privé, Secrets Manager, le tout décrit en Terraform.
+- **Application full-stack** : React + ASP.NET Core, cinq rôles, workflow de candidature basé sur une machine à états, session par cookie HttpOnly.
+
+## 🏗️ Architecture
+
+### AWS
+
+```mermaid
+flowchart LR
+  V[Visiteur] --> CF[CloudFront]
+  CF -->|"/api/*, /swagger/*"| EB
+  CF -->|"le reste (OAC)"| S3F[("S3 front-static")]
+  subgraph VPC
+    subgraph PUB[Subnet public]
+      EB["Elastic Beanstalk<br/>EC2 + Docker .NET"]
+    end
+    subgraph PRIV[Subnet privé]
+      RDS[("RDS PostgreSQL")]
+    end
+  end
+  EB -->|"5432, SG à SG"| RDS
+  ECR[ECR] -. image .-> EB
+  SM[Secrets Manager] -. rôle IAM .-> EB
+```
+
+Une seule distribution CloudFront sert le front (S3 privé) et l'API (Elastic Beanstalk). Front et API partagent donc la même origine, ce qui simplifie le cookie de session. La base n'est pas exposée sur Internet.
+
+Ce déploiement utilise l'offre gratuite AWS d'un an. L'infrastructure est reproductible avec `terraform apply` et sera détruite à la fin de cette période pour éviter les coûts.
+
+### Version gratuite
+
+```mermaid
+flowchart LR
+  V[Visiteur] --> VE["Vercel (front)"] --> RE["Render (API Docker)"] --> NE[("Neon PostgreSQL")]
+```
+
+Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+## 🔄 CI/CD
+
+| Déclencheur | Workflow | Étapes |
+|---|---|---|
+| Push sur `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → tests unitaires et composants (Vitest) |
+| Push sur `feature/**`, `fix/**` | `ci-backend.yml` | Vérification du format → build → tests unitaires (.NET) |
+| PR vers `develop` / `main` | `integration-e2e.yml` | Tests de contrôleurs (.NET) → tests E2E (Playwright) |
+| Push sur `main` | `deploy-actions.yml` | Déploiement sur AWS et sur Vercel/Render |
+
+| Service | Cible | Méthode |
+|---|---|---|
+| Frontend | AWS | Build Vite → `s3 sync` → invalidation CloudFront |
+| Frontend | Vercel | `amondnet/vercel-action` |
+| Backend | AWS | Image Docker → ECR → `Dockerrun.aws.json` sur S3 → nouvelle version Elastic Beanstalk |
+| Backend | Render | Deploy hook (build Docker côté Render) |
+
+- Tests par niveau : unitaires à chaque push, E2E sur PR, déploiement uniquement depuis `main`.
+- Merge bloqué si les checks échouent.
+- Images Docker taguées avec le SHA du commit.
+- Secrets dans GitHub Secrets et AWS Secrets Manager, jamais dans le dépôt.
+- Workflow de déploiement réutilisable (`workflow_call`).
+
+Détails : [docs/DEVOPS.md](docs/DEVOPS.md)
+
+## ✅ Tests
+
+Couverture ciblée sur les règles métier critiques, sur les trois niveaux de la pyramide.
+
+| Niveau | Front (React) | Back (.NET 9) |
+|---|---|---|
+| Unitaire | Vitest : règles de mot de passe, calcul de facture | xUnit, Moq, FluentAssertions : bulletin (moyenne, mentions), génération des codes, email et mot de passe initial, dates estimées |
+| Composant / contrôleur | Vitest + Testing Library : accueil, routes protégées, factures, formulaire d'admission | `WebApplicationFactory` : contrôleurs Contrat et Programme (codes HTTP, règles, validation), repositories mockés |
+| E2E | Playwright : parcours d'admission complet, connexion et déconnexion (API mockée avec `page.route()`) | — |
+
+```bash
+npm run test:run   # front, Vitest
+npm run test:e2e   # front, Playwright
+dotnet test        # back
+./runtests.sh      # lint, tests et builds, comme en CI
+```
 
 ## ✨ Fonctionnalités
-### 🌐 Public
-- Page d'accueil avec présentation des filières et modal de sélection de rôle
-- Formulaire d'admission multi-étapes (identité, coordonnées, programmes, mot de passe, documents)
-- Paiement des frais d'admission (120 $) avec autofill
-- Confirmation de dossier avec reçu et prochaines étapes
 
----
+**Public**
+- Accueil avec les filières par niveau.
+- Admission en plusieurs étapes, avec 0 à 3 programmes et 120 $ de frais de dossier par programme (paiement simulé).
+- Confirmation avec le code permanent, qui sert d'identifiant de connexion.
 
-### 🎓 Espace Étudiant
-- Dashboard avec statistiques académiques et événements à venir (fictives)
-- Inscription aux cours avec détection de conflits horaires, panier et limite de 5 cours/session
-- Abandon de cours depuis la page d'inscription
-- Facturation par session : sous-total cours + frais fixes (assurance, sports, dentaire...)
-- Historique des factures avec accordéon et badge solde/réglée
-- Paiement de facture
-- Bulletin de notes par session et par programme, badges de mention colorés (A+ → E)
-- Cheminement académique : grille de cours avec statut Réussi / En cours / À prendre et barre de progression
-- Calendrier hebdomadaire des cours avec ligne "maintenant"
+**Étudiant**
+- « Mes candidatures » : suivi de chaque programme (en attente, admis, refusé, inscrit, décliné), réponse aux admissions programme par programme, nouvelle candidature.
+- Accès à l'espace étudiant dès qu'un programme est accepté.
+- Inscription aux cours (conflits horaires, limite de 5 cours par session), abandon de cours.
+- Factures par session et paiement, bulletin, cheminement, emploi du temps.
 
----
+**Professeur**
+- Cours de la session, liste des étudiants par cours, saisie des notes, emploi du temps, disponibilités des salles.
 
-### 👨‍🏫 Espace Professeur
-- Dashboard avec aperçu des cours assignés cette session
-- Navigation drill-down Niveau → Programme → Cours → Liste des étudiants inscrits
-- Planning académique hebdomadaire (cours assignés)
-- Saisie des notes par select de mention (A+, A, B+... E, EXE, I, S)
-- Barre de progression de saisie par cours (fictive)
-- Consultation des disponibilités de salles par session / jour / plage horaire
+**Administration** (administrateur, directeur, secrétaire)
+- Tableau de bord avec les dossiers à traiter.
+- Liste des étudiants filtrée par état de dossier, décision par candidature (accepter ou refuser, avec motif).
+- Inscription d'étudiants à un programme, création de dossiers.
+- Programmes, cours, séances, salles, planning de l'établissement.
+- Employés (liste, création, contrats, attribution des professeurs aux cours).
 
----
+**Transversal**
+- Session JWT dans un cookie HttpOnly, revalidée au chargement de l'app.
+- Routes protégées par rôle et, pour les étudiants, par phase de candidature.
+- Intercepteur axios : session expirée et refus d'accès traités en un seul endroit.
+- Connexion démo sans aucun identifiant côté front.
 
-### 🛠️ Espace Admin / Employé
-- Dashboard avec vue d'ensemble chiffrée et actions rapides
-- **Employés**
-  - Liste avec filtre par département (pills dynamiques) et recherche multi-critères
-  - Section "Dossiers en attente de validation" accordéon avec validation en un clic
-  - Activation / désactivation de compte (Switch indépendant par ligne)
-  - Création d'employé avec sélecteur de contrat et auto-remplissage des champs du poste
-- **Contrats**
-  - Gestion des postes ouverts (CRUD)
-- **Programmes & Cours**
-  - Gestion des programmes par niveau
-  - Gestion des cours et des séances (salle, horaire, session)
-  - Inscription des étudiants aux programmes
-  - Inscription des étudiants aux cours
-  - Attribution des professeurs aux séances
-- **Salles**
-  - CRUD des salles
-- **Planning établissement**
-- **Étudiants**
-  - Liste avec recherche étendue
-  - Validation / refus de dossier étudiant
+## ⚙️ Démarrage local
 
----
+### Avec Docker (recommandé)
 
-### 🔐 Transversal
-- Authentification JWT avec gestion de session
-- Routing protégé par rôle (student / professor / employee / admin)
-- Sidebar unique adaptative selon le rôle connecté
-- Indicateur de force du mot de passe + règles de complexité sur tous les formulaires auth
-- Alertes inline (succès / erreur / warning) en remplacement des `alert()` natifs
-
-
-## 🛠 Stack technique
-- Frontend : React, Vite, Axios
-- Backend : C# ASP.NET Core, Entity Framework
-- DB : PostgreSQL (prod), SQL Server (local)
-- Déploiement : Azure, Railway, Vercel, Render, Neon
-
-
-## 📋 Prérequis
-- [Node.js](https://nodejs.org/) v18+
-- [.NET 9 SDK](https://dotnet.microsoft.com/download)
-- [SQL Server](https://www.microsoft.com/sql-server) + SSMS
-- [Visual Studio 2022](https://visualstudio.microsoft.com/)
-- [Visual Studio](https://visualstudio.microsoft.com/thank-you-downloading-visual-studio/?sku=Community&channel=Stable&version=VS18&source=VSLandingPage&cid=2500&passive=false)
-- [Postgres](https://www.tigerdata.com/go/best-postgres-db?igaag=195097200220&igaat=&igacm=23666553031&igacr=800632907665&igakw=postgresql&igamt=e&igant=g&default_plan=performance&utm_medium=cpc&utm_source=google&utm_term=postgresql&utm_campaign=&hsa_acc=9771591554&hsa_cam=23666553031&hsa_grp=195097200220&hsa_ad=800632907665&hsa_src=g&hsa_tgt=kwd-95389463&hsa_kw=postgresql&hsa_mt=e&hsa_net=adwords&hsa_ver=3&gad_source=1&gad_campaignid=23666553031&gbraid=0AAAAAqmV8gUHu4V1mTaa5PSdeUJkwD5L6&gclid=Cj0KCQjwkMjOBhC5ARIsADIdb3ctwKPXZqXAYf7i70ERZlDsNMEY7KjABWTO7V0Qx4gQUUhJACBPOw8aAoc9EALw_wcB)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installé et lancé
-
-
-## ⚙️ Installation
-### Visual Studio et Visual Studio Code
-#### Frontend
-Cloner le projet :
 ```bash
 git clone https://github.com/TesoroGild/MyUAAcademia
-cd MyUAAcademia/app
-```
-Installer les dépendances :
-```bash
-npm install
-```
-Démarrer l'application :
-```bash
-npm run dev
-```
----
-
-#### Backend
-- Ouvrir le dossier backend dans visual studio et laisser la magie opérer.
-- Ensuite, remplir la connecting string comme suit : "Host=host; Port=port; Database=databse; Username=username; Password=pwd"
-- Lancer le backend en cliquant sur le boutton start vert plein (en dessous de Outils).
-
-### Docker
-#### Démarrage
-```bash
-git clone https://github.com/TesoroGild/MyUAAcademia
-cd MyUAAcademia/
+cd MyUAAcademia
+cp .env.example .env   # puis remplir les valeurs
 docker-compose up --build
 ```
 
-L'application est ensuite accessible sur :
 - Frontend : http://localhost:3000
 - API : http://localhost:5000
 - Base de données : localhost:5432
 
-#### Arrêt
 ```bash
-docker-compose down        # arrête les containers
-docker-compose down -v     # arrête et supprime les volumes (réinitialise la BD)
+docker-compose down      # arrête les conteneurs
+docker-compose down -v   # arrête et supprime les volumes (réinitialise la base)
 ```
 
-> **Note** : Les variables sensibles (connexion BD, clés JWT) sont définies dans un fichier `.env` à créer à la racine. Un fichier `.env.example` est fourni comme modèle.
+### Sans Docker
 
-## 🔧 Variables d'environnement
-### Frontend (`frontend/.env`)
-| Variable | Description |
-|---|---|
-| `VITE_API_URL` | URL de base du backend ex: `http://localhost:port/api` |
-| `VITE_PORT` | Port d'écoute de l'application ex: `8080` |
-| `VITE_YOUR_SERVICE_ID` | Secrets pour l'envoi de mail |
-| `VITE_YOUR_TEMPLATE_ID` | Secrets pour l'envoi de mail |
-| `VITE_YOUR_PUBLIC_KEY` | Secrets pour l'envoi de mail |
+Prérequis : [Node.js](https://nodejs.org/) 18+, [.NET 9 SDK](https://dotnet.microsoft.com/download), PostgreSQL ou SQL Server en local.
 
-### Backend (`appsettings.json` ou variables d'env)
-| Variable | Description |
-|---|---|
-| `FRONTEND_URL` | URL du frontend pour le CORS |
-| `DefaultConnection` | Chaine de connexion à postgres |
-| `Key` | Clé secrète JWT |
-| `Issuer` | Issuer JWT |
-| `ASPNETCORE_ENVIRONMENT` | `Production` (docker) |
-| `ResetKey` | Clé secrète pour mot de passe oublié |
-| `ResetIssuer` | Issuer pour mot de passe oublié |
-| `FRONTEND_URL` | URL du front en local |
-| `DATABASE_URL` | URL de la base de données |
+```bash
+# Frontend
+cd MyUAAcademia/frontend/app
+npm install
+npm run dev
+```
 
-## 🚧 Roadmap
-### Frontend
-- [ ] Choisir entre des fichiers regroupés dans des dossiers et des fichiers regroupés qui ne le sont pas.
-- [ ] Espace étudiant - cours terminé en vert.
-- [ ] Espace professeur - ajout de plusieurs notes avec import CSV.
-- [ ] Gestion de certaines erreurs renvoyées par le backend.
+Backend : ouvrir le dossier backend dans Visual Studio, renseigner la chaîne de connexion, puis lancer le projet.
 
-### Backend
-- [ ] Refactoring, Réorganisation des fichiers : Models & Dto; Files.
+Variables d'environnement : [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 
+## ⚠️ Limites connues
 
-## 🐛 Troubleshooting
-### Frontend
-### 1. Design
-### 2. Reconnexion après fermeture de session
-**Problème** : Perte de l'état utilisateur à la fermeture du navigateur malgré un token valide.  
-**Solution** : Appel `getUser` au chargement de l'app pour réhydrater le state depuis le token persisté en cookie.
+- Le paiement est simulé : aucune carte n'est débitée.
+- Le compte est créé avant le paiement, des candidatures non payées sont donc possibles.
+- Les emails ne sont pas encore envoyés.
+- Les comptes de démonstration ne peuvent pas modifier les données.
 
-### Backend
+## 🧭 Roadmap
 
-### 1. Migration .NET 8 → .NET 9
-**Problème** : Incompatibilité AutoMapper avec .NET 8.  
-**Solution** : Upgrade via `dotnet outdated --upgrade`, suivi d'un clean/rebuild et vidange du cache NuGet. Effectué sur une branche dédiée avant merge.
+**DevOps et cloud**
+- [ ] Kubernetes
+- [ ] Observabilité : logs centralisés et alertes
+- [ ] Tests d'intégration sur une vraie base PostgreSQL
+- [ ] Domaine personnalisé et certificat HTTPS dédié
+- [ ] Reprendre le workflow d'équipe (issues, PR revue par un pair)
 
-### 2. Authentification JWT + Cookies
-**Problème** : Cookie `SESSION_ID` (HttpOnly) non transmis au frontend.  
-**Solution** : Les attributs `HttpOnly` et `Secure` exigent HTTPS. Migration du backend de HTTP vers HTTPS via certificat Kestrel en développement.
+**Application**
+- [ ] Accès des employés dérivé de leur contrat
+- [ ] Emails (boîte de démo intégrée, puis fournisseur réel)
+- [ ] Mot de passe oublié par lien avec jeton
+- [ ] Suspension de compte avec motif et dates
+- [ ] Délai de réponse aux admissions, statut « Retiré »
 
-### 3. Déploiement Railway — Provider SQL Server → PostgreSQL
-**Problème** : Railway ne supporte pas SQL Server nativement. Nécessité de migrer vers PostgreSQL.  
-**Solution** : Configuration conditionnelle du provider EF Core selon `ASPNETCORE_ENVIRONMENT`. Génération de migrations séparées pour chaque provider avec `ASPNETCORE_ENVIRONMENT=Production` au moment du `Add-Migration`.
+## 📚 Pour aller plus loin
 
-### 4. Collations SQL Server incompatibles avec PostgreSQL
-**Problème** : `UseCollation("SQL_Latin1_General_CP1_CS_AS")` génère une erreur au démarrage sur PostgreSQL.  
-**Solution** : Suppression des collations explicites — PostgreSQL applique une collation UTF-8 par défaut compatible.
-
-### 5. Filtre d'index conditionnel cross-provider
-**Problème** : `HasFilter("[IsContractOver] = 0")` utilise la syntaxe SQL Server (crochets, entier) incompatible avec PostgreSQL.  
-**Solution** : Filtre conditionnel selon l'environnement — `"\"is_contract_over\" = false"` pour PostgreSQL.
-
-### 6. Migration des données
-**Problème 1** : Avoir les mêmes données en dev et en prod.  
-**Solution 1** : Utilisation de DBeaver pour la migration.
-
-**Problème 2** : PascalCase vs snake_case + dédoublement des tables.
-**Solution 2** : Utilisation de UseSnakeCaseNamingConvention en C# et mapping des tables.
-
-### 7. CI/CD
-**Problème 1** :
-**Solution 1** :
-
-
-> [!WARNING]
-> **Initialisation des services**
-> 
-> Cette application est hébergée sur Railway. Les services entrent en veille après une période d'inactivité.
-> Lors du premier accès, un **cold start** d'environ 60 secondes peut survenir le temps de réactiver les containers et la base de données.
-> Une fois réveillée, l'application répond instantanément. Merci de votre patience !
-
-> [!NOTE]
-> **Données de démonstration**
-> 
-> L'application est peuplée avec des données fictives pour explorer toutes les fonctionnalités sans création de compte.
-> 
-> | Rôle | Code | Mail de reset |
-> |---|---|---|
-> | Professeur | CURS14151988RN0 | stephen@curry.gsw |
-> | Professeur | FENR20351988PF0 | rihanna@yopmail.com |
-> | Étudiant | ABAK1628199914 | koffi1abalo10@gmail.com |
-> | Étudiant | CHEW7758200122 | w.chen.ca@gmail.com |
-> | Étudiant | SMIM7031200061 | michsmith@icloud.com |
+- [Architecture](docs/ARCHITECTURE.md)
+- [DevOps](docs/DEVOPS.md)
+- [Défis techniques et décisions](docs/DECISIONS.md)
+- [Configuration](docs/CONFIGURATION.md)
