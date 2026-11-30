@@ -277,7 +277,11 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         public async Task<IActionResult> UpdatePassword([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
-            if (resetPasswordCredentials == null) return BadRequest("Format invalide.");
+            if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = "Format invalide." });
+
+            if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = PasswordPolicy.Message });
 
             if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
             {
@@ -288,7 +292,7 @@ namespace MyUAAcademiaB.Controllers
                 });
             }
 
-            string token = Request.Cookies["RESET_TOKEN"] ?? Request.Cookies["SESSION_ID"];
+            string token = Request.Cookies["RESET_TOKEN"];
 
             if (string.IsNullOrEmpty(token))
                 return Unauthorized(new { message = "Action non autorisée." });
@@ -315,6 +319,10 @@ namespace MyUAAcademiaB.Controllers
 
                 if (string.IsNullOrEmpty(userCodeFromToken))
                     return Unauthorized(new { message = "Token invalide." });
+
+                if (_userInterface.GetUser(userCodeFromToken) is { IsDemo: true })
+                    return this.Forbidden(ForbiddenCodes.DemoAccount,
+                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
 
                 var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
 
@@ -347,7 +355,11 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         public async Task<IActionResult> UpdatePassword1([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
-            if (resetPasswordCredentials == null) return BadRequest("Format invalide.");
+            if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = "Format invalide." });
+
+            if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = PasswordPolicy.Message });
 
             if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
             {
@@ -358,7 +370,7 @@ namespace MyUAAcademiaB.Controllers
                 });
             }
 
-            string token = Request.Cookies["RESET_TOKEN"] ?? Request.Cookies["SESSION_ID"];
+            string token = Request.Cookies["RESET_TOKEN"];
 
             if (string.IsNullOrEmpty(token))
                 return Unauthorized(new { message = "Action non autorisée." });
@@ -386,6 +398,10 @@ namespace MyUAAcademiaB.Controllers
                 if (string.IsNullOrEmpty(userCodeFromToken))
                     return Unauthorized(new { message = "Token invalide." });
 
+                if (_employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true })
+                    return this.Forbidden(ForbiddenCodes.DemoAccount,
+                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
+
                 var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
 
                 resetPasswordCredentials.UserCode = userCodeFromToken;
@@ -402,9 +418,13 @@ namespace MyUAAcademiaB.Controllers
 
                 return Ok(new { message = "Mot de passe mis à jour avec succès." });
             }
+            catch (SecurityTokenExpiredException)
+            {
+                return Unauthorized(new { message = "Token expiré." });
+            }
             catch (Exception)
             {
-                return StatusCode(500, new { message = "Erreur lors de la lecture de l'identité." });
+                return Unauthorized(new { message = "Token invalide." });
             }
         }
     }
