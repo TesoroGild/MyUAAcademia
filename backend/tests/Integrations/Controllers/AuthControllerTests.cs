@@ -74,6 +74,19 @@ namespace integrations.Controllers
             _userInterfaceMock.Verify(x => x.GetUser(It.IsAny<string>()), Times.Never);
         }
 
+        private static string? CookieOf(HttpResponseMessage r, string name) =>
+            r.Headers.TryGetValues("Set-Cookie", out var v) ? v.FirstOrDefault(c => c.StartsWith(name + "=")) : null;
+
+        private void GivenResetAccount(bool student, string code, bool isDemo)
+        {
+            if (student)
+                _userInterfaceMock.Setup(x => x.GetUserForReset(It.IsAny<ResetCredentialsDto>()))
+                    .Returns(DemoStudent(code, isDemo));
+            else
+                _employeeInterfaceMock.Setup(x => x.GetEmployeeForReset(It.IsAny<ResetCredentialsDto>()))
+                    .Returns(DemoEmployee(code, UserRole.Professor, isDemo));
+        }
+
         [Fact]
         public async Task DemoLogin_WhenDisabled_Returns404_AndLooksNothingUp()
         {
@@ -353,6 +366,57 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
             body.Should().Contain("DEMO_ACCOUNT");
             VerifyNothingUpdated();
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/prelogin", false)]
+        [InlineData("/api/Auth/prelogin2", true)]
+        public async Task Prelogin_ValidAccount_Returns200_AndIssuesAScopedResetCookie(string url, bool student)
+        {
+            GivenResetAccount(student, "PRO-1", isDemo: false);
+
+            var response = await CreateClient().PostAsJsonAsync(url, new { code = "PRO-1", email = "x@example.com" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            var cookie = CookieOf(response, "RESET_TOKEN");
+            cookie.Should().NotBeNull();
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure")
+                .And.Contain("samesite=none").And.Contain("path=/api/auth/reset");
+
+            // le jeton désigne bien le compte et son rôle
+            var token = cookie.Split(';')[0]["RESET_TOKEN=".Length..];
+            var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+            jwt.Subject.Should().Be("PRO-1");
+            jwt.Claims.Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == (student ? "Student" : "Professor"));
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/prelogin")]
+        [InlineData("/api/Auth/prelogin2")]
+        public async Task Prelogin_UnknownAccount_Returns400_WithoutCookie(string url)
+        {
+            var response = await CreateClient().PostAsJsonAsync(url, new { code = "NOPE-1", email = "x@example.com" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("Identifiants invalides.");
+            CookieOf(response, "RESET_TOKEN").Should().BeNull();
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/prelogin", false)]
+        [InlineData("/api/Auth/prelogin2", true)]
+        public async Task Prelogin_DemoAccount_Returns403_WithDemoCode_AndNeverIssuesAResetCookie(string url, bool student)
+        {
+            GivenResetAccount(student, student ? "DEMO-STU-001" : "DEMO-ADM-001", isDemo: true);
+
+            var response = await CreateClient().PostAsJsonAsync(url,
+                new { code = student ? "DEMO-STU-001" : "DEMO-ADM-001", email = "x@example.com" });
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("DEMO_ACCOUNT");
+            CookieOf(response, "RESET_TOKEN").Should().BeNull();
         }
     }
 }
