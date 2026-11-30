@@ -204,7 +204,6 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
 const Create = ({ user }) => {
   const navigate   = useNavigate();
   const [programs, setPrograms]           = useState([]);
-  const [formattedNumber, setFormattedNumber] = useState("");
   const [formattedNas, setFormattedNas]   = useState("");
   const [alert, setAlert]                 = useState(null);
   const [isLoading, setIsLoading]         = useState(false);
@@ -225,16 +224,7 @@ const Create = ({ user }) => {
     try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); }
   };
 
-  const formatPhoneNumber = (value) => {
-    const cleaned = value.replace(/\D/g, "");
-    const match   = cleaned.match(/^(\d{0,3})(\d{0,3})(\d{0,4})$/);
-    if (match) {
-      const fmt = (!match[2] ? match[1] : `(${match[1]}) ${match[2]}`) + (match[3] ? `-${match[3]}` : "");
-      setFormattedNumber(fmt);
-      return fmt;
-    }
-    return value;
-  };
+  
 
   const handleNasChange = (e) => {
     const val = e.target.value.replace(/\D/g, "");
@@ -251,7 +241,7 @@ const Create = ({ user }) => {
       fd.append("nas",           formattedNas);
       fd.append("nationality",   data.nationality);
       fd.append("personalEmail", data.personalEmail);
-      fd.append("phoneNumber",   formattedNumber);
+      if (data.phoneNumber) fd.append("phoneNumber", data.phoneNumber);
       fd.append("sexe",          data.sexe);
       fd.append("streetAddress", data.streetAddress);
       fd.append("programTitle",  data.programTitle);
@@ -271,7 +261,6 @@ const Create = ({ user }) => {
           action: { label: "Voir le dossier", fn: () => navigate(`/student/${result.studentRegistered.permanentCode}`, { state: { userInProcess: result.studentRegistered } }) },
         });
         reset();
-        setFormattedNumber("");
         setFormattedNas("");
       } else {
         setAlert({ type: "error", message: result.message });
@@ -385,20 +374,12 @@ const Create = ({ user }) => {
                 {...register("personalEmail", { required: "L'email est requis." })} />
             </Field>
 
-            <Field label="Téléphone" hint="Format : (514) 000-0000">
-              <Controller
-                name="phoneNumber"
-                control={control}
+            <Field label="Téléphone" hint="Optionnel" error={errors.phoneNumber?.message}>
+              <Controller name="phoneNumber" control={control}
+                rules={{ validate: (v) => !v || isValidPhoneNumber(v) || "Numéro invalide." }}
                 render={({ field }) => (
-                  <input
-                    type="text"
-                    {...field}
-                    value={field.value || ""}
-                    onChange={(e) => field.onChange(formatPhoneNumber(e.target.value))}
-                    placeholder="(514) 000-0000"
-                    maxLength={14}
-                    className={inputCls}
-                  />
+                  <PhoneInput defaultCountry="CA" value={field.value || undefined} onChange={field.onChange}
+                    numberInputProps={{ className: inputCls }} />
                 )}
               />
             </Field>
@@ -452,7 +433,7 @@ const Create = ({ user }) => {
             </button>
             <button
               type="button"
-              onClick={() => { reset(); setFormattedNumber(""); setFormattedNas(""); setAlert(null); }}
+              onClick={() => { reset(); setFormattedNas(""); setAlert(null); }}
               className="px-6 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors"
             >
               Réinitialiser

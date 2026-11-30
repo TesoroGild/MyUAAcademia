@@ -16,6 +16,9 @@ import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
 import { ADMIN_ROLES } from "../../../utils/roles.util";
 import { gradeLabel } from "../../../utils/grades.utill";
 import FilePreviewModal from "../../../components/FilePreviewModal";
+import PhoneInput from "react-phone-number-input";
+import "react-phone-number-input/style.css";
+import { displayPhone, toE164 } from "../../../utils/phone.util";
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -43,15 +46,21 @@ const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, fields 
                   </Tooltip>
                 )}
               </div>
-              <input
-                type={type}
-                id={id}
-                name={id}
-                value={form[id] ?? ""}
-                onChange={onChange}
-                required={!optional}
-                className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition"
-              />
+              {type === "phone" ? (
+                <PhoneInput id={id} defaultCountry="CA" value={form[id] || undefined}
+                  onChange={(v) => onChange({ target: { name: id, value: v ?? "" } })}
+                  numberInputProps={{ className: "border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700" }} />
+              ) : (
+                <input
+                  type={type}
+                  id={id}
+                  name={id}
+                  value={form[id] ?? ""}
+                  onChange={onChange}
+                  required={!optional}
+                  className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition"
+                />
+              )}
             </div>
           ))}
           {showAlert && (
@@ -247,7 +256,7 @@ const StudentDetails = ({ user }) => {
                   <InfoRow label="Sexe" value={student.sexe} />
                   <InfoRow label="Nationalité" value={student.nationality} />
                   <InfoRow label="Adresse" value={student.streetAddress} />
-                  <InfoRow label="Téléphone" value={student.phoneNumber} />
+                  <InfoRow label="Téléphone" value={displayPhone(student.phoneNumber)} />
                   <InfoRow label="NAS" value={student.nas} />
                 </div>
                 {/* Logo établissement */}
@@ -415,7 +424,7 @@ const StudentDetails = ({ user }) => {
         onSubmit={updateProfile}
         showAlert={showAlert}
         fields={[
-          { id: "phoneNumber", label: "Téléphone" },
+          { id: "phoneNumber", label: "Téléphone", type: "phone" },
           { id: "nas",         label: "NAS" },
           { id: "pwd",         label: "Nouveau mot de passe", type: "password", optional: true },
         ]}

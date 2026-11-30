@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { admissionS } from "../../services/user.service";
 import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
+import { displayPhone } from "../../utils/phone.util";
 
 const InfoRow = ({ label, value }) => (
   <div className="flex flex-col gap-0.5 py-2 border-b border-slate-50 last:border-0">
@@ -124,7 +125,7 @@ const AdmissionVerify = () => {
           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Coordonnées</p>
           <div className="grid sm:grid-cols-2 gap-x-8">
             <InfoRow label="Email"     value={str.personalEmail} />
-            <InfoRow label="Téléphone" value={str.phoneNumber} />
+            <InfoRow label="Téléphone" value={displayPhone(str.phoneNumber)} />
             <div className="sm:col-span-2">
               <InfoRow label="Adresse" value={str.streetAddress} />
             </div>

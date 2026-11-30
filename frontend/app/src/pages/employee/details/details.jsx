@@ -136,7 +136,7 @@ const EmployeeDetails = ({ user }) => {
   const initUpdForm = () => {
     setProfileModForm({
       code: profile.code || profile.userCode,
-      phoneNumber: profile.phoneNumber || "",
+      phoneNumber: toE164(student.phoneNumber) ?? "",
       lastname: profile.lastName || "",
       firstname: profile.firstName || "",
       pwd: "",

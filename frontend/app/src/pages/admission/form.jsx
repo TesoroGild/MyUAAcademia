@@ -8,10 +8,12 @@ import { getProgramsS } from "../../services/program.service";
 import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/password.util";
 import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 import { gradeLabel } from "../../utils/grades.utill";
-import { FileInput, Label } from "flowbite-react";   // Datepicker retiré
+import { FileInput, Label } from "flowbite-react";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input/input";
+import "react-phone-number-input/style.css";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 const MAX_PROGRAMS = 3;
@@ -176,8 +178,17 @@ const AdmissionForm = () => {
               {...register("personalEmail", { required: "L'email est requis." })}/>
           </Field>
           <Field label="Téléphone" required error={errors.phoneNumber?.message}>
-            <input type="text" placeholder="(514) 000-0000" className={inputCls}
-              {...register("phoneNumber", { required: "Le téléphone est requis." })}/>
+            <Controller name="phoneNumber" control={control}
+              rules={{
+                required: "Le téléphone est requis.",
+                validate: (v) => isValidPhoneNumber(v ?? "") || "Numéro invalide.",
+              }}
+              render={({ field }) => (
+                <PhoneInput defaultCountry="CA" international={false}
+                  value={field.value || undefined} onChange={field.onChange}
+                  numberInputProps={{ className: inputCls }} />
+              )}
+            />
           </Field>
           <div className="sm:col-span-2">
             <Field label="Adresse" required error={errors.streetAddress?.message}>
