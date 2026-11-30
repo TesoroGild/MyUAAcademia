@@ -288,6 +288,21 @@ const StudentDetails = ({ user }) => {
             </div>
           </section>
 
+          {(isAdmin || isStudent) && files.length > 0 && (
+            <section>
+              <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Documents joints</h2>
+              <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-2">
+                {files.map((file) => (
+                  <button key={file.fileName} onClick={() => setPreviewFile(file.fileName)}
+                    className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors text-left">
+                    <HiOutlineEye className="w-4 h-4 shrink-0" />
+                    {file.fileName}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {programs.length > 0 && (
             <section>
               <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Candidatures</h2>
@@ -343,7 +358,7 @@ const StudentDetails = ({ user }) => {
                   })}
                 </div>
 
-                {/* Documents : admin uniquement (ils appartiennent à l'étudiant, pas au programme) */}
+                {/* Documents */}
                 {isAdmin && files.length > 0 && (
                   <div className="border border-slate-200 rounded-xl p-4">
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Documents joints</p>
