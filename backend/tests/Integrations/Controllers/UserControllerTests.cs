@@ -1,11 +1,15 @@
 ﻿using FluentAssertions;
 using integrations.Helpers;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
-using System.Net;
 using MyUAAcademiaB.Models;
+using System.Net;
+using System.Text.Json;
 
 namespace integrations.Controllers
 {
@@ -16,7 +20,12 @@ namespace integrations.Controllers
         private readonly Mock<IEmployeeInterface> _employeeInterfaceMock = new();
         private readonly Mock<IFileService> _fileServiceMock = new();
         private readonly Mock<IUserInterface> _userInterfaceMock = new();
+        private readonly Mock<IProgramInterface> _programInterfaceMock = new();
+        private readonly Mock<IAuthService> _authServiceMock = new();
         private readonly List<string> _tempFiles = new();
+
+        private Users? _createdUser;
+        private List<UserProgramEnrollment>? _applications;
 
         public UserControllerTests(CustomWebApplicationFactory factory)
         {
@@ -28,8 +37,21 @@ namespace integrations.Controllers
                     services.AddScoped<IEmployeeInterface>(_ => _employeeInterfaceMock.Object);
                     services.AddScoped<IFileService>(_ => _fileServiceMock.Object);
                     services.AddScoped<IUserInterface>(_ => _userInterfaceMock.Object);
+                    services.AddScoped<IProgramInterface>(_ => _programInterfaceMock.Object);
+                    services.AddScoped<IAuthService>(_ => _authServiceMock.Object);
                 });
             }).CreateClient();
+
+            // valeurs par défaut du scénario « tout se passe bien »
+            _fileServiceMock.Setup(x => x.IsAcceptable(It.IsAny<IFormFile>())).Returns(true);
+            _authServiceMock.Setup(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>())).Returns("hashed");
+            _userInterfaceMock.Setup(x => x.CreateStudent(It.IsAny<Users>()))
+                .Callback<Users>(u => _createdUser = u)
+                .Returns((Users u) => u);
+            _userProgramInterfaceMock.Setup(x => x.GetStudentPrograms(It.IsAny<string>()))
+                .Returns(new List<ProgEnrFinDto>());
+            _userProgramInterfaceMock.Setup(x => x.AddApplications(It.IsAny<List<UserProgramEnrollment>>()))
+                .Callback<List<UserProgramEnrollment>>(l => _applications = l);
         }
 
         public void Dispose()
@@ -44,6 +66,46 @@ namespace integrations.Controllers
             _tempFiles.Add(path);
             return path;
         }
+
+        private void GivenKnownPrograms(params string[] titles) =>
+            _programInterfaceMock.Setup(x => x.GetPrograms(It.IsAny<List<string>>()))
+                .Returns((List<string> requested) => titles.Intersect(requested).Select(t => new Programs { Title = t }).ToList());
+
+        private static MultipartFormDataContent StudentForm(string? password, string[]? titles = null,
+            string userRole = "Student", bool withFirstName = true)
+        {
+            var form = new MultipartFormDataContent
+        {
+            { new StringContent("Dupont"), "LastName" },
+            { new StringContent("marie@example.com"), "PersonalEmail" },
+            { new StringContent("Canadienne"), "Nationality" },
+            { new StringContent("F"), "Sexe" },
+            { new StringContent("2000-06-15"), "BirthDay" },
+            { new StringContent("1 rue Principale"), "StreetAddress" },
+            { new StringContent(userRole), "UserRole" },
+        };
+            if (withFirstName) form.Add(new StringContent("Marie"), "FirstName");
+            if (password != null) form.Add(new StringContent(password), "Password");
+            foreach (var t in titles ?? []) form.Add(new StringContent(t), "ProgramTitle");
+            return form;
+        }
+
+        private const string ValidPassword = "Motdepasse-2026!x";
+
+        private Task<HttpResponseMessage> PostStudent(MultipartFormDataContent form, string? role = null, string? code = null)
+        {
+            var req = role == null
+                ? new HttpRequestMessage(HttpMethod.Post, "/api/User/student")
+                : Req(HttpMethod.Post, "/api/User/student", role, code: code);
+            req.Content = form;
+            return _client.SendAsync(req);
+        }
+
+        private void VerifyNoStudentCreated() =>
+            _userInterfaceMock.Verify(x => x.CreateStudent(It.IsAny<Users>()), Times.Never);
+
+        private void VerifyNoApplicationAdded() =>
+            _userProgramInterfaceMock.Verify(x => x.AddApplications(It.IsAny<List<UserProgramEnrollment>>()), Times.Never);
 
         private static HttpRequestMessage Req(HttpMethod m, string url, string role, bool demo = false, string? code = null)
             => TestRequests.Create(m, url, role, demo, code);
@@ -188,6 +250,174 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
             body.Should().Contain("/api/User/files/STU-1/").And.Contain("/view").And.NotContain("Uploads");
+        }
+
+        // ── Admission publique (anonyme) ─────────────────────────────────────────
+
+        // Régression : l'admission sans programme recevait un 400 (ProgramTitle implicitement obligatoire)
+        [Fact]
+        public async Task CreateStudent_Anonymous_WithPasswordAndNoProgram_Returns200_WithMinimalDto()
+        {
+            var response = await PostStudent(StudentForm(ValidPassword));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            using var doc = JsonDocument.Parse(body);
+            doc.RootElement.EnumerateObject().Select(p => p.Name).Should()
+                .BeEquivalentTo(new[] { "permanentCode", "firstName", "lastName", "personalEmail" });
+            _createdUser!.Pwd.Should().Be("hashed");
+            VerifyNoApplicationAdded();
+        }
+
+        [Fact]
+        public async Task CreateStudent_Anonymous_WithTwoPrograms_AddsPendingApplications_WithoutAppliedBy()
+        {
+            GivenKnownPrograms("A", "B");
+
+            var response = await PostStudent(StudentForm(ValidPassword, new[] { "A", "B" }));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _applications.Should().NotBeNull();
+            _applications!.Should().HaveCount(2).And.OnlyContain(e =>
+                e.Status == ApplicationStatus.Pending && e.AppliedByCode == null && e.PermanentCode == _createdUser!.PermanentCode);
+        }
+
+        [Fact]
+        public async Task CreateStudent_Anonymous_WithoutPassword_Returns400_AndCreatesNothing()
+        {
+            var response = await PostStudent(StudentForm(password: null));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: body);
+            body.Should().Contain("Mot de passe requis.");
+            VerifyNoStudentCreated();
+        }
+
+        [Fact]
+        public async Task CreateStudent_WeakPassword_Returns400_AndCreatesNothing()
+        {
+            var response = await PostStudent(StudentForm("Ab1!"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            VerifyNoStudentCreated();
+        }
+
+        // Sécurité : le rôle envoyé par le client est ignoré, le compte créé est toujours Student
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task CreateStudent_RoleSentInTheForm_IsIgnored()
+        {
+            var response = await PostStudent(StudentForm(ValidPassword, userRole: "Admin"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _createdUser!.UserRole.Should().Be(UserRole.Student);
+        }
+
+        // ── Création par le personnel ────────────────────────────────────────────
+
+        [Fact]
+        public async Task CreateStudent_Staff_WithoutPassword_GeneratesPolicyValidPassword_AndRecordsStaffCode()
+        {
+            GivenKnownPrograms("A");
+
+            var response = await PostStudent(StudentForm(password: null, titles: new[] { "A" }), "Admin", "STAFF-9");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _authServiceMock.Verify(x => x.HashPassword(It.IsAny<string>(), It.Is<string>(p => PasswordPolicy.IsValid(p))), Times.Once);
+            _applications!.Should().ContainSingle().Which.AppliedByCode.Should().Be("STAFF-9");
+        }
+
+        // ── Refus : rien ne doit être créé ───────────────────────────────────────
+
+        [Fact]
+        public async Task CreateStudent_UnknownProgramTitle_Returns400_AndCreatesNothing()
+        {
+            GivenKnownPrograms("A");
+
+            var response = await PostStudent(StudentForm(ValidPassword, new[] { "A", "Z" }));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: body);
+            body.Should().Contain("Programme inconnu.");
+            VerifyNoStudentCreated();
+            VerifyNoApplicationAdded();
+        }
+
+        [Fact]
+        public async Task CreateStudent_MoreThanThreePrograms_Returns400_AndCreatesNothing()
+        {
+            GivenKnownPrograms("A", "B", "C", "D");
+
+            var response = await PostStudent(StudentForm(ValidPassword, new[] { "A", "B", "C", "D" }));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            VerifyNoStudentCreated();
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task CreateStudent_RefusedUpload_Returns400_AndCreatesNothing()
+        {
+            _fileServiceMock.Setup(x => x.IsAcceptable(It.Is<IFormFile>(f => f.FileName.EndsWith(".exe")))).Returns(false);
+            var form = StudentForm(ValidPassword);
+            form.Add(new ByteArrayContent(new byte[] { 1 }), "IdentityProof", "id.exe");
+
+            var response = await PostStudent(form);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            VerifyNoStudentCreated();
+            _fileServiceMock.Verify(x => x.SaveFileAsync(It.IsAny<IFormFile>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateStudent_StudentAlreadyExists_Returns422_AndCreatesNothing()
+        {
+            _userInterfaceMock.Setup(x => x.StudentExists(It.IsAny<string>())).Returns(true);
+
+            var response = await PostStudent(StudentForm(ValidPassword));
+
+            response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+            VerifyNoStudentCreated();
+        }
+
+        [Fact]
+        public async Task CreateStudent_MissingRequiredField_Returns400_InStandardErrorFormat()
+        {
+            var response = await PostStudent(StudentForm(ValidPassword, withFirstName: false));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: body);
+            body.Should().Contain("\"success\":false").And.Contain("errors");
+            VerifyNoStudentCreated();
+        }
+
+        [Fact]
+        public async Task CreateStudent_RepositoryFails_Returns500_AndAddsNoApplication()
+        {
+            GivenKnownPrograms("A");
+            _userInterfaceMock.Setup(x => x.CreateStudent(It.IsAny<Users>())).Returns((Users?)null);
+
+            var response = await PostStudent(StudentForm(ValidPassword, new[] { "A" }));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            VerifyNoApplicationAdded();
+        }
+
+        // ── Rôles ────────────────────────────────────────────────────────────────
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Student")]
+        [InlineData("Professor")]
+        [InlineData("Cashier")]
+        public async Task CreateStudent_LoggedInNonStaff_Returns403_AndCreatesNothing(string role)
+        {
+            var response = await PostStudent(StudentForm(ValidPassword), role, "SOMEONE-1");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("FORBIDDEN_ROLE");
+            VerifyNoStudentCreated();
         }
     }
 }
