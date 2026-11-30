@@ -1,5 +1,6 @@
 ﻿using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace MyUAAcademiaB.Dto
@@ -28,6 +29,7 @@ namespace MyUAAcademiaB.Dto
 
         public string? LvlDegree { get; set; }
 
+        [RegularExpression(@"^\+[1-9]\d{6,14}$", ErrorMessage = "Numéro de téléphone invalide (format international, ex. +15145550123).")]
         public string? PhoneNumber { get; set; }
 
         public DateOnly BirthDay { get; set; }

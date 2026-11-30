@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Enums;
+using System.ComponentModel.DataAnnotations;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -9,6 +10,7 @@ namespace MyUAAcademiaB.Dto
         public string Contracts { get; set; }
         public string DateOfTakingOffice { get; set; }
         public string Department { get; set; }
+        [RegularExpression(@"^\+[1-9]\d{6,14}$", ErrorMessage = "Numéro de téléphone invalide (format international, ex. +15145550123).")]
         public string? PhoneNumber { get; set; }
         public string ProfessionalEmail { get; set; }
         public string Faculty { get; set; }

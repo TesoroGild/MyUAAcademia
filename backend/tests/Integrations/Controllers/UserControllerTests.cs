@@ -443,7 +443,8 @@ namespace integrations.Controllers
         }
 
         [Theory]
-        [InlineData("{\"permanentCode\":\"STU-1\",\"phoneNumber\":\"n'importe quoi\"}")]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"phoneNumber\":\"514-555-0123\"}")]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"phoneNumber\":\"+0123456789\"}")]
         [InlineData("{\"permanentCode\":\"STU-1\",\"nas\":12}")]
         public async Task UpdateProfile_InvalidPhoneOrNas_Returns400_AndChangesNothing(string json)
         {
@@ -516,7 +517,7 @@ namespace integrations.Controllers
         {
             GivenProfileUpdate();
 
-            var response = await PutProfile(new { permanentCode = "STU-1", phoneNumber = "5140000000" });
+            var response = await PutProfile(new { permanentCode = "STU-1", phoneNumber = "+15140000000" });
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             _profileUpdate!.Nas.Should().BeNull();

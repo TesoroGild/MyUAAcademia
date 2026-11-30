@@ -50,7 +50,7 @@ namespace integrations.Authorization
         // Régression : ces routes lisaient le code dans le corps sans vérifier qu'il appartient à l'étudiant connecté
         [Theory]
         [Trait("Category", "Security")]
-        [InlineData("PUT", "/api/User/students", "{\"permanentCode\":\"STU-2\",\"phoneNumber\":\"5140000000\"}")]
+        [InlineData("PUT", "/api/User/students", "{\"permanentCode\":\"STU-2\",\"phoneNumber\":\"+15140000000\"}")]
         [InlineData("PUT", "/api/Bill/pay", "{\"permanentCode\":\"STU-2\",\"sessionStudy\":\"Hiver\",\"yearStudy\":\"2026\",\"amountPaid\":100}")]
         [InlineData("POST", "/api/UserCourse/students-courses", "{\"permanentCodes\":[\"STU-2\"],\"programTitle\":\"P\",\"cCourseIdsToAdd\":[1],\"cCourseIdsToDrop\":[]}")]
         [InlineData("POST", "/api/UserCourse/students-courses", "{\"permanentCodes\":[\"STU-1\",\"STU-2\"],\"programTitle\":\"P\",\"cCourseIdsToAdd\":[1],\"cCourseIdsToDrop\":[]}")]
