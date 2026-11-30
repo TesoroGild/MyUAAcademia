@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Services;
 namespace tests.Unit.Services
 {
@@ -39,31 +40,36 @@ namespace tests.Unit.Services
         // ── SetFirstPassword ──────────────────────────────────────────────────
 
         [Fact]
-        public void SetFirstPassword_ReturnsCorrectFormat()
+        public void SetFirstPasssword_ReturnsPasswordAcceptedByPolicy()
         {
             var result = _sut.SetFirstPasssword("dupont", "marie");
-            result.Should().Be("DUPhelloyouMA");
+
+            PasswordPolicy.IsValid(result).Should().BeTrue();
         }
 
         [Fact]
-        public void SetFirstPassword_FirstThreeLettersOfLastName_AreUppercased()
+        public void SetFirstPasssword_ReturnsOnlyLettersAndDigits()
         {
             var result = _sut.SetFirstPasssword("dupont", "marie");
-            result.Should().StartWith("DUP");
+
+            result.Should().MatchRegex("^[A-Za-z0-9]+$");
         }
 
         [Fact]
-        public void SetFirstPassword_LastTwoLettersOfFirstName_AreUppercased()
+        public void SetFirstPasssword_TwoCalls_ReturnDifferentValues()
         {
-            var result = _sut.SetFirstPasssword("dupont", "marie");
-            result.Should().EndWith("MA");
+            var first = _sut.SetFirstPasssword("dupont", "marie");
+            var second = _sut.SetFirstPasssword("dupont", "marie");
+
+            first.Should().NotBe(second);
         }
 
         [Fact]
-        public void SetFirstPassword_ContainsHelloyou()
+        public void SetFirstPasssword_ShortNames_DoNotThrow()
         {
-            var result = _sut.SetFirstPasssword("dupont", "marie");
-            result.Should().Contain("helloyou");
+            var act = () => _sut.SetFirstPasssword("Li", "Wu");
+
+            act.Should().NotThrow();
         }
 
         // ── GeneratePermanentCode ─────────────────────────────────────────────
