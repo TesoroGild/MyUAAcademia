@@ -1,6 +1,4 @@
-﻿using tests.Helpers;
-
-namespace integrations.Helpers
+﻿namespace integrations.Helpers
 {
     public static class TestRequests
     {

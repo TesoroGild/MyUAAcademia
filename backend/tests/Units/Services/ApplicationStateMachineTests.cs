@@ -4,10 +4,10 @@ using MyUAAcademiaB.Services;
 
 namespace units.Services
 {
-    public class ApplicationStatesMachineServiceTests
+    public class ApplicationStateMachineTests
     {
 
-        public ApplicationStatesMachineServiceTests() { }
+        public ApplicationStateMachineTests() { }
 
         [Fact]
         public void OnlyTheFourDocumentedTransitionsAreAllowed()

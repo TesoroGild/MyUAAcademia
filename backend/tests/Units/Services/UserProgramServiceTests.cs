@@ -6,7 +6,7 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Services;
 
-namespace tests.Unit.Services
+namespace units.Services
 {
     public class UserProgramServiceTests
     {

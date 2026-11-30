@@ -2,13 +2,8 @@
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 using MyUAAcademiaB.Services;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace tests.Unit.Services
+namespace units.Services
 {
     public class EmployeeServiceTests
     {

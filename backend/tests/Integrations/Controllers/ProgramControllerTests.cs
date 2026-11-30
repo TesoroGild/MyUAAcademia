@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using integrations.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
@@ -9,10 +10,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using tests.Helpers;
 
 
-namespace integration.Controllers
+namespace integrations.Controllers
 {
     public class ProgramControllerTests : IClassFixture<CustomWebApplicationFactory>
     {

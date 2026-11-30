@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyUAAcademiaB.Data;
 
-namespace tests.Helpers
+namespace integrations.Helpers
 {
     public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     {

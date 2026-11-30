@@ -1,7 +1,8 @@
 ﻿using FluentAssertions;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Services;
-namespace tests.Unit.Services
+
+namespace units.Services
 {
     public class UserServiceTests
     {
