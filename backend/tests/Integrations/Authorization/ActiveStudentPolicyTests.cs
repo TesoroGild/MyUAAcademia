@@ -6,6 +6,7 @@ using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using System.Net;
+using System.Text;
 
 namespace integrations.Authorization
 {
@@ -109,6 +110,19 @@ namespace integrations.Authorization
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
             body.Should().Contain("FORBIDDEN_ROLE").And.NotContain("PHASE_NOT_ACTIVE");
             _billInterfaceMock.Verify(x => x.GetBills(), Times.Never);
+        }
+
+        // Régression : les endpoints protégés uniquement par la policy ActiveStudent laissaient passer un visiteur anonyme
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Bulletin/course-mention")]
+        [InlineData("/api/ClasseCourse/courses/sessions/STU-1")]
+        [InlineData("/api/ClasseCourse/student-courses-by-ids")]
+        public async Task PolicyOnlyEndpoints_Anonymous_Return401(string url)
+        {
+            var response = await _client.PostAsync(url, new StringContent("{}", Encoding.UTF8, "application/json"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
     }
 }

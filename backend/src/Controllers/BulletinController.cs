@@ -62,6 +62,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (schoolReportKeys == null) return BadRequest(ModelState);
 
+            if (!this.IsOwnerOrStaff(schoolReportKeys.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+
             var courseGrade = _bulletinInterface.GetCourseMention(schoolReportKeys);
 
             if (courseGrade is null)

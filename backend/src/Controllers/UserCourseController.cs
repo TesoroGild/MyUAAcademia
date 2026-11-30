@@ -50,6 +50,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (userCourseToCreate == null) return BadRequest(ModelState);
 
+            if (userCourseToCreate.PermanentCodes.Any(code => !this.IsOwnerOrStaff(code)))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez inscrire que vous-même.");
+
             var l1 = userCourseToCreate.PermanentCodes.Count;
             var l2 = userCourseToCreate.CCourseIdsToAdd.Count;
             var l3 = userCourseToCreate.CCourseIdsToDrop.Count;

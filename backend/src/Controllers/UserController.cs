@@ -313,13 +313,16 @@ namespace MyUAAcademiaB.Controllers
 
         /*UPDATE*/
         [HttpPut("students")]
-        [ProducesResponseType(200, Type = typeof(Users))]
+        [ProducesResponseType(200, Type = typeof(UserTDDto))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
         public IActionResult UpdateStudent([FromBody] SStudentEltToUpdate eltToUpdate)
         {
             if (eltToUpdate == null) return BadRequest(ModelState);
+
+            if (!this.IsOwnerOrStaff(eltToUpdate.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez modifier que vos propres données.");
 
             if (!_userInterface.StudentExists(eltToUpdate.PermanentCode))
             {
@@ -335,7 +338,7 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(500, ModelState);
             }
 
-            return Ok(studentUpdated);
+            return Ok(_mapper.Map<UserTDDto>(studentUpdated));
         }
 
         /*DELETE*/

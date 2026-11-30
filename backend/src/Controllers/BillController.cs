@@ -224,6 +224,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
 
+            if (!this.IsOwnerOrStaff(billToUpdate.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez payer que vos propres factures.");
+
             if (!_userInterface.StudentExists(billToUpdate.PermanentCode))
             {
                 ModelState.AddModelError("", "L'étudiant n'existe pas.");

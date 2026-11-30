@@ -180,8 +180,9 @@ builder.Services.AddAuthentication("Bearer")
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("NotDemo", p => p.RequireAuthenticatedUser().AddRequirements(new NotDemoRequirement()));
-    options.AddPolicy("ActiveStudent", p =>
-        p.RequireAuthenticatedUser().AddRequirements(new ActiveStudentRequirement()));
+    options.AddPolicy("ActiveStudent", policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ActiveStudentRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, NotDemoHandler>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenCodeResultHandler>();

@@ -105,6 +105,9 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetStudentSessionCourse(UserSessionInfos userSessionInfos)
         {
             if (userSessionInfos == null) return BadRequest(ModelState);
+
+            if (!this.IsOwnerOrStaff(userSessionInfos.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             var studentClassesCourses = _classeCourseInterface.GetStudentSessionCourse(userSessionInfos);
             var classesCoursesMap = _mapper.Map<List<ClasseCourseDto>>(studentClassesCourses);
             return Ok(classesCoursesMap);
