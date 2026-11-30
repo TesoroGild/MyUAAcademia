@@ -12,6 +12,7 @@ using Microsoft.OpenApi;
 using MyUAAcademiaB;
 using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Middlewares;
@@ -79,7 +80,6 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 // 2. Controllers + JSON
-// /Program.cs
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -213,16 +213,35 @@ builder.Services.AddCors(options =>
 });
 
 // 9b. Rate limiting (10 requêtes/minute par IP sur les routes d'auth)
+static string ClientIp(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+static bool IsStaff(HttpContext ctx) =>
+    ctx.User.IsInRole(nameof(UserRole.Admin)) ||
+    ctx.User.IsInRole(nameof(UserRole.Director)) ||
+    ctx.User.IsInRole(nameof(UserRole.Secretary));
+
 builder.Services.AddRateLimiter(o =>
 {
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new
         {
-            PermitLimit = 10,
-            Window = TimeSpan.FromMinutes(1)
-        }));
+            success = false,
+            code = "RATE_LIMITED",
+            message = "Trop de tentatives. Réessayez dans quelques instants."
+        }, ct);
+    };
+
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
+    o.AddPolicy("demo", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+
+    o.AddPolicy("signup", ctx => IsStaff(ctx)
+        ? RateLimitPartition.GetNoLimiter("staff")
+        : RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
 });
 
 // 10. Base de données
@@ -316,10 +335,10 @@ app.Use(async (context, next) =>
 
 // 16. CORS (avant auth — pour gérer le preflight OPTIONS)
 app.UseCors();
-app.UseRateLimiter();
 
 // 17. Auth (dans le bon ordre : d'abord identifier, ensuite autoriser)
 app.UseAuthentication();
+if (!app.Environment.IsEnvironment("Testing")) app.UseRateLimiter();
 app.UseAuthorization();
 
 // 18. Controllers

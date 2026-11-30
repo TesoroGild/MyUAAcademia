@@ -52,6 +52,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("login")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public IActionResult Authenticate([FromBody] LoginCredentials loginCredentials)
         {
             if (loginCredentials == null) return BadRequest("Format invalide.");
@@ -85,6 +86,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("login2")]
         [ProducesResponseType(200, Type = typeof(StudentCoDto))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public IActionResult AuthenticateStudent([FromBody] LoginCredentialsStudent loginCredentialsStudent)
         {
             if (loginCredentialsStudent == null) return BadRequest("Format invalide.");
@@ -114,7 +116,7 @@ namespace MyUAAcademiaB.Controllers
         }
 
         [HttpPost("demo-login")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting("demo")]
         [ProducesResponseType(200)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
@@ -149,6 +151,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("prelogin")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public IActionResult AuthenticateUserForReset([FromBody] ResetCredentialsDto resetCredentials)
         {
             if (resetCredentials == null) return BadRequest("Format invalide.");
@@ -188,6 +191,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("prelogin2")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public IActionResult AuthenticateUser1ForReset([FromBody] ResetCredentialsDto resetCredentials)
         {
             if (resetCredentials == null) return BadRequest("Format invalide.");
@@ -275,6 +279,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPut("reset/password")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> UpdatePassword([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
             if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
@@ -353,6 +358,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPut("reset/password2")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> UpdatePassword1([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
             if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))

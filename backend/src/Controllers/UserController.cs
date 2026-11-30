@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
@@ -62,6 +63,7 @@ namespace MyUAAcademiaB.Controllers
         /*CREATE*/
         /*TODO : logique, refuser tous les roles en dehors de admin et aucun car un random sur l'admission peut creer un profil, un admin aussi mais pas un prof ou un etudiant avec leurs comptes*/
         [HttpPost("student")]
+        [EnableRateLimiting("signup")]
         [ProducesResponseType(200, Type = typeof(StudentCreatedDto))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
