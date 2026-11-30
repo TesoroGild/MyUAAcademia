@@ -36,6 +36,7 @@ namespace integrations.Authorization
         [InlineData("/api/UserCourse/student-courses/STU-2")]
         [InlineData("/api/User/students/STU-2")]
         [InlineData("/api/User/files/STU-2")]
+        [InlineData("/api/User/files/STU-2/id.pdf/view")]
         public async Task Student_ReadingAnotherStudentsData_Returns403_NotOwner(string url)
         {
             var response = await _client.SendAsync(TestRequests.Create(HttpMethod.Get, url, "Student", code: "STU-1"));
