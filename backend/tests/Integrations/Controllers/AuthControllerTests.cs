@@ -418,5 +418,34 @@ namespace integrations.Controllers
             body.Should().Contain("DEMO_ACCOUNT");
             CookieOf(response, "RESET_TOKEN").Should().BeNull();
         }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password", true)]
+        [InlineData("/api/Auth/reset/password2", false)]
+        public async Task ResetPassword_TokenOfTheOtherKind_Returns401_AndChangesNothing(string url, bool tokenIsStudent)
+        {
+            var token = ResetToken("SOMEONE-1", tokenIsStudent ? UserRole.Student : UserRole.Professor);
+
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={token}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            VerifyNothingUpdated();
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/reset/password", false)]
+        [InlineData("/api/Auth/reset/password2", true)]
+        public async Task ResetPassword_WithoutUserCodeInTheBody_StillWorks(string url, bool student)
+        {
+            var token = ResetToken("PRO-1", RoleFor(student));
+            var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { newPwd = ValidPassword }) };
+            req.Headers.Add("Cookie", $"RESET_TOKEN={token}");
+
+            var response = await CreateClient().SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _updated!.UserCode.Should().Be("PRO-1");
+        }
     }
 }

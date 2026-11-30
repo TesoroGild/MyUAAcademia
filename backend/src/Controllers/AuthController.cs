@@ -325,6 +325,9 @@ namespace MyUAAcademiaB.Controllers
                 if (string.IsNullOrEmpty(userCodeFromToken))
                     return Unauthorized(new { message = "Token invalide." });
 
+                if (principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student))
+                    return Unauthorized(new { message = "Token invalide." });
+
                 if (_employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true })
                     return this.Forbidden(ForbiddenCodes.DemoAccount,
                         "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
@@ -390,6 +393,9 @@ namespace MyUAAcademiaB.Controllers
                     ?? principal.FindFirstValue("sub");
 
                 if (string.IsNullOrEmpty(userCodeFromToken))
+                    return Unauthorized(new { message = "Token invalide." });
+
+                if (principal.FindFirstValue(ClaimTypes.Role) != nameof(UserRole.Student))
                     return Unauthorized(new { message = "Token invalide." });
 
                 if (_userInterface.GetUser(userCodeFromToken) is { IsDemo: true })
