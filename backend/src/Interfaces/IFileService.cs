@@ -8,5 +8,6 @@ namespace MyUAAcademiaB.Interfaces
         List<FilesDto> GetFiles(string code, string folder);
         Task<bool> DeleteFileAsync(string path);
         string? GetAdmissionFilePath(string code, string fileName);
+        bool IsAcceptable(IFormFile file);
     }
 }

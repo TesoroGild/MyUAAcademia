@@ -91,6 +91,10 @@ namespace MyUAAcademiaB.Controllers
                     return BadRequest(new { success = false, message = check.Message });
             }
 
+            var uploads = new[] { studentTocreate.IdentityProof, studentTocreate.Picture, studentTocreate.SchoolTranscript };
+            if (uploads.Any(f => f != null && !_fileService.IsAcceptable(f)))
+                return BadRequest(new { success = false, message = "Fichier non accepté (PDF, JPG ou PNG, 5 Mo maximum)." });
+
             string plainPassword;
             if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
             {

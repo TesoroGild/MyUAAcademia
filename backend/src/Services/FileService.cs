@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using MyUAAcademiaB.Data;
+﻿using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -19,10 +18,9 @@ namespace MyUAAcademiaB.Services
 
         public async Task<string> SaveFileAsync(IFormFile file, string folder, string code, string filetype)
         {
-            //private readonly string 
             var basePath = Path.Combine(Directory.GetCurrentDirectory(), "Uploads/" + folder);
             var fileCode = Guid.NewGuid().ToString("N");
-            var fileName = file.FileName;
+            var fileName = Path.GetFileName(file.FileName);
             var fullPath = Path.Combine(basePath, code, fileName);
 
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
@@ -33,7 +31,7 @@ namespace MyUAAcademiaB.Services
             var fileInfos = new StudentFiles
             {
                 FileCode = fileCode,
-                StudentCode = code, // Will be set after the student is created
+                StudentCode = code,
                 FileName = fileName,
                 ContentType = file.ContentType,
                 FileType = filetype,
@@ -86,5 +84,15 @@ namespace MyUAAcademiaB.Services
 
             return File.Exists(fullPath) ? fullPath : null;
         }
+
+        private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+            { ".pdf", ".jpg", ".jpeg", ".png" };
+
+        private const long MaxFileSize = 5 * 1024 * 1024;
+
+        public bool IsAcceptable(IFormFile file) =>
+            file.Length > 0
+            && file.Length <= MaxFileSize
+            && AllowedExtensions.Contains(Path.GetExtension(Path.GetFileName(file.FileName)));
     }
 }
