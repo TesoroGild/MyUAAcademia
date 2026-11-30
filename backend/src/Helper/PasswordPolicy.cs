@@ -1,6 +1,5 @@
 ﻿namespace MyUAAcademiaB.Helper
 {
-    // src/Helper/PasswordPolicy.cs
     public static class PasswordPolicy
     {
         public const int MinLength = 10;

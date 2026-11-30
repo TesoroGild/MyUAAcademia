@@ -1,6 +1,7 @@
 ﻿using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MyUAAcademiaB.Services
@@ -50,11 +51,8 @@ namespace MyUAAcademiaB.Services
 
         public string SetFirstPasssword(string lastName, string firstName)
         {
-            var firstPwd = new StringBuilder();
-            firstPwd.Append(lastName.Substring(0, 3).ToUpper());
-            firstPwd.Append("helloyou");
-            firstPwd.Append(firstName.Substring(0, 2).ToUpper());
-            return firstPwd.ToString();
+            const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+            return RandomNumberGenerator.GetString(alphabet, 20);
         }
 
         public List<UserTDDto> AttachDossierInfo(
