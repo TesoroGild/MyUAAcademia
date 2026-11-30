@@ -1,6 +1,5 @@
-//import emailjs from "@emailjs/browser";
 import {
-  HiCheck, HiExclamation, HiX, HiOutlineDownload, HiOutlinePencilAlt, HiOutlineQuestionMarkCircle,
+  HiCheck, HiExclamation, HiX, HiOutlineEye, HiOutlinePencilAlt, HiOutlineQuestionMarkCircle,
 } from "react-icons/hi";
 import logo from "../../../assets/img/UA_Logo.png";
 import userPicture from "../../../assets/img/User_Icon.png";
@@ -9,17 +8,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Avatar, Tooltip, Toast, ToastToggle } from "flowbite-react";
 import { getStudentS } from "../../../services/user.service";
-import { downloadStudentFileS, getFilesS } from "../../../services/files.service";
+import { getFilesS } from "../../../services/files.service";
 import { getStudentProgramsS, reviewApplicationsS } from "../../../services/program.service";
 import { update } from "../../../services/profile.service";
 import StatusBadge from "../../../components/statusBadge";
 import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
 import { ADMIN_ROLES } from "../../../utils/roles.util";
 import { gradeLabel } from "../../../utils/grades.utill";
-
-const your_service_id = import.meta.env.VITE_YOUR_SERVICE_ID;
-const your_template_id = import.meta.env.VITE_YOUR_TEMPLATE_ID;
-const your_public_key = import.meta.env.VITE_YOUR_PUBLIC_KEY;
+import FilePreviewModal from "../../../components/FilePreviewModal";
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -99,6 +95,7 @@ const StudentDetails = ({ user }) => {
   const [profileModForm, setProfileModForm] = useState({ permanentCode: "", phoneNumber: "", nas: "", pwd: "" });
   const [toasts, setToasts] = useState({ error: false, warning: false, success: false, errorMsg: "" });
   const [warnToast, setWarnToast] = useState(false);
+  const [previewFile, setPreviewFile] = useState(null);
 
   const showToast = (type, msg = "") => {
     setToasts((t) => ({ ...t, [type]: true, errorMsg: msg }));
@@ -116,19 +113,17 @@ const StudentDetails = ({ user }) => {
     const getStudent = async (code) => {
       if (!code) return;
       
-      try {
-        const student = await getStudentS(code);
-        setStudent(student);
-      } catch (error) {
-        console.error(error.response?.data?.[""]?.[0] || error.response?.data?.message || "Erreur lors du chargement de l'étudiant");
-      }
+      // getStudentS ne lève pas d'exception : en cas d'échec il renvoie { success: false, message }
+      const result = await getStudentS(code);
+      if (result?.success === false) console.error(result.message);
+      else setStudent(result);
     };
 
     const getFiles = async () => {
-      try {
       const response = await getFilesS(targetCode);
-       setFiles(response.files);
-      } catch {
+      if (response.success) {
+        setFiles(response.files ?? []);
+      } else {
         setWarnToast(true);
         setTimeout(() => setWarnToast(false), 5000);
       }
@@ -139,21 +134,6 @@ const StudentDetails = ({ user }) => {
     getFiles();
     loadPrograms();
   }, [loadPrograms, targetCode, userToDisplay]);
-
-  const downloadStudentFile = async (fileName) => {
-    try {
-      const result = await downloadStudentFileS(targetCode, fileName);
-      if (result.success) {
-        const url = window.URL.createObjectURL(new Blob([result.studentFile]));
-        const link = document.createElement("a");
-        link.href = url;
-        link.setAttribute("download", fileName);
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }
-    } catch (e) { console.error(e); }
-  };
 
   const initUpdForm = () => {
     setProfileModForm({ permanentCode: targetCode, phoneNumber: student.phoneNumber || "", nas: student.nas || "", pwd: "" });
@@ -166,21 +146,10 @@ const StudentDetails = ({ user }) => {
     e.preventDefault();
     try {
       const modified = await update({ permanentCode: targetCode, phoneNumber: profileModForm.phoneNumber, nas: profileModForm.nas, pwd: profileModForm.pwd });
-      if (modified) { setOpenModal(false); setStudent((s) => ({ ...s, ...modified })); }
+      // update ne lève pas d'exception : un échec renvoie { success: false, message }
+      if (modified && modified.success !== false) { setOpenModal(false); setStudent((s) => ({ ...s, ...modified })); }
       else setShowAlert(true);
     } catch (e) { console.error(e); }
-  };
-
-  const sendUserCredentialsEmail = (progsAccepted) => {
-    emailjs.send(your_service_id, your_template_id, {
-      email: "qwerty01@yopmail.com",
-      permanentCode: targetCode,
-      pwd: "motDePasseSecret",
-      lastName: student.lastName,
-      firstName: student.firstName,
-      link: "https://localhost:5173/user/resetpwd",
-      programs: progsAccepted,
-    }, your_public_key).catch(console.error);
   };
 
   if (!targetCode) {
@@ -380,9 +349,9 @@ const StudentDetails = ({ user }) => {
                     <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Documents joints</p>
                     <div className="flex flex-col gap-2">
                       {files.map((file) => (
-                        <button key={file.fileName} onClick={() => downloadStudentFile(file.fileName)}
+                        <button key={file.fileName} onClick={() => setPreviewFile(file.fileName)}
                           className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors">
-                          <HiOutlineDownload className="w-4 h-4 shrink-0" />
+                          <HiOutlineEye className="w-4 h-4 shrink-0" />
                           {file.fileName}
                         </button>
                       ))}
@@ -417,6 +386,10 @@ const StudentDetails = ({ user }) => {
 
         </div>
       </main>
+
+      {previewFile && (
+        <FilePreviewModal permanentCode={targetCode} fileName={previewFile} onClose={() => setPreviewFile(null)} />
+      )}
 
       {/* ── Modal modification ── */}
       <EditModal

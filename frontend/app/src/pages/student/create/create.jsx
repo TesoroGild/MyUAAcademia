@@ -434,7 +434,7 @@ const Create = ({ user }) => {
               ].map(({ id, label, name, multiple }) => (
                 <div key={id} className="flex flex-col gap-1.5">
                   <Label htmlFor={id} className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</Label>
-                  <FileInput id={id} multiple={multiple} {...register(name)}
+                  <FileInput accept=".pdf,.jpg,.jpeg,.png" id={id} multiple={multiple} {...register(name)}
                     className="text-sm" />
                 </div>
               ))}

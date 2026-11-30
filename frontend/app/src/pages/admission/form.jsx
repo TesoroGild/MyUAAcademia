@@ -14,10 +14,9 @@ import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
-
 const MAX_PROGRAMS = 3;
-
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
+const ALLOWED = ["application/pdf", "image/jpeg", "image/png"];
 
 const Field = ({ label, error, hint, required, children }) => (
   <div className="flex flex-col gap-1.5">
@@ -78,10 +77,16 @@ const AdmissionForm = () => {
 
   const validateFile = (e) => {
     const file = e.target.files?.[0];
-    if (file && file.size > 2 * 1024 * 1024) {
-      setFileAlert(`"${file.name}" dépasse 2 Mo. Veuillez choisir un fichier plus petit.`);
+    if (file && file.size > 5* 1024 * 1024) {
+      setFileAlert(`"${file.name}" dépasse 5 Mo. Veuillez choisir un fichier plus petit.`);
       e.target.value = "";
       setTimeout(() => setFileAlert(null), 5000);
+    }
+    if (file && !ALLOWED.includes(file.type)) {
+      setFileAlert(`"${file.name}" : seuls les PDF, JPG et PNG sont acceptés.`);
+      e.target.value = "";
+      setTimeout(() => setFileAlert(null), 5000);
+      return;
     }
   };
 
@@ -286,7 +291,7 @@ const AdmissionForm = () => {
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <p className="text-sm font-semibold text-slate-900">Documents</p>
-            <p className="text-xs text-slate-400 mt-0.5">Fichiers acceptés — max 2 Mo chacun</p>
+            <p className="text-xs text-slate-400 mt-0.5">Fichiers acceptés — max 5 Mo chacun</p>
           </div>
           <div className="p-6 flex flex-col gap-4">
             {[
@@ -296,7 +301,7 @@ const AdmissionForm = () => {
             ].map(({ id, label, name, multiple }) => (
               <div key={id} className="flex flex-col gap-1.5">
                 <Label htmlFor={id} className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</Label>
-                <FileInput id={id} multiple={multiple}
+                <FileInput id={id} multiple={multiple} accept=".pdf,.jpg,.jpeg,.png"
                   {...register(name, { onChange: validateFile })}
                 />
               </div>

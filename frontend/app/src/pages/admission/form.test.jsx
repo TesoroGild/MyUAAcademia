@@ -186,21 +186,21 @@ describe('AdmissionForm — Toggle visibilité mot de passe', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('AdmissionForm — Validation upload fichier', () => {
 
-  it('Displays a warning if the file is larger than 2 MB', async () => {
+  it('Displays a warning if the file is larger than 5 MB', async () => {
     renderForm()
 
     const fileInput = screen.getByLabelText(/relevés scolaires/i)
 
     // On crée un faux fichier de 3Mo — File est disponible dans jsdom
-    const bigFile = new File(['x'.repeat(3 * 1024 * 1024)], 'transcript.pdf', {
+    const bigFile = new File(['x'.repeat(6 * 1024 * 1024)], 'transcript.pdf', {
       type: 'application/pdf',
     })
-    Object.defineProperty(bigFile, 'size', { value: 3 * 1024 * 1024 })
+    Object.defineProperty(bigFile, 'size', { value: 6 * 1024 * 1024 })
 
     fireEvent.change(fileInput, { target: { files: [bigFile] } })
 
     await waitFor(() => {
-      expect(screen.getByText(/dépasse 2 Mo/i)).toBeInTheDocument()
+      expect(screen.getByText(/dépasse 5 Mo/i)).toBeInTheDocument()
     })
   })
 
