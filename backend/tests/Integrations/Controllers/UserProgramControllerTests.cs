@@ -62,6 +62,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
             _userProgramInterfaceMock.Verify(x => x.GetEnrollments(It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
             _userProgramInterfaceMock.Verify(x => x.Save(), Times.Never);
+            body.Should().Contain("DEMO_ACCOUNT");
         }
 
         [Theory]
