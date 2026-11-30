@@ -69,12 +69,12 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*CREATE*/
-        /*TODO : logique, refuser tous les roles en dehors de admin et aucun car un random sur l'admission peut creer un profil, un admin aussi mais pas un prof ou un etudiant avec leurs comptes*/
         [HttpPost("student")]
         [EnableRateLimiting("signup")]
         [ProducesResponseType(200, Type = typeof(StudentCreatedDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        [ProducesResponseType(403)]
+        [AllowAnonymous]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
             if (studentTocreate == null) return BadRequest(ModelState);
@@ -82,6 +82,10 @@ namespace MyUAAcademiaB.Controllers
             var isStaff = User.IsInRole(nameof(UserRole.Admin))
                 || User.IsInRole(nameof(UserRole.Director))
                 || User.IsInRole(nameof(UserRole.Secretary));
+
+            if (User.Identity?.IsAuthenticated == true && !isStaff)
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Action non autorisée pour votre rôle.");
+
             var titles = studentTocreate.ProgramTitle ?? [];
             
             if (titles.Length > 0)
