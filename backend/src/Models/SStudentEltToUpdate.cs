@@ -1,4 +1,6 @@
-﻿namespace MyUAAcademiaB.Models
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace MyUAAcademiaB.Models
 {
     public class SStudentEltToUpdate
     {
@@ -8,6 +10,7 @@
 
         public string? Pwd { get; set; }
 
-        public int Nas { get; set; }
+        [Range(100000000, 999999999, ErrorMessage = "Le NAS doit contenir 9 chiffres.")]
+        public int? Nas { get; set; }
     }
 }

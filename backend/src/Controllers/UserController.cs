@@ -330,6 +330,19 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(400, ModelState);
             }
 
+            if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
+            {
+                if (!User.IsInRole(nameof(UserRole.Student)))
+                    return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Seul l'étudiant peut changer son mot de passe.");
+                if (User.HasClaim(ForbiddenCodes.DemoClaim, "true"))
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
+                if (!PasswordPolicy.IsValid(eltToUpdate.Pwd))
+                    return BadRequest(new { success = false, message = PasswordPolicy.Message });
+
+                var ownCode = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+                eltToUpdate.Pwd = _authService.HashPassword(ownCode, eltToUpdate.Pwd);
+            }
+
             var studentUpdated = _userInterface.UpdateStudentProfile(eltToUpdate);
 
             if (studentUpdated == null)

@@ -9,6 +9,8 @@ using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace integrations.Controllers
@@ -109,6 +111,26 @@ namespace integrations.Controllers
 
         private static HttpRequestMessage Req(HttpMethod m, string url, string role, bool demo = false, string? code = null)
             => TestRequests.Create(m, url, role, demo, code);
+
+        private SStudentEltToUpdate? _profileUpdate;
+
+        private void GivenProfileUpdate()
+        {
+            _userInterfaceMock.Setup(x => x.StudentExists("STU-1")).Returns(true);
+            _userInterfaceMock.Setup(x => x.UpdateStudentProfile(It.IsAny<SStudentEltToUpdate>()))
+                .Callback<SStudentEltToUpdate>(e => _profileUpdate = e)
+                .Returns((SStudentEltToUpdate e) => new Users { PermanentCode = e.PermanentCode, Pwd = e.Pwd ?? "old-hash", UserRole = UserRole.Student });
+        }
+
+        private Task<HttpResponseMessage> PutProfile(object body, string role = "Student", string code = "STU-1", bool demo = false)
+        {
+            var req = Req(HttpMethod.Put, "/api/User/students", role, demo, code);
+            req.Content = JsonContent.Create(body);
+            return _client.SendAsync(req);
+        }
+
+        private void VerifyProfileNotUpdated() =>
+            _userInterfaceMock.Verify(x => x.UpdateStudentProfile(It.IsAny<SStudentEltToUpdate>()), Times.Never);
 
         [Theory]
         [InlineData("Admin", HttpStatusCode.OK)]
@@ -418,6 +440,88 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
             body.Should().Contain("FORBIDDEN_ROLE");
             VerifyNoStudentCreated();
+        }
+
+        [Theory]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"phoneNumber\":\"n'importe quoi\"}")]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"nas\":12}")]
+        public async Task UpdateProfile_InvalidPhoneOrNas_Returns400_AndChangesNothing(string json)
+        {
+            GivenProfileUpdate();
+            var req = Req(HttpMethod.Put, "/api/User/students", "Student", code: "STU-1");
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            VerifyProfileNotUpdated();
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task UpdateProfile_StudentChangesOwnPassword_IsStoredHashed_AndHashIsNeverReturned()
+        {
+            GivenProfileUpdate();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", pwd = ValidPassword });
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            _profileUpdate!.Pwd.Should().Be("hashed");
+            _authServiceMock.Verify(x => x.HashPassword("STU-1", ValidPassword), Times.Once);
+            body.Should().NotContain("hashed");
+        }
+
+        [Fact]
+        public async Task UpdateProfile_WeakPassword_Returns400_AndChangesNothing()
+        {
+            GivenProfileUpdate();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", pwd = "court" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            VerifyProfileNotUpdated();
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task UpdateProfile_StaffSettingAStudentsPassword_Returns403_AndChangesNothing()
+        {
+            GivenProfileUpdate();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", pwd = ValidPassword }, role: "Admin", code: "ADMIN-1");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("FORBIDDEN_ROLE");
+            VerifyProfileNotUpdated();
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task UpdateProfile_DemoStudentChangingPassword_Returns403_AndChangesNothing()
+        {
+            GivenProfileUpdate();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", pwd = ValidPassword }, demo: true);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
+            VerifyProfileNotUpdated();
+        }
+
+        // Régression : un champ absent écrasait la donnée (Nas à 0)
+        [Fact]
+        public async Task UpdateProfile_PhoneOnly_DoesNotTouchPasswordOrNas()
+        {
+            GivenProfileUpdate();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", phoneNumber = "5140000000" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _profileUpdate!.Nas.Should().BeNull();
+            _profileUpdate.Pwd.Should().BeNull();
+            _authServiceMock.Verify(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
     }
 }

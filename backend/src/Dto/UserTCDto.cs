@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Enums;
+using System.ComponentModel.DataAnnotations;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -26,6 +27,7 @@ namespace MyUAAcademiaB.Dto
 
         public DateOnly BirthDay { get; set; }
 
+        [Range(100000000, 999999999, ErrorMessage = "Le NAS doit contenir 9 chiffres.")]
         public int? Nas { get; set; }
 
         public string? EmployeeCode { get; set; }

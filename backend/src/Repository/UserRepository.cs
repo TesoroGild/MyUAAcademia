@@ -118,11 +118,11 @@ namespace MyUAAcademiaB.Repository
 
             if (student != null)
             {
-                student.PhoneNumber = eltToUpdate.PhoneNumber;
-                student.Nas = eltToUpdate.Nas;
+                if (eltToUpdate.PhoneNumber != null) student.PhoneNumber = eltToUpdate.PhoneNumber;
+                if (eltToUpdate.Nas.HasValue) student.Nas = eltToUpdate.Nas.Value;
 
-                if (eltToUpdate.Pwd != null && eltToUpdate.Pwd.Trim() != "")
-                    student.Pwd = eltToUpdate.Pwd.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
+                    student.Pwd = eltToUpdate.Pwd;
 
                 _context.Users.Update(student);
                 _context.SaveChanges();
