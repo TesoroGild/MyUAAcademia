@@ -75,5 +75,16 @@ namespace MyUAAcademiaB.Services
             }
             return Task.FromResult(false);
         }
+
+        public string? GetAdmissionFilePath(string code, string fileName)
+        {
+            var folder = Path.GetFullPath(Path.Combine(_basePath, "StudentsAdmission", Path.GetFileName(code)));
+            var fullPath = Path.GetFullPath(Path.Combine(folder, Path.GetFileName(fileName)));
+
+            if (!fullPath.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return null;
+
+            return File.Exists(fullPath) ? fullPath : null;
+        }
     }
 }

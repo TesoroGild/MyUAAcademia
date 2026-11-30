@@ -32,6 +32,14 @@ namespace MyUAAcademiaB.Controllers
         private readonly IBulletinInterface _bulletinInterface = bulletinInterface;
         private readonly IEmployeeInterface _employeeInterface = employeeInterface;
 
+        private static readonly Dictionary<string, string> ViewableTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".pdf"] = "application/pdf",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png"
+        };
+
         //EXIST
         [HttpPost("exist")]
         [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
@@ -198,28 +206,30 @@ namespace MyUAAcademiaB.Controllers
             var studentFiles = _fileService.GetFiles(permanentCode, "StudentsAdmission");
             foreach (var file in studentFiles)
             {
-                file.Url = Url.Content(file.Url);
+                file.Url = Url.Action(nameof(ViewAdmissionFile), new { permanentCode, fileName = file.FileName }) ?? "";
             }
 
             return Ok(studentFiles);
         }
 
-        [HttpGet("test/{folder}/{code}/{fileName}")]
-        [ProducesResponseType(200, Type = typeof(FilesDto))]
-        [ProducesResponseType(400)]
-        public IActionResult Test(string folder, string code, string fileName)
+        [HttpGet("files/{permanentCode}/{fileName}/view")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
+        public IActionResult ViewAdmissionFile(string permanentCode, string fileName)
         {
-            var path = Path.Combine(Directory.GetCurrentDirectory(), "Uploads", folder, code, fileName);
-            if (!System.IO.File.Exists(path))
-                return NotFound();
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres documents.");
 
-            var provider = new FileExtensionContentTypeProvider();
-            if (!provider.TryGetContentType(path, out var contentType))
-            {
-                contentType = "application/octet-stream";
-            }
+            var safeName = Path.GetFileName(fileName);
+            if (!ViewableTypes.TryGetValue(Path.GetExtension(safeName), out var contentType))
+                return StatusCode(415, new { success = false, message = "Type de document non pris en charge." });
 
-            return PhysicalFile(path, contentType, fileName);
+            var path = _fileService.GetAdmissionFilePath(permanentCode, safeName);
+            if (path == null)
+                return NotFound(new { message = "Document introuvable." });
+
+            Response.Headers.ContentDisposition = "inline";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return PhysicalFile(path, contentType);
         }
 
         [HttpGet("users")]
