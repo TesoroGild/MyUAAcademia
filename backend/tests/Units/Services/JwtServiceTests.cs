@@ -27,7 +27,7 @@ namespace units.Services
         [Fact]
         public void GenerateToken_DemoAccount_ContainsIsDemoClaim()
         {
-            var jwt = Read(BuildSut().GenerateToken("ADMIN-DEMO", UserRole.Admin, isDemo: true));
+            var jwt = Read(BuildSut().GenerateToken("DEMO-ADM-001", UserRole.Admin, isDemo: true));
             jwt.Claims.Should().Contain(c => c.Type == "isDemo" && c.Value == "true");
         }
 

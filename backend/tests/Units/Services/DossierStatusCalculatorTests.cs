@@ -63,15 +63,5 @@ namespace units.Services
         public void HasPendingResponse_TrueOnlyWithAcceptedApplication(int accepted, bool expected) =>
             DossierStatusCalculator.HasPendingResponse(new ApplicationCountsDto { Accepted = accepted, Total = accepted })
                 .Should().Be(expected);
-
-        [Theory]
-        [InlineData(ApplicationStatus.Pending, false, true)]
-        [InlineData(ApplicationStatus.Accepted, false, true)]
-        [InlineData(ApplicationStatus.Enrolled, false, true)]
-        [InlineData(ApplicationStatus.Enrolled, true, false)]
-        [InlineData(ApplicationStatus.Refused, false, false)]
-        [InlineData(ApplicationStatus.Declined, false, false)]
-        public void CountsTowardLimit_Rules(ApplicationStatus status, bool hasFinished, bool expected) =>
-            ApplicationRules.CountsTowardLimit(status, hasFinished).Should().Be(expected);
     }
 }

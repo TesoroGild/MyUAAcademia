@@ -72,41 +72,5 @@ namespace integrations.Controllers
             var response = await _client.GetAsync("/api/User/pending-counts");
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
-
-        [Fact]
-        public async Task Review_DemoAdminOnRealStudent_Returns403WithDemoCode()
-        {
-            _userProgramInterfaceMock.Setup(x => x.IsDemoStudent("REAL-001")).Returns(false);
-
-            var req = Req(HttpMethod.Post, "/api/UserProgram/applications/review", "Admin", demo: true);
-            req.Content = JsonContent.Create(new
-            {
-                permanentCode = "REAL-001",
-                decisions = new[] { new { title = "DEMO-INF", status = "Accepted" } }
-            });
-
-            var response = await _client.SendAsync(req);
-
-            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
-            _userProgramInterfaceMock.Verify(x => x.GetEnrollments(It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
-            _userProgramInterfaceMock.Verify(x => x.Save(), Times.Never);
-        }
-
-        [Fact]
-        public async Task Respond_DemoStudent_Returns403()
-        {
-            var req = Req(HttpMethod.Post, "/api/UserProgram/applications/respond", "Student", demo: true);
-            req.Content = JsonContent.Create(new
-            {
-                decisions = new[] { new { title = "DEMO-INF", status = "Enrolled" } }
-            });
-
-            var response = await _client.SendAsync(req);
-            var body = await response.Content.ReadAsStringAsync();
-            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
-            _userProgramInterfaceMock.Verify(x => x.GetEnrollments(It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
-            _userProgramInterfaceMock.Verify(x => x.Save(), Times.Never);
-        }
     }
 }

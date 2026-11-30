@@ -1,12 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using FluentAssertions;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Services;
 
 namespace units.Services
 {
-    internal class ApplicationRulesTests
+    public class ApplicationRulesTests
     {
+        [Theory]
+        [InlineData(ApplicationStatus.Pending, false, true)]
+        [InlineData(ApplicationStatus.Accepted, false, true)]
+        [InlineData(ApplicationStatus.Enrolled, false, true)]
+        [InlineData(ApplicationStatus.Enrolled, true, false)]
+        [InlineData(ApplicationStatus.Refused, false, false)]
+        [InlineData(ApplicationStatus.Declined, false, false)]
+        public void CountsTowardLimit_Rules(ApplicationStatus status, bool hasFinished, bool expected) =>
+            ApplicationRules.CountsTowardLimit(status, hasFinished).Should().Be(expected);
     }
 }
