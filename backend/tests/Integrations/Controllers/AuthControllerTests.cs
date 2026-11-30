@@ -1,28 +1,45 @@
 ﻿using FluentAssertions;
+using integrations.Helpers;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 using Moq;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using integrations.Helpers;
+using MyUAAcademiaB.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text;
 
 namespace integrations.Controllers
 {
     public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>
     {
         private const string DemoLoginUrl = "/api/Auth/demo-login";
+        private const string ResetKey = "CleDeResetDeTestSuperSecrete32Caracteres!!";
+        private const string ResetIssuer = "MyUA-Reset-Test";
+        private const string ValidPassword = "Motdepasse-2026!x";
 
         private readonly CustomWebApplicationFactory _factory;
         private readonly Mock<IEmployeeInterface> _employeeInterfaceMock = new();
         private readonly Mock<IUserInterface> _userInterfaceMock = new();
         private readonly Mock<IUserProgramInterface> _userProgramInterfaceMock = new();
+        private readonly Mock<IAuthService> _authServiceMock = new();
+        private ResetPasswordCredentials? _updated;
 
-        public AuthControllerTests(CustomWebApplicationFactory factory) => _factory = factory;
+        public AuthControllerTests(CustomWebApplicationFactory factory)
+        {
+            _factory = factory;
+            _authServiceMock.Setup(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>())).Returns("hashed");
+            _employeeInterfaceMock.Setup(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()))
+                .Callback<ResetPasswordCredentials>(c => _updated = c).ReturnsAsync(1);
+            _userInterfaceMock.Setup(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()))
+                .Callback<ResetPasswordCredentials>(c => _updated = c).ReturnsAsync(1);
+        }
 
         private HttpClient CreateClient(bool demoEnabled = true) =>
             _factory.WithWebHostBuilder(builder =>
@@ -30,11 +47,14 @@ namespace integrations.Controllers
                 builder.UseSetting("Demo:Enabled", demoEnabled ? "true" : "false");
                 builder.UseSetting("Issuer", "MyUA-Test");
                 builder.UseSetting("ExpiryHours", "2");
+                builder.UseSetting("ResetKey", ResetKey);
+                builder.UseSetting("ResetIssuer", ResetIssuer);
                 builder.ConfigureServices(services =>
                 {
                     services.AddScoped<IEmployeeInterface>(_ => _employeeInterfaceMock.Object);
                     services.AddScoped<IUserInterface>(_ => _userInterfaceMock.Object);
                     services.AddScoped<IUserProgramInterface>(_ => _userProgramInterfaceMock.Object);
+                    services.AddScoped<IAuthService>(_ => _authServiceMock.Object);
                 });
             }).CreateClient();
 
@@ -138,7 +158,6 @@ namespace integrations.Controllers
             _employeeInterfaceMock.Verify(x => x.GetEmployee("DEMO-PRO-001"), Times.Once);
         }
 
-        // Sécurité : un code de démo qui existe mais n'est PAS un compte démo ne s'ouvre jamais
         [Fact]
         [Trait("Category", "Security")]
         public async Task DemoLogin_ExistingNonDemoEmployee_Returns404_WithoutCookie()
@@ -171,6 +190,169 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
             SessionCookie(response).Should().BeNull();
+        }
+
+        // ── helpers ───────────────────────────────────────────────────────────────
+
+        private static string ResetToken(string code, UserRole role, string key = ResetKey)
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["ResetKey"] = key, ["ResetIssuer"] = ResetIssuer })
+                .Build();
+            return new JwtService(config).GenerateResetToken(code, role);
+        }
+
+        private static string ExpiredResetToken(string code)
+        {
+            var creds = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(ResetKey)), SecurityAlgorithms.HmacSha256);
+            var now = DateTime.UtcNow;
+            var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(ResetIssuer, ResetIssuer,
+                new[] { new Claim(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub, code) },
+                now.AddMinutes(-20), now.AddMinutes(-10), creds);
+            return new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(jwt);
+        }
+
+        private static Task<HttpResponseMessage> PutReset(HttpClient client, string url, string? cookie,
+            string newPwd = ValidPassword, string userCode = "WHOEVER-1")
+        {
+            var req = new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(new { userCode, newPwd }) };
+            if (cookie != null) req.Headers.Add("Cookie", cookie);
+            return client.SendAsync(req);
+        }
+
+        private static UserRole RoleFor(bool student) => student ? UserRole.Student : UserRole.Professor;
+
+        private void VerifyNothingUpdated()
+        {
+            _employeeInterfaceMock.Verify(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()), Times.Never);
+            _userInterfaceMock.Verify(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()), Times.Never);
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password", false)]
+        [InlineData("/api/Auth/reset/password2", true)]
+        public async Task ResetPassword_ValidToken_UpdatesTheTokenOwner_NotTheCodeInTheBody(string url, bool student)
+        {
+            var token = ResetToken("PRO-1", RoleFor(student));
+
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={token}", userCode: "ADMIN-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _updated!.UserCode.Should().Be("PRO-1");
+            _updated.NewPwd.Should().Be("hashed");
+            _authServiceMock.Verify(x => x.HashPassword("PRO-1", ValidPassword), Times.Once);
+            if (student) _userInterfaceMock.Verify(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()), Times.Once);
+            else _employeeInterfaceMock.Verify(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()), Times.Once);
+        }
+
+        // Régression : le cookie était posé sur /api/Auth/reset mais supprimé sur / (donc jamais supprimé)
+        [Theory]
+        [InlineData("/api/Auth/reset/password", false)]
+        [InlineData("/api/Auth/reset/password2", true)]
+        public async Task ResetPassword_Success_DeletesTheResetCookieOnItsOwnPath(string url, bool student)
+        {
+            var token = ResetToken("PRO-1", RoleFor(student));
+
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={token}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            response.Headers.GetValues("Set-Cookie").Should().Contain(c =>
+                c.StartsWith("RESET_TOKEN=;") && c.ToLowerInvariant().Contains("path=/api/auth/reset"));
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/reset/password")]
+        [InlineData("/api/Auth/reset/password2")]
+        public async Task ResetPassword_WeakPassword_Returns400_AndChangesNothing(string url)
+        {
+            var response = await PutReset(CreateClient(), url, cookie: null, newPwd: "Ab1!");
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            VerifyNothingUpdated();
+        }
+
+        [Fact]
+        public async Task ResetPassword_EmptyPassword_Returns400()
+        {
+            var response = await PutReset(CreateClient(), "/api/Auth/reset/password", cookie: null, newPwd: "");
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            VerifyNothingUpdated();
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password")]
+        [InlineData("/api/Auth/reset/password2")]
+        public async Task ResetPassword_WithoutResetCookie_Returns401(string url)
+        {
+            var response = await PutReset(CreateClient(), url, cookie: null);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            VerifyNothingUpdated();
+        }
+
+        // Régression : un cookie de session ne remplace pas le jeton de réinitialisation
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password")]
+        [InlineData("/api/Auth/reset/password2")]
+        public async Task ResetPassword_WithSessionCookieOnly_Returns401(string url)
+        {
+            var response = await PutReset(CreateClient(), url, "SESSION_ID=un-jeton-de-session");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            VerifyNothingUpdated();
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password", false)]
+        [InlineData("/api/Auth/reset/password2", true)]
+        public async Task ResetPassword_TokenSignedWithAnotherKey_Returns401(string url, bool student)
+        {
+            var forged = ResetToken("PRO-1", RoleFor(student), key: "UneAutreCleDeTestTotalementDifferente32c!!");
+
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={forged}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("Token invalide.");
+            VerifyNothingUpdated();
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/reset/password")]
+        [InlineData("/api/Auth/reset/password2")]
+        public async Task ResetPassword_ExpiredToken_Returns401(string url)
+        {
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={ExpiredResetToken("PRO-1")}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("Token expir");
+            VerifyNothingUpdated();
+        }
+
+        // Régression : la vérification démo regardait la mauvaise table (étudiants pour les employés, et inversement)
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/Auth/reset/password", false)]
+        [InlineData("/api/Auth/reset/password2", true)]
+        public async Task ResetPassword_DemoAccount_Returns403_AndChangesNothing(string url, bool student)
+        {
+            if (student)
+                _userInterfaceMock.Setup(x => x.GetUser("DEMO-STU-001")).Returns(DemoStudent("DEMO-STU-001"));
+            else
+                _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-ADM-001"))
+                    .Returns(DemoEmployee("DEMO-ADM-001", UserRole.Admin));
+            var token = ResetToken(student ? "DEMO-STU-001" : "DEMO-ADM-001", RoleFor(student));
+
+            var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={token}");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("DEMO_ACCOUNT");
+            VerifyNothingUpdated();
         }
     }
 }

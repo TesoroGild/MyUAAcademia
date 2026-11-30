@@ -46,5 +46,23 @@ namespace units.Services
             var jwt = Read(BuildSut().GenerateToken("X", role, false));
             jwt.Claims.Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == expected);
         }
+
+        [Fact]
+        public void GenerateResetToken_ExpiresInAboutTenMinutes_AndCarriesSubjectAndRole()
+        {
+            var config = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ResetKey"] = "CleDeResetDeTestSuperSecrete32Caracteres!!",
+                    ["ResetIssuer"] = "MyUA-Reset-Test"
+                })
+                .Build();
+
+            var jwt = Read(new JwtService(config).GenerateResetToken("PRO-1", UserRole.Professor));
+
+            (jwt.ValidTo - DateTime.UtcNow).Should().BeCloseTo(TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(1));
+            jwt.Subject.Should().Be("PRO-1");
+            jwt.Claims.Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == "Professor");
+        }
     }
 }

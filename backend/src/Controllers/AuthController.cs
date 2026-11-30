@@ -49,6 +49,15 @@ namespace MyUAAcademiaB.Controllers
                 Path = "/"
             });
 
+        private void DeleteResetCookie() =>
+            Response.Cookies.Delete("RESET_TOKEN", new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Path = "/api/Auth/reset"   // le même chemin que celui où le cookie est posé
+            });
+
         [HttpPost("login")]
         [ProducesResponseType(200, Type = typeof(EmployeeCoDto))]
         [ProducesResponseType(400)]
@@ -288,14 +297,72 @@ namespace MyUAAcademiaB.Controllers
             if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
                 return BadRequest(new { success = false, message = PasswordPolicy.Message });
 
-            if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
+            string token = Request.Cookies["RESET_TOKEN"];
+
+            if (string.IsNullOrEmpty(token))
+                return Unauthorized(new { message = "Action non autorisée." });
+
+            try
             {
-                return StatusCode(StatusCodes.Status401Unauthorized, new
+                var handler = new JwtSecurityTokenHandler();
+                var validationParams = new TokenValidationParameters
                 {
-                    code = resetPasswordCredentials.UserCode,
-                    message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
-                });
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["ResetKey"])),
+                    ValidateIssuer = true,
+                    ValidIssuer = _configuration["ResetIssuer"],
+                    ValidateAudience = true,
+                    ValidAudience = _configuration["ResetIssuer"],
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero
+                };
+
+                var principal = handler.ValidateToken(token, validationParams, out _);
+                var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                    ?? principal.FindFirstValue("sub");
+
+                if (string.IsNullOrEmpty(userCodeFromToken))
+                    return Unauthorized(new { message = "Token invalide." });
+
+                if (_employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true })
+                    return this.Forbidden(ForbiddenCodes.DemoAccount,
+                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
+
+                var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
+
+                resetPasswordCredentials.UserCode = userCodeFromToken;
+                resetPasswordCredentials.NewPwd = hashedPwd;
+
+                var res = await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
+
+                if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
+
+                DeleteResetCookie();
+
+                return Ok(new { message = "Mot de passe mis à jour avec succès." });
             }
+            catch (SecurityTokenExpiredException)
+            {
+                return Unauthorized(new { message = "Token expiré." });
+            }
+            catch (Exception)
+            {
+                return Unauthorized(new { message = "Token invalide." });
+            }
+        }
+
+        [HttpPut("reset/password2")]
+        [ProducesResponseType(200, Type = typeof(bool))]
+        [ProducesResponseType(400)]
+        [EnableRateLimiting("auth")]
+        public async Task<IActionResult> UpdatePassword2([FromBody] ResetPasswordCredentials resetPasswordCredentials)
+        {
+            if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = "Format invalide." });
+
+            if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
+                return BadRequest(new { success = false, message = PasswordPolicy.Message });
 
             string token = Request.Cookies["RESET_TOKEN"];
 
@@ -334,93 +401,11 @@ namespace MyUAAcademiaB.Controllers
                 resetPasswordCredentials.UserCode = userCodeFromToken;
                 resetPasswordCredentials.NewPwd = hashedPwd;
 
-                var res = await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
-
-                if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
-
-                if (Request.Cookies.ContainsKey("RESET_TOKEN"))
-                {
-                    Response.Cookies.Delete("RESET_TOKEN");
-                }
-
-                return Ok(new { message = "Mot de passe mis à jour avec succès." });
-            }
-            catch (SecurityTokenExpiredException)
-            {
-                return Unauthorized(new { message = "Token expiré." });
-            }
-            catch (Exception)
-            {
-                return Unauthorized(new { message = "Token invalide." });
-            }
-        }
-
-        [HttpPut("reset/password2")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [EnableRateLimiting("auth")]
-        public async Task<IActionResult> UpdatePassword1([FromBody] ResetPasswordCredentials resetPasswordCredentials)
-        {
-            if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = "Format invalide." });
-
-            if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = PasswordPolicy.Message });
-
-            if (resetPasswordCredentials.UserCode.Contains("-DEMO", StringComparison.OrdinalIgnoreCase))
-            {
-                return StatusCode(StatusCodes.Status401Unauthorized, new
-                {
-                    code = resetPasswordCredentials.UserCode,
-                    message = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié."
-                });
-            }
-
-            string token = Request.Cookies["RESET_TOKEN"];
-
-            if (string.IsNullOrEmpty(token))
-                return Unauthorized(new { message = "Action non autorisée." });
-
-            try
-            {
-                var handler = new JwtSecurityTokenHandler();
-                var validationParams = new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["ResetKey"])),
-                    ValidateIssuer = true,
-                    ValidIssuer = _configuration["ResetIssuer"],
-                    ValidateAudience = true,
-                    ValidAudience = _configuration["ResetIssuer"],
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.Zero
-                };
-
-                var principal = handler.ValidateToken(token, validationParams, out _);
-                var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
-                    ?? principal.FindFirstValue("sub");
-
-                if (string.IsNullOrEmpty(userCodeFromToken))
-                    return Unauthorized(new { message = "Token invalide." });
-
-                if (_employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true })
-                    return this.Forbidden(ForbiddenCodes.DemoAccount,
-                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
-
-                var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
-
-                resetPasswordCredentials.UserCode = userCodeFromToken;
-                resetPasswordCredentials.NewPwd = hashedPwd;
-
                 var res = await _userInterface.UpdatePasswordAsync(resetPasswordCredentials);
 
                 if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
 
-                if (Request.Cookies.ContainsKey("RESET_TOKEN"))
-                {
-                    Response.Cookies.Delete("RESET_TOKEN");
-                }
+                DeleteResetCookie();
 
                 return Ok(new { message = "Mot de passe mis à jour avec succès." });
             }
