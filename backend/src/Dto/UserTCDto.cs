@@ -20,7 +20,7 @@ namespace MyUAAcademiaB.Dto
 
         public UserRole UserRole { get; set; }
 
-        public string[] ProgramTitle { get; set; }
+        public string[]? ProgramTitle { get; set; }
 
         public string? PhoneNumber { get; set; }
 
