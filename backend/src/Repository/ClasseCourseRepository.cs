@@ -138,6 +138,12 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
+        public ICollection<ClassesCourses> GetClassesCourses(IEnumerable<int> ids)
+        {
+            var list = ids.Distinct().ToList();
+            return _context.ClassesCourses.Include(cc => cc.Course).Where(cc => list.Contains(cc.Id)).ToList();
+        }
+
 
         /*UPDATE*/
         public ClassesCourses UpdateACourse(ClassesCourses classesCourses)

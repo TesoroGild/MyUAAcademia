@@ -22,6 +22,7 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<ClassesCourses> GetProgramsSessionCourses(ICollection<ClassesCourses> classesCourses, IEnumerable<string> titles);
         ICollection<Courses> GetSessionCourses(string sessionStudy, string yearStudy, IEnumerable<string> classeCourseId);
         ICollection<ClassesCourses> GetStudentSessionCourse(UserSessionInfos userSessionInfos);
+        ICollection<ClassesCourses> GetClassesCourses(IEnumerable<int> ids);
 
         /*UPDATE*/
         ClassesCourses UpdateACourse(ClassesCourses classesCourses);
