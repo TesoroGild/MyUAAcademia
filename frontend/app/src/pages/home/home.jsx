@@ -1,12 +1,13 @@
 import { useNavigate } from "react-router-dom";
-import { useState } from 'react'
-import uaLogo from '../../assets/img/UA_Logo2.jpg';
+import { useState } from "react";
+import uaLogo from "../../assets/img/UA_Logo2.jpg";
 import { Avatar } from "flowbite-react";
 import { gradeLabel } from "../../utils/grades.utill";
+import { APPLICATION_FEE } from "../../utils/fees.util";
 
 const PROGRAMS = [
   {
-    grade: "Certificate",
+    grade: "Certificate", // enum du back ; affiché avec gradeLabel
     duration: "1 an",
     description: "Formations courtes et spécialisées pour une insertion rapide.",
     icon: (
@@ -16,7 +17,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "BTS",
+    grade: "BTS", // enum du back ; affiché avec gradeLabel
     duration: "2 ans",
     description: "Brevet de technicien supérieur, formation professionnalisante.",
     icon: (
@@ -26,7 +27,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "Bachelor",
+    grade: "Bachelor", // enum du back ; affiché avec gradeLabel
     duration: "3 ans",
     description: "Socle académique fondamental, ouverture vers la recherche.",
     icon: (
@@ -36,7 +37,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "Master",
+    grade: "Master", // enum du back ; affiché avec gradeLabel
     duration: "5 ans",
     description: "Spécialisation avancée et préparation à l'expertise métier.",
     icon: (
@@ -46,7 +47,7 @@ const PROGRAMS = [
     ),
   },
   {
-    grade: "Doctorate",
+    grade: "Doctorate", // enum du back ; affiché avec gradeLabel
     duration: "8 ans",
     description: "Recherche de haut niveau et contribution scientifique originale.",
     icon: (
@@ -64,93 +65,122 @@ const STATS = [
   { value: "96%", label: "Taux d'insertion" },
 ];
 
+// Les 4 étapes de la candidature, telles que l'application les gère réellement
+const STEPS = [
+  { title: "Créez votre dossier", text: `Choisissez de 0 à 3 programmes. ${APPLICATION_FEE} $ de frais de dossier par programme ; sans programme, la création du compte est gratuite.` },
+  { title: "Étude du dossier", text: "L'administration examine chaque candidature séparément : vous pouvez être admis dans un programme et refusé dans un autre." },
+  { title: "Répondez à vos admissions", text: "Suivez chaque programme depuis « Mes candidatures » et répondez à votre rythme, programme par programme." },
+  { title: "Entrez dans votre espace", text: "Dès votre première inscription confirmée : cours, emploi du temps, factures et bulletin." },
+];
+
+// Ce qu'un visiteur peut tester avec les comptes de démonstration
+const DEMO_SPACES = [
+  {
+    title: "Espace étudiant",
+    loginPath: "/login/user",
+    items: ["Suivre ses candidatures et y répondre", "S'inscrire aux cours de la session", "Consulter factures, bulletin et cheminement"],
+  },
+  {
+    title: "Espace du personnel",
+    loginPath: "/login/employee",
+    items: ["Administration, direction, secrétariat : traiter les dossiers", "Gérer programmes, cours, salles et employés", "Professeur : cours, salles et saisie des notes"],
+  },
+];
+
 const Home = () => {
   const navigate = useNavigate();
-
-  const navigateToGradePrograms = (grade) => {
-    navigate(`/programs/${grade}`);
-  };
-
   const [showRoleModal, setShowRoleModal] = useState(false);
 
-    const handleLogin = () => setShowRoleModal(true);
-
-    const handleRoleSelect = (role) => {
-        setShowRoleModal(false);
-        navigate(role === "student" ? "/login/user" : "/login/employee");
-    };
+  const navigateToGradePrograms = (grade) => navigate(`/programs/${grade}`);
+  const handleLogin = () => setShowRoleModal(true);
+  const handleRoleSelect = (role) => {
+    setShowRoleModal(false);
+    navigate(role === "student" ? "/login/user" : "/login/employee");
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
 
       {/* ── HEADER ── */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <header className="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-                <Avatar img={uaLogo} bordered size="sm" />
-                <span className="font-semibold text-slate-800 text-sm tracking-wide uppercase">
-                    MyUA Academia
-                </span>
+            <Avatar img={uaLogo} bordered size="sm" />
+            <span className="font-semibold text-slate-800 text-sm tracking-wide uppercase hidden sm:block">
+              MyUA Academia
+            </span>
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm text-slate-600">
+            <a href="#admission" className="hover:text-blue-800 transition-colors">Admission</a>
             <a href="#programmes" className="hover:text-blue-800 transition-colors">Programmes</a>
+            <a href="#demo" className="hover:text-blue-800 transition-colors">Démo</a>
             <a href="#apropos" className="hover:text-blue-800 transition-colors">À propos</a>
-            <a href="#contact" className="hover:text-blue-800 transition-colors">Contact</a>
           </nav>
-          <button
-            onClick={handleLogin}
-            className="flex items-center gap-2 bg-blue-800 hover:bg-blue-900 text-white text-sm font-medium px-4 py-2 rounded transition-colors"
-          >
-            <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth={2}>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate("/admission")}
+              className="hidden sm:block border border-slate-300 hover:border-blue-800 hover:text-blue-800 text-slate-700 text-sm font-medium px-4 py-2 rounded transition-colors"
+            >
+              Postuler
+            </button>
+            <button
+              onClick={handleLogin}
+              className="flex items-center gap-2 bg-blue-800 hover:bg-blue-900 text-white text-sm font-medium px-4 py-2 rounded transition-colors"
+            >
+              <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
             </svg>
-            Se connecter
-          </button>
+              Se connecter
+            </button>
+          </div>
         </div>
       </header>
 
       {/* ── HERO ── */}
-      <section className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-6 py-20 md:py-28 grid md:grid-cols-2 gap-12 items-center">
+      <section className="relative overflow-hidden bg-white border-b border-slate-200">
+        {/* Halo décoratif */}
+        <div aria-hidden className="pointer-events-none absolute -top-32 -right-32 w-[28rem] h-[28rem] rounded-full bg-blue-100/60 blur-3xl" />
+        <div className="relative max-w-6xl mx-auto px-6 py-20 md:py-28 grid md:grid-cols-2 gap-12 items-center">
           <div>
             <span className="inline-block text-xs font-semibold tracking-widest text-blue-700 uppercase mb-4 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-              Établissement d&apos;enseignement supérieur
+              Admissions ouvertes
             </span>
             <h1 className="text-4xl md:text-5xl font-bold text-slate-900 leading-tight mb-6">
               Bienvenue à<br />
               <span className="text-blue-800">MyUA Academia</span>
             </h1>
             <p className="text-slate-600 text-lg leading-relaxed mb-8">
-              Une institution dédiée à l&apos;excellence académique. Découvrez nos
-              filières, nos programmes et rejoignez une communauté engagée dans
-              la réussite de chaque étudiant.
+              Une institution dédiée à l&apos;excellence académique. Déposez votre dossier en quelques minutes,
+              suivez chaque candidature en ligne et retrouvez toute votre vie étudiante au même endroit.
             </p>
             <div className="flex flex-wrap gap-3">
+              <button
+                onClick={() => navigate("/admission")}
+                className="bg-blue-800 hover:bg-blue-900 text-white font-medium px-6 py-3 rounded transition-colors text-sm"
+              >
+                Commencer mon admission
+              </button>
               <a
                 href="#programmes"
-                className="bg-blue-800 hover:bg-blue-900 text-white font-medium px-6 py-3 rounded transition-colors text-sm"
+                className="border border-slate-300 hover:border-blue-800 hover:text-blue-800 text-slate-700 font-medium px-6 py-3 rounded transition-colors text-sm"
               >
                 Explorer les programmes
               </a>
-              <button
-                onClick={handleLogin}
-                className="border border-slate-300 hover:border-blue-800 hover:text-blue-800 text-slate-700 font-medium px-6 py-3 rounded transition-colors text-sm"
-              >
-                Espace étudiant / enseignant
-              </button>
+            </div>
+            <a href="#demo" className="inline-block mt-5 text-sm text-slate-500 hover:text-blue-800 transition-colors">
+              Ou explorez la plateforme avec un compte de démonstration →
+            </a>
+          </div>
+          <div className="hidden md:block">
+            <div className="grid grid-cols-2 gap-4">
+              {STATS.map((s) => (
+                <div key={s.label} className="bg-white/80 border border-slate-200 rounded-xl p-6 flex flex-col gap-1 shadow-sm">
+                  <span className="text-3xl font-bold text-blue-800">{s.value}</span>
+                  <span className="text-sm text-slate-500">{s.label}</span>
+                </div>
+              ))}
             </div>
           </div>
-          {/* Decorative right panel */}
-            <div className="hidden md:block">
-                <div className="grid grid-cols-2 gap-4">
-                    {STATS.map((s) => (
-                    <div key={s.label} className="bg-slate-50 border border-slate-200 rounded-xl p-6 flex flex-col gap-1">
-                        <span className="text-3xl font-bold text-blue-800">{s.value}</span>
-                        <span className="text-sm text-slate-500">{s.label}</span>
-                    </div>
-                    ))}
-                </div>
-            </div>
         </div>
       </section>
 
@@ -159,48 +189,117 @@ const Home = () => {
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-2 gap-4">
           {STATS.map((s) => (
             <div key={s.label} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                <span className="text-2xl font-bold text-blue-800 block">{s.value}</span>
-                <span className="text-xs text-slate-500 block">{s.label}</span>
+              <span className="text-2xl font-bold text-blue-800 block">{s.value}</span>
+              <span className="text-xs text-slate-500 block">{s.label}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── PROGRAMMES ── */}
-      <section id="programmes" className="max-w-6xl mx-auto px-6 py-20">
-        <div className="mb-12">
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Nos filières</h2>
+      {/* ── COMMENT ÇA MARCHE ── */}
+      <section id="admission" className="max-w-6xl mx-auto px-6 py-20 scroll-mt-16">
+        <div className="mb-12 max-w-2xl">
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Comment se passe l&apos;admission</h2>
           <p className="text-slate-500 text-sm">
-            Sélectionnez un niveau pour consulter les programmes disponibles.
+            Un parcours entièrement en ligne, du dépôt du dossier à votre premier jour de cours.
           </p>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {PROGRAMS.map((p) => (
-            <button
-              key={p.grade}
-              onClick={() => navigateToGradePrograms(p.grade)}
-              className="group text-left bg-white border border-slate-200 hover:border-blue-700 hover:shadow-md rounded-xl p-6 transition-all duration-200"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 group-hover:bg-blue-800 group-hover:text-white group-hover:border-blue-800 transition-colors">
-                  {p.icon}
-                </div>
-                <span className="text-xs text-slate-400 font-medium bg-slate-100 px-2 py-1 rounded-full">
-                  {p.duration}
-                </span>
-              </div>
-              <h3 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-blue-800 transition-colors">
-                {gradeLabel(p.grade)}
-              </h3>
-              <p className="text-slate-500 text-sm leading-relaxed">{p.description}</p>
-              <div className="mt-4 flex items-center gap-1 text-blue-700 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                Voir les programmes
-                <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                </svg>
-              </div>
-            </button>
+        <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="relative bg-white border border-slate-200 rounded-xl p-6">
+              <span className="w-8 h-8 rounded-full bg-blue-800 text-white text-sm font-semibold flex items-center justify-center mb-4">
+                {i + 1}
+              </span>
+              <h3 className="font-semibold text-slate-900 text-base mb-2">{step.title}</h3>
+              <p className="text-slate-500 text-sm leading-relaxed">{step.text}</p>
+            </li>
           ))}
+        </ol>
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <button
+            onClick={() => navigate("/admission")}
+            className="bg-blue-800 hover:bg-blue-900 text-white font-medium px-6 py-3 rounded transition-colors text-sm"
+          >
+            Déposer mon dossier
+          </button>
+          <span className="text-xs text-slate-400">Vous pourrez ajouter des programmes plus tard, jusqu&apos;à 3 candidatures en cours.</span>
+        </div>
+      </section>
+
+      {/* ── PROGRAMMES ── */}
+      <section id="programmes" className="bg-white border-y border-slate-200 scroll-mt-16">
+        <div className="max-w-6xl mx-auto px-6 py-20">
+          <div className="mb-12">
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">Nos filières</h2>
+            <p className="text-slate-500 text-sm">
+              Sélectionnez un niveau pour consulter les programmes disponibles.
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {PROGRAMS.map((p) => (
+              <button
+                key={p.grade}
+                onClick={() => navigateToGradePrograms(p.grade)}
+                className="group text-left bg-slate-50 border border-slate-200 hover:border-blue-700 hover:bg-white hover:shadow-md rounded-xl p-6 transition-all duration-200"
+              >
+                <div className="flex items-start justify-between mb-4">
+                  <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 group-hover:bg-blue-800 group-hover:text-white group-hover:border-blue-800 transition-colors">
+                    {p.icon}
+                  </div>
+                  <span className="text-xs text-slate-400 font-medium bg-white border border-slate-200 px-2 py-1 rounded-full">
+                    {p.duration}
+                  </span>
+                </div>
+                <h3 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-blue-800 transition-colors">
+                  {gradeLabel(p.grade)}
+                </h3>
+                <p className="text-slate-500 text-sm leading-relaxed">{p.description}</p>
+                <div className="mt-4 flex items-center gap-1 text-blue-700 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                  Voir les programmes
+                  <svg viewBox="0 0 24 24" fill="none" className="w-3.5 h-3.5" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                  </svg>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── DÉMO ── */}
+      <section id="demo" className="bg-slate-900 scroll-mt-16">
+        <div className="max-w-6xl mx-auto px-6 py-20">
+          <div className="mb-10 max-w-2xl">
+            <span className="inline-block text-xs font-semibold tracking-widest text-blue-300 uppercase mb-3">
+              Démonstration
+            </span>
+            <h2 className="text-2xl font-bold text-white mb-2">Explorez la plateforme sans créer de compte</h2>
+            <p className="text-slate-400 text-sm">
+              Sur les pages de connexion, un clic suffit pour entrer avec un compte de démonstration.
+              Ces comptes sont en lecture seule : naviguez librement, rien n&apos;est modifié.
+            </p>
+          </div>
+          <div className="grid md:grid-cols-2 gap-5">
+            {DEMO_SPACES.map((space) => (
+              <div key={space.title} className="bg-slate-800/60 border border-slate-700 rounded-xl p-6 flex flex-col">
+                <h3 className="text-white font-semibold mb-4">{space.title}</h3>
+                <ul className="flex flex-col gap-2 mb-6 flex-1">
+                  {space.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-slate-300">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  onClick={() => navigate(space.loginPath)}
+                  className="self-start bg-white hover:bg-blue-50 text-slate-900 text-sm font-medium px-5 py-2.5 rounded transition-colors"
+                >
+                  Essayer la démo →
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -247,20 +346,27 @@ const Home = () => {
       </section>
 
       {/* ── CTA connexion ── */}
-      <section className="max-w-6xl mx-auto px-6 py-16 text-center">
-        <h2 className="text-2xl font-bold text-slate-900 mb-3">Vous êtes inscrit ?</h2>
-        <p className="text-slate-500 mb-6 text-sm">
-          Accédez à votre espace personnel pour consulter vos notes, votre emploi du temps et vos documents.
-        </p>
-        <button
-          onClick={handleLogin}
-          className="inline-flex items-center gap-2 bg-blue-800 hover:bg-blue-900 text-white font-medium px-8 py-3 rounded transition-colors"
-        >
-          <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
-          </svg>
-          Accéder à mon espace
-        </button>
+      <section className="max-w-6xl mx-auto px-6 py-16">
+        <div className="bg-blue-800 rounded-2xl px-8 py-12 text-center">
+          <h2 className="text-2xl font-bold text-white mb-3">Prêt à commencer ?</h2>
+          <p className="text-blue-100 mb-8 text-sm">
+            Déposez votre dossier dès maintenant, ou accédez à votre espace si vous êtes déjà inscrit.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => navigate("/admission")}
+              className="bg-white hover:bg-blue-50 text-blue-800 font-medium px-8 py-3 rounded transition-colors text-sm"
+            >
+              Commencer mon admission
+            </button>
+            <button
+              onClick={handleLogin}
+              className="border border-blue-300 hover:bg-blue-900 text-white font-medium px-8 py-3 rounded transition-colors text-sm"
+            >
+              Accéder à mon espace
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* ── FOOTER ── */}
@@ -299,6 +405,11 @@ const Home = () => {
               <li>contact@myua-academia.edu</li>
               <li>+1 (000) 000-0000</li>
               <li className="pt-2 text-slate-500">Lundi – Vendredi, 8h – 17h</li>
+              <li className="pt-3">
+                <button onClick={() => navigate("/admission")} className="hover:text-white transition-colors">
+                  Faire une demande d&apos;admission →
+                </button>
+              </li>
             </ul>
           </div>
         </div>
@@ -306,7 +417,6 @@ const Home = () => {
           © {new Date().getFullYear()} MyUA Academia — Projet portfolio
         </div>
       </footer>
-
 
       {showRoleModal && (
         <div
