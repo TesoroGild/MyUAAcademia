@@ -9,6 +9,7 @@ import Sidebar from "../sidebar/sidebar";
 import adminPicture from "../../assets/img/Admin.jpg";
 import PendingDossiersCard from "../../components/PendingDossiersCard";
 import { getPendingCountsS } from "../../services/user.service";
+import { sessionHeaderLabel } from "../../utils/sessions.util";
 
 const StatCard = ({ label, value, sub, accent }) => (
   <div className={`bg-white border rounded-xl p-5 flex flex-col gap-1 ${accent ? "border-blue-200" : "border-slate-200"}`}>
@@ -105,7 +106,7 @@ const AdminSpace = ({ user }) => {
               <StatCard label="Étudiants inscrits"  value="3 214"  sub="cette session" accent />
               <StatCard label="Employés actifs"      value="187"    sub="dont 142 profs" />
               <StatCard label="Programmes actifs"    value="42"     sub="toutes filières" />
-              <StatCard label="Cours en session"     value="318"    sub="Hiver 2025" />
+              <StatCard label="Cours en session" value="318" sub={sessionHeaderLabel()} />
             </div>
           </section>
 

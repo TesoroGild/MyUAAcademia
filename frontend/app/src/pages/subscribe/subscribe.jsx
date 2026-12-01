@@ -1,23 +1,16 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { HiCheck, HiExclamation, HiX, HiPlus, HiTrash, HiChevronDown, HiAcademicCap } from "react-icons/hi";
 import { getAvailableCoursesS, getStudentSessionCoursesS, enrollStudentsInCoursesS } from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
+import { getRegistrationSessions, getSessionAt, getSessionCalendar, getSessionPhase, sessionLabel } from "../../utils/sessions.util";
 
-// ── Périodes d'inscription (testing) ─────────────────────────────────────────
-const today = new Date();
-const year  = today.getFullYear();
-const PERIODS = [
-  { session: "Hiver",   start: new Date("2026-01-05"), end: new Date("2026-04-27") },
-  { session: "Été",     start: new Date("2026-05-02"), end: new Date("2026-08-15") },
-  { session: "Automne", start: new Date("2025-09-02"), end: new Date("2025-12-20") },
-];
 const MAX_COURSES = 5;
 
-const getActiveSessions = () => PERIODS.filter((p) => p.start <= today && today <= p.end);
-const ACTIVE_SESSIONS = getActiveSessions();
+// « 19 janvier »
+const fmtDay = (date) => date.toLocaleDateString("fr-CA", { day: "numeric", month: "long" });
 
 // ── Toast inline ──────────────────────────────────────────────────────────────
 const InlineAlert = ({ type, message, onClose }) => {
@@ -79,6 +72,20 @@ const ProgramDropdown = ({ programs, selected, onSelect }) => {
 
 // ── Page principale ───────────────────────────────────────────────────────────
 const Subscribe = ({ user }) => {
+  // Sessions ouvertes à l'inscription aujourd'hui (1 ou 2), avec leurs dates limites.
+  // Calculées une fois par visite de la page : l'année vient de la session, pas de la date du jour.
+  const openSessions = useMemo(() => getRegistrationSessions(new Date()), []);
+  const [selectedLabel, setSelectedLabel] = useState(() => (openSessions[0] ? sessionLabel(openSessions[0]) : null));
+  const selectedSession = openSessions.find((s) => sessionLabel(s) === selectedLabel) ?? null;
+
+  // Session en cours dont l'inscription est fermée mais l'abandon encore possible
+  const withdrawalSession = useMemo(() => {
+    const current = getSessionAt(new Date());
+    if (!current) return null;
+    const calendar = getSessionCalendar(current.session, current.year);
+    return getSessionPhase(calendar) === "withdrawal" ? calendar : null;
+  }, []);
+
   const [coursesAvailable, setCoursesAvailable]     = useState([]);
   const [filteredCourses, setFilteredCourses]       = useState([]);
   const [userCourses, setUserCourses]               = useState([]);
@@ -92,14 +99,16 @@ const Subscribe = ({ user }) => {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const sc = ACTIVE_SESSIONS[0]?.session;
+      const sc = selectedSession?.session;
       if (sc) {
         const res = await getStudentSessionCoursesS({
           permanentCode: user.permanentCode,
-          yearCourse: year + "",
+          yearCourse: String(selectedSession.year),
           sessionCourse: sc,
         });
-        if (res.success) setUserCourses(res.courses);
+        setUserCourses(res.success ? res.courses : []);
+      } else {
+        setUserCourses([]);
       }
 
       // Programmes inscrits (pour le dropdown)
@@ -111,20 +120,19 @@ const Subscribe = ({ user }) => {
         if (enrolled.length > 1) setSelectedProgram(enrolled[0]);
       }
 
-      const availablePeriods = {
-        winter: ACTIVE_SESSIONS.some((p) => p.session === "Hiver"),
-        summer: ACTIVE_SESSIONS.some((p) => p.session === "Été"),
-        autumn: ACTIVE_SESSIONS.some((p) => p.session === "Automne"),
-      };
+      if (!sc) { setCoursesAvailable([]); return; }
 
+      // Seulement les cours de la session choisie
+      const availablePeriods = { winter: sc === "Hiver", summer: sc === "Été", autumn: sc === "Automne" };
       const response = await getAvailableCoursesS(availablePeriods, user.permanentCode);
-      setCoursesAvailable(response);
+      // Le service renvoie { success: false } en cas d'échec (au lieu d'un tableau)
+      setCoursesAvailable(Array.isArray(response) ? response : []);
     } catch (e) {
       console.error(e);
     } finally {
       setIsLoading(false);
     }
-  }, [user])
+  }, [user, selectedSession]);
   
   useEffect(() => {
     loadData();
@@ -154,10 +162,18 @@ const Subscribe = ({ user }) => {
     (uc) => !cartToDrop.find((ctd) => ctd.ccourseId === uc.id)
   );
 
+  // Changer de session vide les sélections en cours
+  const selectSession = (label) => {
+    setSelectedLabel(label);
+    setCart([]);
+    setCartToDrop([]);
+  };
+
   // Calcul du label du bouton
+  // Pendant la période d'inscription, retirer un cours est une annulation sans frais (pas un abandon)
   const getSubmitButtonLabel = () => {
     if (cart.length > 0 && cartToDrop.length > 0) return "Confirmer les modifications";
-    if (cartToDrop.length > 0) return "Confirmer l'abandon";
+    if (cartToDrop.length > 0) return "Confirmer le retrait";
     return "Confirmer l'inscription";
   };
 
@@ -166,8 +182,12 @@ const Subscribe = ({ user }) => {
       addAlert("error", `Maximum de ${MAX_COURSES} cours atteint pour cette session.`);
       return;
     }
-    // Conflit horaire
-    const conflict = cart.find((c) => c.jours === course.jours && c.startTime === course.startTime);
+    // Conflit horaire, avec la sélection et avec les cours déjà suivis
+    const conflict =
+      cart.find((c) => c.jours === course.jours && c.startTime === course.startTime) ??
+      activeUserCourses
+        .filter((c) => c.jours === course.jours && c.startTime === course.startTime)
+        .map((c) => ({ sigle: c.courseSigle, jours: c.jours, startTime: c.startTime }))[0];
     if (conflict) {
       addAlert("error", `Conflit d'horaire avec ${conflict.sigle} (${conflict.jours} ${conflict.startTime}).`);
       return;
@@ -210,11 +230,12 @@ const Subscribe = ({ user }) => {
         cCourseIdsToAdd: cart.map((c) => c.ccourseId) || null,
         cCourseIdsToDrop: cartToDrop.map((ctd) => ctd.ccourseId) || null,
         permanentCodes: [user.permanentCode],
-        programTitle: selectedProgram || programs[0].title
+        programTitle: selectedProgram?.title ?? programs[0]?.title,
       });
       if (res.success) {
-        addAlert("success", "Inscription confirmée.");
+        addAlert("success", "Modifications enregistrées.");
         setCart([]);
+        setCartToDrop([]);
         loadData();
       } else {
         addAlert("error", res.message);
@@ -242,7 +263,7 @@ const Subscribe = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
             <p className="text-sm font-semibold text-slate-900">Inscription aux cours</p>
-            <p className="text-xs text-slate-400">Session {ACTIVE_SESSIONS[0]?.session ?? "—"} {year}</p>
+            <p className="text-xs text-slate-400">{selectedSession ? `Session ${sessionLabel(selectedSession)}` : "Aucune session ouverte"}</p>
           </div>
         </div>
 
@@ -257,30 +278,54 @@ const Subscribe = ({ user }) => {
             </div>
           )}
 
-          {/* ── Indicateurs de session ── */}
-          <div className="flex gap-3 flex-wrap">
-            {PERIODS.map((p) => {
-              const active = p.start <= today && today <= p.end;
-              return (
-                <div
-                  key={p.session}
-                  className={`flex items-center gap-2 border rounded-lg px-4 py-2 text-sm font-medium ${
-                    active
-                      ? "bg-blue-50 border-blue-200 text-blue-800"
-                      : "bg-white border-slate-200 text-slate-400"
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${active ? "bg-blue-600" : "bg-slate-300"}`} />
-                  {p.session}
-                  {active && <span className="text-xs font-normal text-blue-600">Inscriptions ouvertes</span>}
-                </div>
-              );
-            })}
-          </div>
+          {/* ── Sessions ouvertes à l'inscription ── */}
+          {openSessions.length > 0 && (
+            <div className="flex gap-3 flex-wrap">
+              {openSessions.map((sess) => {
+                const label = sessionLabel(sess);
+                const active = label === selectedLabel;
+                return (
+                  <button
+                    key={label}
+                    onClick={() => selectSession(label)}
+                    className={`flex flex-col items-start border rounded-lg px-4 py-2 text-left transition-colors ${
+                      active ? "bg-blue-50 border-blue-200 text-blue-800" : "bg-white border-slate-200 text-slate-500 hover:border-blue-700"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <span className={`w-2 h-2 rounded-full ${active ? "bg-blue-600" : "bg-slate-300"}`} />
+                      {label}
+                    </span>
+                    <span className="text-xs mt-0.5 opacity-80">
+                      Inscriptions et retraits sans frais jusqu&apos;au {fmtDay(sess.modificationDeadline)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* ── Hors période ── */}
-          {ACTIVE_SESSIONS.length === 0 && (
+          {openSessions.length === 0 && (
             <InlineAlert type="warning" message="Les inscriptions aux cours ne sont pas ouvertes en ce moment." />
+          )}
+
+          {/* ── Session en cours : abandon (à venir) ── */}
+          {withdrawalSession && (
+            <div className="flex items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl px-5 py-4">
+              <p className="text-sm text-slate-600">
+                Session {sessionLabel(withdrawalSession)} : l&apos;inscription est fermée. Un cours peut être abandonné
+                jusqu&apos;au {fmtDay(withdrawalSession.withdrawalDeadline)} (cours facturé, mention au relevé).
+              </p>
+              {/* TODO abandon : statut « abandonné » côté back, cours conservé sur la facture, mention au bulletin */}
+              <button
+                disabled
+                title="Bientôt disponible"
+                className="shrink-0 text-xs font-medium border border-slate-200 text-slate-400 px-3 py-2 rounded-lg cursor-not-allowed"
+              >
+                Abandonner un cours
+              </button>
+            </div>
           )}
 
           {/* ── Mes cours actuels ── */}
@@ -303,7 +348,7 @@ const Subscribe = ({ user }) => {
                         <button 
                           onClick={() => dropCourse(c)}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                          title="Abandonner ce cours"
+                          title="Retirer ce cours (sans frais)"
                         >
                           <HiTrash className="w-4 h-4" />
                         </button>
@@ -320,20 +365,20 @@ const Subscribe = ({ user }) => {
             <div className="bg-red-50 border border-red-100 rounded-xl overflow-hidden ring-1 ring-red-200">
               <div className="px-5 py-3 border-b border-red-100 flex items-center gap-2">
                 <HiExclamation className="text-red-500 w-4 h-4" />
-                <p className="text-sm font-bold text-red-800">Cours à abandonner</p>
+                <p className="text-sm font-bold text-red-800">Cours à retirer</p>
               </div>
               <table className="w-full text-sm">
                 <tbody>
                   {cartToDrop.map((c) => (
                     <tr key={c.ccourseId} className="bg-red-50/30">
                       <td className="py-3 px-5 font-mono text-xs font-bold text-red-700 w-24 line-through opacity-60">{c.sigle}</td>
-                      <td className="py-3 px-5 text-red-800/70 text-xs italic">La désinscription sera effective après confirmation.</td>
+                      <td className="py-3 px-5 text-red-800/70 text-xs italic">Retrait sans frais, effectif après confirmation.</td>
                       <td className="py-3 px-5 text-right">
                         <button 
                           onClick={() => removeFromDropCart(c.ccourseId)}
                           className="text-xs font-semibold text-red-800 underline hover:no-underline"
                         >
-                          Annuler l&apos;abandon
+                          Annuler le retrait
                         </button>
                       </td>
                     </tr>
@@ -344,7 +389,7 @@ const Subscribe = ({ user }) => {
           )}
 
           {/* ── Section inscription ── */}
-          {canEnroll && ACTIVE_SESSIONS.length > 0 && (
+          {canEnroll && selectedSession && (
             <>
               {/* Filtre programme — dropdown si plusieurs programmes */}
               {programs.length > 1 && (
@@ -431,7 +476,7 @@ const Subscribe = ({ user }) => {
                 <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                   <div className="text-xs text-slate-500">
                     {cart.length > 0 && <span>+{cart.length} inscription(s) </span>}
-                    {cartToDrop.length > 0 && <span className="text-red-600 ml-2">-{cartToDrop.length} abandon(s)</span>}
+                    {cartToDrop.length > 0 && <span className="text-red-600 ml-2">-{cartToDrop.length} retrait(s)</span>}
                   </div>
                   <button
                     onClick={registerCourses}

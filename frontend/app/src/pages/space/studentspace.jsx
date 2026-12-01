@@ -2,6 +2,7 @@ import "./space.css";
 import Sidebar from "../sidebar/sidebar";
 import userPicture from '../../assets/img/User_Icon.png';
 import { Link } from "react-router-dom";
+import { sessionHeaderLabel } from "../../utils/sessions.util";
 
 // Données fictives — à remplacer par tes vrais appels API
 const MOCK_EVENTS = [
@@ -42,7 +43,7 @@ const StudentSpace = ({ user }) => {
             <p className="text-sm font-semibold text-slate-900">
               Bonjour, {firstName} 👋
             </p>
-            <p className="text-xs text-slate-400">Session Hiver 2025</p>
+            <p className="text-xs text-slate-400">{sessionHeaderLabel()}</p>
           </div>
         </div>
 

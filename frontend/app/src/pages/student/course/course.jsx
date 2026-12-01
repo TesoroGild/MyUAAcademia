@@ -6,6 +6,7 @@ import { getProgramStudentsS } from "../../../services/user.service";
 import { enrollStudentsInCoursesS, getProgramSessionCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import { SESSIONS } from "../../../utils/sessions.util";
 
 const Alert = ({ type, message }) => {
   const s = { success: "bg-green-50 border-green-200 text-green-700", error: "bg-red-50 border-red-200 text-red-700", warning: "bg-amber-50 border-amber-200 text-amber-700" }[type];
@@ -139,9 +140,7 @@ const CourseEnrollment = ({ user }) => {
                 <select value={sessionCourse} onChange={(e) => setSessionCourse(e.target.value)}
                   className={`${inputCls} px-3 py-2.5 bg-white`}>
                   <option value="">Sélectionner une session</option>
-                  <option value="Hiver">Hiver</option>
-                  <option value="Été">Été</option>
-                  <option value="Automne">Automne</option>
+                  {SESSIONS.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
