@@ -177,7 +177,6 @@ namespace MyUAAcademiaB.Controllers
 
                 foreach (var studentId in userCourseToCreate.PermanentCodes)
                 {
-
                     var billToCreate = new BillDto
                     {
                         DateOfIssue = today,
