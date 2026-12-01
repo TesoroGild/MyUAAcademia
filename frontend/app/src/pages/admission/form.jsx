@@ -213,9 +213,12 @@ const AdmissionForm = () => {
                   placeholder="Rechercher et sélectionner un programme..."
                   onChange={(selected) => { if (selected.length <= MAX_PROGRAMS) field.onChange(selected); }}
                   classNamePrefix="select"
+                  menuPortalTarget={document.body}
+                  menuPosition="fixed"
                   styles={{
                     control: (base) => ({ ...base, borderColor: "#cbd5e1", borderRadius: "0.5rem", fontSize: "0.875rem", minHeight: "42px" }),
-                    menu:    (base) => ({ ...base, fontSize: "0.875rem", zIndex: 50 }),
+                    menu:    (base) => ({ ...base, fontSize: "0.875rem" }),
+                    menuPortal: (base) => ({ ...base, zIndex: 60 }),
                   }}
                 />
               )}
