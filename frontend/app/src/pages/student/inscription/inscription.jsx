@@ -32,8 +32,11 @@ const Inscription = ({ user }) => {
   const getStudents = useCallback(async () => {
     try {
       const result = await getStudentsS();
-      setStudents(result);
-      setFilteredStudents(result);
+      // getStudentsS renvoie { success: false } en cas d'échec (au lieu d'un tableau)
+      const list = Array.isArray(result) ? result : [];
+      if (!Array.isArray(result)) showAlert("warning", result?.message ?? "Impossible de charger les étudiants.");
+      setStudents(list);
+      setFilteredStudents(list);
     } catch { showAlert("warning", "Impossible de contacter le serveur."); }
   }, [])
 
@@ -64,7 +67,7 @@ const Inscription = ({ user }) => {
   const removeStudent = (pc) => setSelectedStudents((prev) => prev.filter((s) => s.permanentCode !== pc));
 
   const filteredPrograms = programs.filter((p) => {
-    const matchGrade  = !gradeFilter || gradeLabel(p.grade) === gradeFilter;
+    const matchGrade  = !gradeFilter || p.grade === gradeFilter;   // gradeFilter est l'enum (GRADE_KEYS)
     const matchSearch = !programSearch || p.title.toLowerCase().includes(programSearch.toLowerCase()) || p.programName.toLowerCase().includes(programSearch.toLowerCase());
     return matchGrade && matchSearch;
   });
@@ -130,7 +133,7 @@ const Inscription = ({ user }) => {
                   <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[selectedProgram.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{selectedProgram.grade}</span>
+                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[selectedProgram.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{gradeLabel(selectedProgram.grade)}</span>
                         <p className="text-sm font-semibold text-slate-900">{selectedProgram.title}</p>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">{selectedProgram.programName} · {selectedProgram.faculty}</p>
@@ -170,7 +173,7 @@ const Inscription = ({ user }) => {
                           className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left border-b border-slate-50 last:border-0 hover:bg-blue-50 transition-colors">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[gradeLabel(p.grade)] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{gradeLabel(p.grade)}</span>
+                              <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>{gradeLabel(p.grade)}</span>
                               <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                             </div>
                             <p className="text-xs text-slate-400 mt-0.5 truncate">{p.programName} · {p.faculty}</p>

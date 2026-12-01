@@ -6,7 +6,7 @@ import { HiChevronRight, HiArrowLeft, HiAcademicCap, HiUserGroup, HiSearch, HiX 
 import { RiGraduationCapFill } from "react-icons/ri";
 import { getProfCourseS } from "../../../services/course.service";
 import { getStudentsInProgramS } from "../../../services/user.service";
-import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
+import { GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 
 // Fil d'Ariane
 const Breadcrumb = ({ items, onNavigate }) => (

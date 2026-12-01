@@ -2,7 +2,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import AdmissionForm from './form'
-import { RULES, getStrength } from "../../utils/password.util";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -39,56 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-// ─────────────────────────────────────────────────────────────────────────────
-describe('passwordUtils — RULES (tests unitaires purs)', () => {
- 
-  it('Detects a password that is too short', () => {
-    expect(RULES.find(r => r.id === 'length').test('Ab1!')).toBe(false)
-  })
-
-  it('Validates min length', () => {
-    expect(RULES.find(r => r.id === 'length').test('Ab1!wxyz')).toBe(true)
-  })
-
-  it('Detects missing uppercase', () => {
-    expect(RULES.find(r => r.id === 'upper').test('ab1!wxyz')).toBe(false)
-  })
-
-  it('Detects missing number', () => {
-    expect(RULES.find(r => r.id === 'number').test('Abcdefg!')).toBe(false)
-  })
-
-  it('Detects missing specials caracteres', () => {
-    expect(RULES.find(r => r.id === 'special').test('Abcdefg1')).toBe(false)
-  })
-
-  it('Validate a password', () => {
-    const allPass = RULES.every(r => r.test('Secure1!'))
-    expect(allPass).toBe(true)
-  })
-
-})
-
-// ─────────────────────────────────────────────────────────────────────────────
-describe('passwordUtils — getStrength', () => {
-
-  it('Returns “Low” if 0 or 1 rule is met', () => {
-    expect(getStrength('abc').label).toBe('Faible')
-  })
-
-  it('Returns “Medium” if two rules are met', () => {
-    expect(getStrength('Abcdefgh').label).toBe('Moyen')
-  })
-
-  it('Returns Good if three rules are met', () => {
-    expect(getStrength('Abcdefg1').label).toBe('Bien')
-  })
-
-  it('Returns "strong" if all rules are met', () => {
-    expect(getStrength('Secure1!').label).toBe('Fort')
-  })
-
-})
+// Les règles du mot de passe sont testées dans utils/passwordRules.test.js
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('AdmissionForm — Rendu initial', () => {
@@ -108,7 +58,7 @@ describe('AdmissionForm — Rendu initial', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('AdmissionForm — Validation mot de passe', () => {
 
-  const getPwdInput = () => screen.getByPlaceholderText(/choisissez un mot de passe/i)
+  const getPwdInput = () => screen.getByPlaceholderText(/au moins 10 caractères/i)
   const getConfirmInput = () => screen.getByPlaceholderText(/répétez votre mot de passe/i)
 
   it('Displays the strength indicator when you type in a password', () => {
@@ -119,14 +69,14 @@ describe('AdmissionForm — Validation mot de passe', () => {
 
   it('Displays “Strong” for a valid password', () => {
     renderForm()
-    fireEvent.change(getPwdInput(), { target: { value: 'Secure1!' } })
+    fireEvent.change(getPwdInput(), { target: { value: 'Secure123!' } })
     expect(screen.getByText('Fort')).toBeInTheDocument()
   })
 
   it('Displays all validation rules', () => {
     renderForm()
     fireEvent.change(getPwdInput(), { target: { value: 'a' } })
-    expect(screen.getByText('Au moins 8 caractères')).toBeInTheDocument()
+    expect(screen.getByText('Au moins 10 caractères')).toBeInTheDocument()
     expect(screen.getByText('Au moins une lettre majuscule')).toBeInTheDocument()
     expect(screen.getByText('Au moins un chiffre')).toBeInTheDocument()
     expect(screen.getByText('Au moins un caractère spécial')).toBeInTheDocument()
@@ -134,15 +84,15 @@ describe('AdmissionForm — Validation mot de passe', () => {
 
   it('Displays an error if the passwords do not match', () => {
     renderForm()
-    fireEvent.change(getPwdInput(), { target: { value: 'Secure1!' } })
-    fireEvent.change(getConfirmInput(), { target: { value: 'Secure2!' } })
+    fireEvent.change(getPwdInput(), { target: { value: 'Secure123!' } })
+    fireEvent.change(getConfirmInput(), { target: { value: 'Secure456!' } })
     expect(screen.getByText(/ne correspondent pas/i)).toBeInTheDocument()
   })
 
   it('Displays “Match” if the passwords match', () => {
     renderForm()
-    fireEvent.change(getPwdInput(), { target: { value: 'Secure1!' } })
-    fireEvent.change(getConfirmInput(), { target: { value: 'Secure1!' } })
+    fireEvent.change(getPwdInput(), { target: { value: 'Secure123!' } })
+    fireEvent.change(getConfirmInput(), { target: { value: 'Secure123!' } })
     expect(screen.getByText(/correspond/i)).toBeInTheDocument()
   })
 
@@ -155,11 +105,11 @@ describe('AdmissionForm — Validation mot de passe', () => {
     expect(btn).toBeDisabled()
 
     // Valide mais pas confirmé
-    fireEvent.change(getPwdInput(), { target: { value: 'Secure1!' } })
+    fireEvent.change(getPwdInput(), { target: { value: 'Secure123!' } })
     expect(btn).toBeDisabled()
 
     // Valide et confirmé → enabled
-    fireEvent.change(getConfirmInput(), { target: { value: 'Secure1!' } })
+    fireEvent.change(getConfirmInput(), { target: { value: 'Secure123!' } })
     expect(btn).not.toBeDisabled()
   })
 
@@ -170,7 +120,7 @@ describe('AdmissionForm — Toggle visibilité mot de passe', () => {
 
   it('The password is hidden by default', () => {
     renderForm()
-    expect(screen.getByPlaceholderText(/choisissez un mot de passe/i)).toHaveAttribute('type', 'password')
+    expect(screen.getByPlaceholderText(/au moins 10 caractères/i)).toHaveAttribute('type', 'password')
   })
 
   it('The password becomes visible when you click the icon', () => {
@@ -178,7 +128,7 @@ describe('AdmissionForm — Toggle visibilité mot de passe', () => {
     // On cherche le bouton toggle par son rôle dans le bon conteneur
     const toggleBtns = screen.getAllByRole('button', { name: '' })
     fireEvent.click(toggleBtns[0])
-    expect(screen.getByPlaceholderText(/choisissez un mot de passe/i)).toHaveAttribute('type', 'text')
+    expect(screen.getByPlaceholderText(/au moins 10 caractères/i)).toHaveAttribute('type', 'text')
   })
 
 })

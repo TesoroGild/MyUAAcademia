@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
-import { ADMIN_ROLES } from "./utils/roles.util";
 
 // ── Public ────────────────────────────────────────────────────────────────────
 import Home             from "./pages/home/home.jsx";

@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 

@@ -18,7 +18,7 @@ import { gradeLabel } from "../../../utils/grades.utill";
 import FilePreviewModal from "../../../components/FilePreviewModal";
 import PhoneInput from "react-phone-number-input";
 import "react-phone-number-input/style.css";
-import { displayPhone, toE164 } from "../../../utils/phone.util";
+import { displayPhone } from "../../../utils/phone.util";
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (

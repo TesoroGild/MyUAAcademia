@@ -12,6 +12,7 @@ import { updateUser } from "../../../services/profile.service";
 import { useEffect, useState } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
 import { Avatar } from "flowbite-react";
+import { toE164 } from "../../../utils/phone.util";
 
 const pictureFor = (role) =>
   role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
@@ -109,17 +110,6 @@ const EmployeeDetails = ({ user }) => {
   const targetCode   = usercode ?? user?.code;
   const isOwnProfile = targetCode === user?.code;
   const canView      = isOwnProfile || canSeeAll;
-  
-  const getEmployee = async (employeeCode) => {
-    if (!employeeCode) return;
-
-    try {
-      const employee = await getEmployeeS(employeeCode);
-      setProfile(employee);
-    } catch (e) { 
-      console.error(error.response.data[""]?.[0] || error.response?.data?.message || "Erreur lors du chargement de l'étudiant"); 
-    }
-  };
 
   useEffect(() => {
     if (!canView || !targetCode) return;
@@ -136,7 +126,7 @@ const EmployeeDetails = ({ user }) => {
   const initUpdForm = () => {
     setProfileModForm({
       code: profile.code || profile.userCode,
-      phoneNumber: toE164(student.phoneNumber) ?? "",
+      phoneNumber: toE164(profile.phoneNumber) ?? "",
       lastname: profile.lastName || "",
       firstname: profile.firstName || "",
       pwd: "",

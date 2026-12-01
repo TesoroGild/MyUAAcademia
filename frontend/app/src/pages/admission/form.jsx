@@ -107,7 +107,7 @@ const AdmissionForm = () => {
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center gap-3">
           <img src={logo2} alt="UA Logo" className="h-8 w-auto object-contain" />
           <span className="font-semibold text-slate-800 text-sm uppercase tracking-wide hidden sm:block">
-            MyUA Academia — Formulaire d'admission
+            MyUA Academia — Formulaire d&apos;admission
           </span>
         </div>
       </header>
