@@ -115,8 +115,7 @@ namespace MyUAAcademiaB.Services
 
                 if (d.Status == ApplicationStatus.Enrolled)
                 {
-                    // les dates sont posées à l'inscription, plus à l'admission
-                    e.EnrollmentDate = today.ToDateTime(TimeOnly.MinValue);
+                    e.EnrollmentDate = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
                     e.EndDateEstimate = EstimateEndDate(e.Programs.Grade, today);
                 }
             }

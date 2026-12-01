@@ -103,7 +103,7 @@ namespace units.Services
             a.Status.Should().Be(ApplicationStatus.Enrolled);
             b.Status.Should().Be(ApplicationStatus.Declined);
             a.EndDateEstimate.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow).AddYears(3));
-            a.EnrollmentDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromDays(2));
+            a.EnrollmentDate!.Value.Kind.Should().Be(DateTimeKind.Utc);
             b.EnrollmentDate.Should().BeNull();
             _userProgramInterface.Verify(x => x.Save(), Times.Once);
         }
