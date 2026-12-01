@@ -108,8 +108,10 @@ Couverture ciblée sur les règles métier critiques, sur les trois niveaux de l
 | Niveau | Front (React) | Back (.NET 9) |
 |---|---|---|
 | Unitaire | Vitest : règles de mot de passe, calcul de facture | xUnit, Moq, FluentAssertions : bulletin (moyenne, mentions), génération des codes, email et mot de passe initial, dates estimées |
-| Composant / contrôleur | Vitest + Testing Library : accueil, routes protégées, factures, formulaire d'admission | `WebApplicationFactory` : contrôleurs Contrat et Programme (codes HTTP, règles, validation), repositories mockés |
-| E2E | Playwright : parcours d'admission complet, connexion et déconnexion (API mockée avec `page.route()`) | — |
+| Composant / API | Vitest + Testing Library : accueil, routes protégées, factures, formulaire d'admission | `WebApplicationFactory` : contrôleurs Contrat et Programme (codes HTTP, règles, validation), repositories mockés |
+| E2E | Playwright, côté front : parcours d'admission (avec et sans programme), connexion, démo, déconnexion (API simulée avec page.route()) | — |
+
+> Les tests E2E actuels exécutent le front dans un vrai navigateur avec une API simulée : rapides et stables, ils tournent sur chaque PR. Des E2E sur la pile complète (front, back et PostgreSQL lancés en CI) sont prévus dans la roadmap.
 
 ```bash
 npm run test:run   # front, Vitest

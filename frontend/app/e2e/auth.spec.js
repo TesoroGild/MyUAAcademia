@@ -1,141 +1,90 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from '@playwright/test';
 
-// test.describe('Auth — Login étudiant', () => {
+const STUDENT_ACTIVE = { userRole: 'Student', permanentCode: 'CHEW7758200122', firstName: 'Wei', lastName: 'Chen', phase: 'active', hasPendingResponse: false };
+const STUDENT_NONE   = { ...STUDENT_ACTIVE, phase: 'none' };
 
-//   test('login réussi redirige vers studentspace', async ({ page }) => {
-//     await page.goto('/login/user')
+const json = (route, status, body) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-//     await page.fill('#code', 'CHEW7758200122')
-//     await page.fill('#pwd', 'Wei1234-')
-//     await page.click('button[type="submit"]')
-
-//     await expect(page).toHaveURL(/\/studentspace/, { timeout: 10000 })
-//   })
-
-//   test('le sidebar est présent après login', async ({ page }) => {
-//     await page.goto('/login/user')
-//     await page.fill('#code', 'CHEW7758200122')
-//     await page.fill('#pwd', 'Wei1234-')
-//     await page.click('button[type="submit"]')
-
-//     await page.waitForURL(/\/studentspace/)
-//     await expect(page.getByText('Factures')).toBeVisible()
-//   })
-
-//   test('déconnexion redirige vers login étudiants', async ({ page }) => {
-//     // Login
-//     await page.goto('/login/user')
-//     await page.fill('#code', 'CHEW7758200122')
-//     await page.fill('#pwd', 'Wei1234-')
-//     await page.click('button[type="submit"]')
-
-//     // Attendre le dashboard
-//     await page.waitForURL(/\/studentspace/)
-
-//     // Déconnexion
-//     await page.click('text=Déconnexion')
-
-//     await expect(page).toHaveURL('/login/user', { timeout: 10000 })
-//   })
-
-//   test('credentials incorrects affichent une erreur', async ({ page }) => {
-//     await page.goto('/login/user')
-//     await page.fill('#code', 'WRONGCODE')
-//     await page.fill('#pwd', 'wrongpassword')
-//     await page.click('button[type="submit"]')
-
-//     // On reste sur la page login
-//     await expect(page).toHaveURL(/\/login\/user/)
-//   })
-
-// })
+// Simule une session : la connexion ET sa revalidation (/Auth/reconnect) renvoient le même utilisateur.
+// Sans ça, un rappel de /Auth/reconnect après la connexion répondrait 401 et l'intercepteur déconnecterait.
+const mockSession = async (page, user) => {
+  await page.route('**/Auth/login2', (route) => json(route, 200, user));
+  await page.route('**/Auth/reconnect', (route) => json(route, 200, user));
+};
 
 test.describe('Auth — Login étudiant', () => {
 
   test.beforeEach(async ({ page }) => {
+    // Filet de sécurité : aucun appel ne part vers le vrai back.
+    // Un appel non prévu répondrait 401 (pas de vrai cookie) et l'intercepteur renverrait à la connexion.
+    // Playwright applique les routes dans l'ordre inverse de leur déclaration :
+    // celles déclarées dans les tests passent donc avant ce filet.
+    await page.route('**/api/**', (route) => {
+      console.log('[mock par défaut]', route.request().method(), route.request().url());
+      return json(route, 200, []);
+    });
+    // Pas de session au chargement de la page de connexion
+    await page.route('**/Auth/reconnect', (route) => json(route, 401, {}));
     await page.goto('/login/user');
-  })
+  });
+
+  const login = async (page) => {
+    await page.fill('#code', 'CHEW7758200122');
+    await page.fill('#pwd', 'Wei1234567!');
+    await page.click('button[type="submit"]');
+  };
 
   test('login réussi redirige vers studentspace', async ({ page }) => {
-    await page.route('**/Auth/login2**', route => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          token: 'fake-token',
-          userRole: 'student',
-          permanentCode: 'CHEW7758200122'
-        })
-      })
-    })
-    await page.fill('#code', 'CHEW7758200122')
-    await page.fill('#pwd', 'Wei1234-')
-    await page.click('button[type="submit"]')
-    await expect(page).toHaveURL(/\/studentspace/, { timeout: 10000 })
-  })
+    await mockSession(page, STUDENT_ACTIVE);
+    await login(page);
+    await expect(page).toHaveURL(/\/studentspace/, { timeout: 10000 });
+  });
 
   test('le sidebar est présent après login', async ({ page }) => {
-    await page.route('**/Auth/login2**', route => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          token: 'fake-token',
-          userRole: 'student',
-          permanentCode: 'CHEW7758200122'
-        })
-      })
-    })
-    await page.fill('#code', 'CHEW7758200122')
-    await page.fill('#pwd', 'Wei1234-')
-    await page.click('button[type="submit"]')
-    await page.waitForURL(/\/studentspace/)
-    await expect(page.getByText('Factures')).toBeVisible()
-  })
+    await mockSession(page, STUDENT_ACTIVE);
+    await login(page);
+    await page.waitForURL(/\/studentspace/);
+    await expect(page.getByText('Factures')).toBeVisible();
+    await expect(page.getByText('Candidatures')).toBeVisible();
+  });
+
+  test('un étudiant sans candidature arrive sur Candidatures', async ({ page }) => {
+    await mockSession(page, STUDENT_NONE);
+    await page.route('**/UserProgram/applications/me', (route) => json(route, 200, []));
+    await login(page);
+    await expect(page).toHaveURL(/\/applications/, { timeout: 10000 });
+    await expect(page.getByText('Choisissez vos programmes')).toBeVisible();
+  });
 
   test('déconnexion redirige vers login étudiants', async ({ page }) => {
-    // Mock login
-    await page.route('**/Auth/login2', route => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ 
-          token: 'fake', 
-          userRole: 'student', 
-          permanentCode: 'CHEW7758200122' 
-        })
-      })
-    })
+    await mockSession(page, STUDENT_ACTIVE);
+    await page.route('**/Auth/logout', (route) => json(route, 200, { success: true }));
+    await login(page);
+    await page.waitForURL(/\/studentspace/);
+    await page.getByText('Déconnexion').click();
+    await expect(page).toHaveURL('/login/user', { timeout: 10000 });
+  });
 
-    // Mock logout
-    await page.route('**/Auth/logout', route => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true })
-      })
-    })
+  test('credentials incorrects affichent le message du back', async ({ page }) => {
+    await page.route('**/Auth/login2', (route) => json(route, 401, { message: 'Identifiants incorrects' }));
+    await page.fill('#code', 'WRONGCODE');
+    await page.fill('#pwd', 'wrongpassword');
+    await page.click('button[type="submit"]');
+    await expect(page.getByText('Identifiants incorrects')).toBeVisible();
+    await expect(page).toHaveURL(/\/login\/user/);
+  });
 
-    await page.fill('#code', 'CHEW7758200122')
-    await page.fill('#pwd', 'Wei1234-')
-    await page.click('button[type="submit"]')
-    await page.waitForURL(/\/studentspace/)
-    await page.getByText('Déconnexion').click()
-    await expect(page).toHaveURL('/login/user', { timeout: 10000 })
-  })
+  test('connexion démo en un clic, sans identifiant', async ({ page }) => {
+    let demoBody = null;
+    await page.route('**/Auth/reconnect', (route) => json(route, 200, STUDENT_ACTIVE));
+    await page.route('**/Auth/demo-login', (route) => {
+      demoBody = route.request().postDataJSON();
+      return json(route, 200, STUDENT_ACTIVE);
+    });
+    await page.getByText('Connexion démo →').click();
+    await expect(page).toHaveURL(/\/studentspace/, { timeout: 10000 });
+    expect(demoBody).toEqual({ role: 'student' });
+  });
 
-  test('credentials incorrects affichent une erreur', async ({ page }) => {
-    await page.route('**/Auth/login2**', route => {
-      route.fulfill({
-        status: 401,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Identifiants incorrects' })
-      })
-    })
-    await page.fill('#code', 'WRONGCODE')
-    await page.fill('#pwd', 'wrongpassword')
-    await page.click('button[type="submit"]')
-    await expect(page).toHaveURL(/\/login\/user/)
-  })
-
-})
+});
