@@ -33,7 +33,7 @@ namespace integrations.Controllers
         [Fact]
         public async Task StudentsCourses_ClosedSession_Returns409_WithTheCodeTheFrontReads()
         {
-            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<UsersCoursesList>()))
+            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<RegistrationActor>(), It.IsAny<UsersCoursesList>()))
                 .ReturnsAsync(new ReviewResult(ReviewOutcome.Conflict, "Les inscriptions pour Automne 2026 sont fermées.", "REGISTRATION_CLOSED"));
 
             var response = await Post();
@@ -46,13 +46,27 @@ namespace integrations.Controllers
         [Fact]
         public async Task StudentsCourses_Success_Returns200True()
         {
-            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<UsersCoursesList>()))
+            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<RegistrationActor>(), It.IsAny<UsersCoursesList>()))
                 .ReturnsAsync(new ReviewResult(ReviewOutcome.Ok));
 
             var response = await Post();
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadAsStringAsync()).Should().Be("true");
+        }
+
+        [Fact]
+        public async Task StudentsCourses_PassesTheCallerAsStaffActor()
+        {
+            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<RegistrationActor>(), It.IsAny<UsersCoursesList>()))
+                .ReturnsAsync(new ReviewResult(ReviewOutcome.Ok));
+
+            await Post();
+
+            // TestAuthHandler donne le code TEST-001 par défaut ; Post() appelle en Admin
+            _serviceMock.Verify(x => x.UpdateRegistrationsAsync(
+                It.Is<RegistrationActor>(a => a.IsStaff && a.Code == "TEST-001"),
+                It.IsAny<UsersCoursesList>()), Times.Once);
         }
     }
 }
