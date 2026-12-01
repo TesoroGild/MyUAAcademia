@@ -136,6 +136,9 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserProgramService, UserProgramService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<JwtService>();
+builder.Services.Configure<SessionsOptions>(builder.Configuration.GetSection(SessionsOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ISessionCalendar, SessionCalendar>();
 
 // Helpers
 builder.Services.AddScoped<IAuthorizationHandler, ActiveStudentHandler>();
