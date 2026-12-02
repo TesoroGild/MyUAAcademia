@@ -8,6 +8,8 @@ import { createEmployee, getContractsS } from "../../../services/employee.servic
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input/input";
+import "react-phone-number-input/style.css";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -184,7 +186,13 @@ const EmployeeCreate = ({ user }) => {
               <input type="email" placeholder="marie.dupont@academia.edu" className={inputCls} {...register("email", { required: "Requis." })}/>
             </Field>
             <Field label="Téléphone" required error={errors.phoneNumber?.message}>
-              <input type="text" placeholder="(514) 000-0000" className={inputCls} {...register("phoneNumber", { required: "Requis." })}/>
+              <Controller name="phoneNumber" control={control}
+                rules={{ required: "Requis.", validate: (v) => isValidPhoneNumber(v ?? "") || "Numéro invalide." }}
+                render={({ field }) => (
+                  <PhoneInput defaultCountry="CA" value={field.value || undefined} onChange={field.onChange}
+                    numberInputProps={{ className: inputCls }} />
+                )}
+              />
             </Field>
             <div className="sm:col-span-2">
               <Field label="Adresse" required error={errors.streetAddress?.message}>
