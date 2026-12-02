@@ -6,6 +6,7 @@ import { getAvailableCoursesS, getStudentSessionCoursesS, enrollStudentsInCourse
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
 import { getRegistrationSessions, getSessionAt, getSessionCalendar, getSessionPhase, sessionLabel } from "../../utils/sessions.util";
+import { registrationAlert, CLOSED_SESSION_CODES } from "../../utils/registrationErrors.util";
 
 const MAX_COURSES = 5;
 
@@ -251,7 +252,10 @@ const Subscribe = ({ user }) => {
         setCartToDrop([]);
         loadData();
       } else {
-        addAlert("error", res.message);
+        const { type, message } = registrationAlert(res);
+        addAlert(type, message);
+        // Session fermée entre-temps : on recharge pour refléter l'état réel
+        if (CLOSED_SESSION_CODES.includes(res.code)) loadData();
       }
     } catch {
       addAlert("warning", "Impossible de contacter le serveur. Veuillez réessayer.");

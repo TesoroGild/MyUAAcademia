@@ -101,6 +101,31 @@ describe("Inscription aux cours — envoi", () => {
     expect(await screen.findByText("Conflit avec MAT100 (lundi 09:00).")).toBeInTheDocument();
   });
 
+  it.each([
+    ["MAX_COURSES_REACHED", "Maximum 5 cours par session (Hiver 2027)."],
+    ["NOT_IN_PROGRAM", "ECO100 ne fait pas partie de votre programme."],
+    ["SCHEDULE_CONFLICT", "Conflit avec INF1070 (Lundi 09:30)."],
+  ])("%s : affiche le message et garde la sélection pour la corriger", async (code, message) => {
+    at(2026, 12, 10);
+    enrollStudentsInCoursesS.mockResolvedValue({ success: false, status: 409, code, message });
+    render(<Subscribe user={user} />);
+    fireEvent.click(await screen.findByText("Ajouter"));
+    fireEvent.click(screen.getByText("Confirmer l'inscription"));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByText("AJOUT")).toBeInTheDocument();
+    expect(getAvailableCoursesS).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["REGISTRATION_CLOSED", "SESSION_FINISHED"])("%s : affiche le message et recharge la page", async (code) => {
+    at(2026, 12, 10);
+    enrollStudentsInCoursesS.mockResolvedValue({ success: false, status: 409, code, message: "Session fermée." });
+    render(<Subscribe user={user} />);
+    fireEvent.click(await screen.findByText("Ajouter"));
+    fireEvent.click(screen.getByText("Confirmer l'inscription"));
+    expect(await screen.findByText("Session fermée.")).toBeInTheDocument();
+    await waitFor(() => expect(getAvailableCoursesS).toHaveBeenCalledTimes(2));
+  });
+
   it("ne plante pas si la liste des cours ne se charge pas", async () => {
     at(2026, 12, 10);
     getAvailableCoursesS.mockResolvedValue({ success: false, message: "Erreur" });
