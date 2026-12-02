@@ -37,16 +37,7 @@ export const getAvailableCoursesS = async (availablePeriods, permanentCode) => {
     try {
         const response = await axios.post(`${backend_url}/ClasseCourse/courses/sessions/${permanentCode}`, availablePeriods, {withCredentials: true});
         return response.data;
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response.data.message
-            };
-        }
-    
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
+    } catch (error) { return fail(error); }
 }
 
 export const getCoursesS = async () => {
