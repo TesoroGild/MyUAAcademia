@@ -9,6 +9,19 @@ import { getRegistrationSessions, getSessionAt, getSessionCalendar, getSessionPh
 
 const MAX_COURSES = 5;
 
+// "09:30" → 570 minutes
+const toMinutes = (t = "") => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+
+// Deux séances se chevauchent si elles ont lieu le même jour et que début1 < fin2 et début2 < fin1.
+// Des séances qui se touchent (l'une finit à 12:00, l'autre commence à 12:00) ne sont pas en conflit.
+const overlaps = (a, b) =>
+  (a.jours ?? "").toLowerCase() === (b.jours ?? "").toLowerCase() &&
+  toMinutes(a.startTime) < toMinutes(b.endTime) &&
+  toMinutes(b.startTime) < toMinutes(a.endTime);
+
 // « 19 janvier »
 const fmtDay = (date) => date.toLocaleDateString("fr-CA", { day: "numeric", month: "long" });
 
@@ -182,11 +195,11 @@ const Subscribe = ({ user }) => {
       addAlert("error", `Maximum de ${MAX_COURSES} cours atteint pour cette session.`);
       return;
     }
-    // Conflit horaire, avec la sélection et avec les cours déjà suivis
+    // Conflit horaire réel (même règle que le back) : même jour et créneaux qui se chevauchent
     const conflict =
-      cart.find((c) => c.jours === course.jours && c.startTime === course.startTime) ??
+      cart.find((c) => overlaps(c, course)) ??
       activeUserCourses
-        .filter((c) => c.jours === course.jours && c.startTime === course.startTime)
+        .filter((c) => overlaps(c, course))
         .map((c) => ({ sigle: c.courseSigle, jours: c.jours, startTime: c.startTime }))[0];
     if (conflict) {
       addAlert("error", `Conflit d'horaire avec ${conflict.sigle} (${conflict.jours} ${conflict.startTime}).`);

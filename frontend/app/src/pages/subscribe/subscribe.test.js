@@ -72,14 +72,33 @@ describe("Inscription aux cours — envoi", () => {
     expect(await screen.findByText("Modifications enregistrées.")).toBeInTheDocument();
   });
 
-  it("refuse un cours en conflit avec un cours déjà suivi", async () => {
+  it.each([
+    ["chevauchement partiel", "10:30", "13:00", true],
+    ["même créneau", "09:00", "12:00", true],
+    ["créneau qui touche sans chevaucher", "12:00", "15:00", false],
+  ])("conflit avec un cours déjà suivi : %s", async (_, startTime, endTime, conflict) => {
     at(2026, 12, 10);
     getStudentSessionCoursesS.mockResolvedValue({ success: true, courses: [
       { id: 1, courseSigle: "MAT100", classeName: "A-101", jours: "lundi", startTime: "09:00", endTime: "12:00" },
     ] });
+    getAvailableCoursesS.mockResolvedValue([{ ...COURSE, jours: "Lundi", startTime, endTime }]);
     render(<Subscribe user={user} />);
     fireEvent.click(await screen.findByText("Ajouter"));
-    expect(await screen.findByText(/Conflit d'horaire avec MAT100/)).toBeInTheDocument();
+    if (conflict) {
+      expect(await screen.findByText(/Conflit d'horaire avec MAT100/)).toBeInTheDocument();
+    } else {
+      expect(screen.queryByText(/Conflit d'horaire/)).not.toBeInTheDocument();
+      expect(screen.getByText("AJOUT")).toBeInTheDocument();
+    }
+  });
+
+  it("affiche le message du back pour un refus 409 (ex. conflit détecté côté serveur)", async () => {
+    at(2026, 12, 10);
+    enrollStudentsInCoursesS.mockResolvedValue({ success: false, code: "SCHEDULE_CONFLICT", message: "Conflit avec MAT100 (lundi 09:00)." });
+    render(<Subscribe user={user} />);
+    fireEvent.click(await screen.findByText("Ajouter"));
+    fireEvent.click(screen.getByText("Confirmer l'inscription"));
+    expect(await screen.findByText("Conflit avec MAT100 (lundi 09:00).")).toBeInTheDocument();
   });
 
   it("ne plante pas si la liste des cours ne se charge pas", async () => {
