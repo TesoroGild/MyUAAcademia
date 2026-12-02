@@ -19,6 +19,15 @@ describe("fail — formats d'erreur du back", () => {
       .toBe("One or more validation errors occurred.");
   });
 
+  it("préfère le premier message de validation au titre générique", () => {
+    const data = {
+      title: "One or more validation errors occurred.",
+      errors: { PhoneNumber: ["Numéro de téléphone invalide (format international, ex. +15145550123)."] },
+    };
+    expect(fail(httpError(400, data)).message)
+      .toBe("Numéro de téléphone invalide (format international, ex. +15145550123).");
+  });
+
   it("lit une réponse texte", () => {
     expect(fail(httpError(401, "Session expirée")).message).toBe("Session expirée");
   });
