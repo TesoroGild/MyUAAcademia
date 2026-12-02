@@ -1,4 +1,4 @@
-import { HiOutlinePencilAlt } from "react-icons/hi";
+import { HiOutlinePencilAlt, HiOutlineKey } from "react-icons/hi";
 
 import logo from "../../../assets/img/UA_Logo.png";
 import adminPicture from "../../../assets/img/Admin.jpg";
@@ -12,7 +12,9 @@ import { updateUser } from "../../../services/profile.service";
 import { useEffect, useState } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
 import { Avatar } from "flowbite-react";
-import { toE164 } from "../../../utils/phone.util";
+import { toE164, displayPhone } from "../../../utils/phone.util";
+import PhoneInput from "react-phone-number-input";
+import "react-phone-number-input/style.css";
 
 const pictureFor = (role) =>
   role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
@@ -41,8 +43,10 @@ const RoleBadge = ({ role }) => {
   );
 };
 
-// ── Modal modification ───────────────────────────────────────────────────────
-const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role, isOwnProfile }) => {
+// ── Modal modification (admin) ───────────────────────────────────────────────
+const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition";
+
+const EditModal = ({ open, onClose, form, onChange, onSubmit, error, isSaving }) => {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
@@ -50,39 +54,25 @@ const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role, i
         <h2 className="text-lg font-semibold text-slate-900 mb-6">Modifier le profil</h2>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {[
-            { id: "lastname",    label: "Nom" },
-            { id: "firstname",   label: "Prénom" },
-            { id: "phoneNumber", label: "Téléphone" },
+            { id: "lastName",  label: "Nom" },
+            { id: "firstName", label: "Prénom" },
           ].map(({ id, label }) => (
             <div key={id} className="flex flex-col gap-1.5">
               <label htmlFor={id} className="text-sm font-medium text-slate-700">{label}</label>
-              <input
-                type="text"
-                id={id}
-                name={id}
-                value={form[id] ?? ""}
-                onChange={onChange}
-                required
-                className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition"
-              />
+              <input type="text" id={id} name={id} value={form[id] ?? ""} onChange={onChange} required className={inputCls} />
             </div>
           ))}
-          {isOwnProfile && (
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <Link to={`/resetpwd?role=${role === "student" ? "student" : "employee"}`} className="...">
-                  Modifier votre mot de passe?
-                </Link>
-              </div>
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="phoneNumber" className="text-sm font-medium text-slate-700">Téléphone</label>
+            <PhoneInput id="phoneNumber" defaultCountry="CA" value={form.phoneNumber || undefined}
+              onChange={(v) => onChange({ target: { name: "phoneNumber", value: v ?? "" } })}
+              numberInputProps={{ className: inputCls }} />
+          </div>
+          {error && (
+            <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error}</p>
           )}
-          {showAlert && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-              Une erreur serveur est survenue.
-            </p>
-          )}
-          <button type="submit" className="mt-2 w-full bg-blue-800 hover:bg-blue-900 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
-            Enregistrer les modifications
+          <button type="submit" disabled={isSaving} className="mt-2 w-full bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
+            {isSaving ? "Enregistrement..." : "Enregistrer les modifications"}
           </button>
         </form>
         <button onClick={onClose} className="mt-4 w-full text-center text-xs text-slate-400 hover:text-slate-600 transition-colors">
@@ -103,13 +93,16 @@ const EmployeeDetails = ({ user }) => {
     empStatus: "", DateOfTakingOffice: "", contracts: "",
   });
   const [openModal, setOpenModal] = useState(false);
-  const [showAlert, setShowAlert] = useState(false);
-  const [profileModForm, setProfileModForm] = useState({ code: "", phoneNumber: "", lastname: "", firstname: "", pwd: "" });
+  const [editError, setEditError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [profileModForm, setProfileModForm] = useState({ phoneNumber: "", lastName: "", firstName: "" });
   const viewerRole   = user?.userRole?.toLowerCase();
   const canSeeAll    = viewerRole === "admin" || viewerRole === "director";
   const targetCode   = usercode ?? user?.code;
   const isOwnProfile = targetCode === user?.code;
   const canView      = isOwnProfile || canSeeAll;
+  // Un employé ne modifie pas sa fiche : il passe par les RH, ici l'admin (le back refuse les autres rôles)
+  const canEdit      = viewerRole === "admin";
 
   useEffect(() => {
     if (!canView || !targetCode) return;
@@ -125,12 +118,11 @@ const EmployeeDetails = ({ user }) => {
   
   const initUpdForm = () => {
     setProfileModForm({
-      code: profile.code || profile.userCode,
       phoneNumber: toE164(profile.phoneNumber) ?? "",
-      lastname: profile.lastName || "",
-      firstname: profile.firstName || "",
-      pwd: "",
+      lastName: profile.lastName || "",
+      firstName: profile.firstName || "",
     });
+    setEditError(null);
     setOpenModal(true);
   };
 
@@ -138,22 +130,22 @@ const EmployeeDetails = ({ user }) => {
 
   const updateProfile = async (e) => {
     e.preventDefault();
-    try {
-      const modified = await updateUser({
-        code: profile.code || profile.userCode,
-        phoneNumber: profileModForm.phoneNumber,
-        lastname: profileModForm.lastname,
-        firstname: profileModForm.firstname,
-        pwd: profileModForm.pwd,
-      });
-      if (modified) {
-        setOpenModal(false);
-        setProfile((p) => ({ ...p, ...modified }));
-      } else {
-        setShowAlert(true);
-      }
-    } catch (e) { console.error(e); }
-  }
+    setIsSaving(true);
+    // updateUser ne lève pas d'exception : un échec renvoie { success: false, code, message }
+    const res = await updateUser({
+      code: profile.code || profile.userCode,
+      firstName: profileModForm.firstName,
+      lastName: profileModForm.lastName,
+      phoneNumber: profileModForm.phoneNumber,
+    });
+    setIsSaving(false);
+    if (res.success) {
+      setOpenModal(false);
+      setProfile((p) => ({ ...p, ...res.employee }));
+    } else {
+      setEditError(res.message);
+    }
+  };
 
   if (!user) return null;
   if (!canView) return <Navigate to="/forbidden" replace />;
@@ -172,10 +164,17 @@ const EmployeeDetails = ({ user }) => {
             </div>
             <RoleBadge role={profile.userRole} />
           </div>
-          <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
-            <HiOutlinePencilAlt className="w-4 h-4" />
-            Modifier le profil
-          </button>
+          {canEdit ? (
+            <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+              <HiOutlinePencilAlt className="w-4 h-4" />
+              Modifier le profil
+            </button>
+          ) : isOwnProfile && (
+            <Link to="/resetpwd?role=employee" className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+              <HiOutlineKey className="w-4 h-4" />
+              Modifier mon mot de passe
+            </Link>
+          )}
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
@@ -225,7 +224,7 @@ const EmployeeDetails = ({ user }) => {
                 <InfoRow label="Sexe" value={profile.sexe} />
                 <InfoRow label="Date de naissance" value={profile.birthDay} />
                 <InfoRow label="Nationalité" value={profile.nationality} />
-                <InfoRow label="Téléphone" value={profile.phoneNumber} />
+                <InfoRow label="Téléphone" value={displayPhone(profile.phoneNumber)} />
                 <InfoRow label="Email professionnel" value={profile.professionalEmail} />
                 <InfoRow label="Email personnel" value={profile.personalEmail} />
                 <InfoRow label="NAS" value={profile.nas} />
@@ -245,9 +244,8 @@ const EmployeeDetails = ({ user }) => {
         form={profileModForm}
         onChange={handleModifyChange}
         onSubmit={updateProfile}
-        showAlert={showAlert}
-        role={user.userRole} 
-        isOwnProfile={isOwnProfile}
+        error={editError}
+        isSaving={isSaving}
       />
     </div>
   );
