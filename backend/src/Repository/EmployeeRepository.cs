@@ -87,10 +87,6 @@ namespace MyUAAcademiaB.Repository
                 {
                     employee.PhoneNumber = eltsToUpdate.PhoneNumber;
                 }
-                if (!string.IsNullOrWhiteSpace(eltsToUpdate.Pwd))
-                {
-                    employee.Pwd = eltsToUpdate.Pwd;
-                }
                 if (!string.IsNullOrWhiteSpace(eltsToUpdate.FirstName))
                 {
                     employee.FirstName = eltsToUpdate.FirstName;

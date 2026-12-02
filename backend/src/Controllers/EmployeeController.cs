@@ -163,10 +163,11 @@ namespace MyUAAcademiaB.Controllers
 
         /*UPDATE*/
         [HttpPut("users")]
-        [ProducesResponseType(200, Type = typeof(Employees))]
+        [ProducesResponseType(200, Type = typeof(EmployeeTDDto))]
         [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Professor)}")]
+        [ProducesResponseType(403)]
+        // Fiche employé : réservée à l'admin (RH). Le mot de passe ne passe jamais par ici (réinitialisation seulement).
+        [Authorize(Roles = nameof(UserRole.Admin))]
         [Authorize(Policy = "NotDemo")]
         public IActionResult UpdateEmployee([FromBody] EmployeeTU eltsToUpdate)
         {
@@ -178,20 +179,16 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(400, ModelState);
             }
 
-            if (!string.IsNullOrWhiteSpace(eltsToUpdate.Pwd))
-            {
-                eltsToUpdate.Pwd = _authService.HashPassword(eltsToUpdate.Code, eltsToUpdate.Pwd);
-            }
+            var employeeUpdated = _employeeInterface.UpdateEmployee(eltsToUpdate);
 
-            var studentUpdated = _employeeInterface.UpdateEmployee(eltsToUpdate);
-
-            if (studentUpdated == null)
+            if (employeeUpdated == null)
             {
                 ModelState.AddModelError("", "Erreur lors de la modification de l'employé.");
                 return StatusCode(500, ModelState);
             }
 
-            return Ok(studentUpdated);
+            // DTO de lecture : ni hash du mot de passe ni NAS dans la réponse
+            return Ok(_mapper.Map<EmployeeTDDto>(employeeUpdated));
         }
 
 

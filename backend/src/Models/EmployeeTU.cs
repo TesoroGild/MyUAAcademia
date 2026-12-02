@@ -12,7 +12,5 @@ namespace MyUAAcademiaB.Models
 
         [RegularExpression(@"^\+[1-9]\d{6,14}$", ErrorMessage = "Numéro de téléphone invalide (format international, ex. +15145550123).")]
         public string? PhoneNumber { get; set; }
-
-        public string? Pwd { get; set; }
     }
 }
