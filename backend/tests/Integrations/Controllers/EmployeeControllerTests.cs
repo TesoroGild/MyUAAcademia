@@ -113,5 +113,25 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             _employees.Verify(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()), Times.Never);
         }
+
+        [Theory]
+        [InlineData("514-555-0123")]
+        [InlineData("5145550123")]
+        public async Task CreateEmployee_PhoneNotE164_Returns400(string phone)
+        {
+            var body = "{\"birthDay\":\"1985-09-02\",\"createdByCode\":\"ADM-1\",\"email\":\"marie@example.com\",\"empStatus\":\"WorkPermit\","
+                + "\"firstName\":\"Marie\",\"lastName\":\"Dupont\",\"nas\":123456789,\"phoneNumber\":\"" + phone + "\",\"sexe\":\"F\","
+                + "\"streetAddress\":\"1234 rue des Erables\",\"nationality\":\"Francaise\",\"contractCode\":\"C-1\",\"jobTitle\":\"Professor\","
+                + "\"realEndDate\":\"2027-12-31\",\"realSalary\":\"60000\",\"realStartingDate\":\"2027-01-05\"}";
+            var req = TestRequests.Create(HttpMethod.Post, "/api/Employee/employee", "Admin");
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+            var text = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: text);
+            text.Should().Contain("\"PhoneNumber\"", because: "le refus doit venir du téléphone, pas d'un autre champ");
+            _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
+        }
     }
 }
