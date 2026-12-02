@@ -65,9 +65,9 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session)
+        public ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session, string year)
         {
-            return _context.ClassesCourses.Where(cc => coursesSigle.Contains(cc.CourseSigle) && cc.SessionCourse == session)
+            return _context.ClassesCourses.Where(cc => coursesSigle.Contains(cc.CourseSigle) && cc.SessionCourse == session && cc.YearCourse == year)
                 .OrderBy(cc => cc.CourseSigle).ToList();
         }
 

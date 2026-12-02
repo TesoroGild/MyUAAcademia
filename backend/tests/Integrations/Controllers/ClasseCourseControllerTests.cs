@@ -114,5 +114,63 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             _serviceMock.Verify(x => x.CopySession(It.IsAny<RegistrationActor>(), It.IsAny<CopySessionDto>()), Times.Never);
         }
+    
+
+        private Task<HttpResponseMessage> PostProgramSession(string role, string json)
+        {
+            var req = TestRequests.Create(HttpMethod.Post, "/api/ClasseCourse/classes-courses-by-program-session", role);
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
+        private const string ProgramSessionBody = "{\"programTitle\":\"P\",\"sessionCourse\":\"Hiver\",\"yearCourse\":\"2027\"}";
+
+        [Fact]
+        public async Task ProgramSession_Ok_ReturnsTheList()
+        {
+            _serviceMock.Setup(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()))
+                .Returns(new ProgramSessionCoursesResult(new ReviewResult(ReviewOutcome.Ok),
+                    [new ClassesCourses { Id = 21, CourseSigle = "INF1070", ClasseName = "CS-2050", Jours = "Lundi", StartTime = "09:30", EndTime = "12:30", SessionCourse = "Hiver", YearCourse = "2027", EmployeeCode = "emp1" }]));
+
+            var response = await PostProgramSession("Secretary", ProgramSessionBody);
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("INF1070").And.Contain("2027");
+        }
+
+        [Fact]
+        public async Task ProgramSession_UnknownSession_Returns400_WithTheCode()
+        {
+            _serviceMock.Setup(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()))
+                .Returns(new ProgramSessionCoursesResult(new ReviewResult(ReviewOutcome.BadRequest, "Session inconnue.", "UNKNOWN_SESSION"), []));
+
+            var response = await PostProgramSession("Admin", "{\"programTitle\":\"P\",\"sessionCourse\":\"Printemps\",\"yearCourse\":\"2027\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("\"code\":\"UNKNOWN_SESSION\"");
+        }
+
+        // L'ancien corps { programTitle, sessionCourse } sans année est refusé avant le service
+        [Fact]
+        public async Task ProgramSession_WithoutYear_Returns400()
+        {
+            var response = await PostProgramSession("Director", "{\"programTitle\":\"P\",\"sessionCourse\":\"Hiver\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            _serviceMock.Verify(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()), Times.Never);
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Student")]
+        [InlineData("Professor")]
+        public async Task ProgramSession_NonStaff_Returns403(string role)
+        {
+            var response = await PostProgramSession(role, ProgramSessionBody);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _serviceMock.Verify(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()), Times.Never);
+        }
     }
 }

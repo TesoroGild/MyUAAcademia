@@ -8,7 +8,8 @@ namespace MyUAAcademiaB.Services
     public class ClasseCourseService(
         IClasseCourseInterface classeCourseInterface,
         IUserProgramInterface userProgramInterface,
-        ISessionCalendar sessionCalendar) : IClasseCourseService
+        ISessionCalendar sessionCalendar,
+        ICourseInterface courseInterface) : IClasseCourseService
     {
         public AvailableCoursesResult GetAvailableCourses(RegistrationActor actor, string permanentCode, SessionKeyDto session)
         {
@@ -116,5 +117,21 @@ namespace MyUAAcademiaB.Services
         }
 
         private static CopySessionResult CopyRefused(ReviewResult result) => new(result, 0, 0, []);
+
+        // Page d'inscription du personnel : toutes les séances du programme pour cette session de cette année.
+        // Pas de filtre de phase : la consultation reste possible, l'inscription applique ses propres règles.
+        public ProgramSessionCoursesResult GetProgramSessionClassesCourses(ProgramSessionDto dto)
+        {
+            var calendar = sessionCalendar.Find(dto.SessionCourse, dto.YearCourse);
+            if (calendar is null)
+                return new(new(ReviewOutcome.BadRequest,
+                    $"Session inconnue : {dto.SessionCourse} {dto.YearCourse}.", UserCourseService.UnknownSession), []);
+
+            var sigles = courseInterface.GetProgramCourses(dto.ProgramTitle).Select(c => c.Sigle).ToList();
+
+            // Nom et année canoniques ("hiver" envoyé par erreur devient "Hiver")
+            var courses = classeCourseInterface.GetClasseCourseByProgramSession(sigles, calendar.Session, calendar.Year.ToString());
+            return new(new ReviewResult(ReviewOutcome.Ok), courses);
+        }
     }
 }

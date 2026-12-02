@@ -16,17 +16,15 @@ namespace MyUAAcademiaB.Controllers
     public class ClasseCourseController : ControllerBase
     {
         private readonly IClasseCourseInterface _classeCourseInterface;
-        private readonly ICourseInterface _courseInterface;
         private readonly IClasseCourseService _classeCourseService;
         private readonly IMapper _mapper;
         private readonly IUserProgramInterface _userProgramInterface;
 
-        public ClasseCourseController(IClasseCourseInterface classeCourseInterface, ICourseInterface courseInterface,
+        public ClasseCourseController(IClasseCourseInterface classeCourseInterface,
             IClasseCourseService classeCourseService, IUserProgramInterface userProgramInterface,
             IMapper mapper)
         {
             _classeCourseInterface = classeCourseInterface;
-            _courseInterface = courseInterface;
             _userProgramInterface = userProgramInterface;
             _classeCourseService = classeCourseService;
             _mapper = mapper;
@@ -79,15 +77,15 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpPost("classes-courses-by-program-session")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
-        public IActionResult GetClasseCourseByProgramSession([FromBody] CourseRequest programSession)
+        [ProducesResponseType(400)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult GetClasseCourseByProgramSession([FromBody] ProgramSessionDto programSession)
         {
-            var courses = _courseInterface.GetProgramCourses(programSession.ProgramTitle);
-            var coursesSigle = courses.Select(c => c.Sigle).ToList();
-            var classesCourses = _mapper.Map<List<ClasseCourseDto>>(_classeCourseInterface.GetClasseCourseByProgramSession(coursesSigle, programSession.SessionCourse));
+            var r = _classeCourseService.GetProgramSessionClassesCourses(programSession);
+            if (r.Result.Outcome != ReviewOutcome.Ok)
+                return BadRequest(new { success = false, code = r.Result.Code, message = r.Result.Message });
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(classesCourses);
+            return Ok(_mapper.Map<List<ClasseCourseDto>>(r.Courses));
         }
 
         [HttpGet("classe-course")]

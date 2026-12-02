@@ -17,7 +17,7 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<ClassesCourses> GetClasseCoursesByProgram(string title);
         ICollection<string> GetCoursesSigle(List<int> courseIds);
         ICollection<ClasseCourses1> GetClasseCourseById(ICollection<int> courseIds);
-        ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session);
+        ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session, string year);
         Task<ICollection<ClasseCoursesProgramDto>> GetProfessorCourses(string profCode);
         ICollection<Courses> GetSessionCourses(string sessionStudy, string yearStudy, IEnumerable<string> classeCourseId);
         ICollection<ClassesCourses> GetStudentSessionCourse(UserSessionInfos userSessionInfos);

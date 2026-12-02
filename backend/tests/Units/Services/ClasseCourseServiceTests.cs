@@ -23,6 +23,7 @@ namespace units.Services
 
         private readonly Mock<IClasseCourseInterface> _classeCourses = new();
         private readonly Mock<IUserProgramInterface> _userPrograms = new();
+        private readonly Mock<ICourseInterface> _courses = new();
 
         public ClasseCourseServiceTests()
         {
@@ -40,7 +41,8 @@ namespace units.Services
 
         private ClasseCourseService Sut() =>
             new(_classeCourses.Object, _userPrograms.Object,
-                new SessionCalendar(Options.Create(SessionsOptions.Quebec()), new FixedTimeProvider(Dec1)));
+                new SessionCalendar(Options.Create(SessionsOptions.Quebec()), new FixedTimeProvider(Dec1)),
+                _courses.Object);
 
         private static SessionKeyDto S(string session, string year) => new() { SessionCourse = session, YearCourse = year };
 
@@ -243,6 +245,51 @@ namespace units.Services
 
             r.Result.Code.Should().Be(expectedCode);
             _classeCourses.Verify(x => x.AddClassesCourses(It.IsAny<IEnumerable<ClassesCourses>>()), Times.Never);
+        }
+    
+
+        private static ProgramSessionDto Ps(string session, string year) =>
+            new() { ProgramTitle = "P", SessionCourse = session, YearCourse = year };
+
+        // Régression : sans l'année, Hiver 2026 et Hiver 2027 étaient mélangés sur la page du personnel
+        [Fact]
+        public void ProgramSession_PassesTheProgramSiglesAndTheCanonicalSessionYear()
+        {
+            _courses.Setup(x => x.GetProgramCourses("P")).Returns(new List<Courses> { new() { Sigle = "INF1070" }, new() { Sigle = "INF2050" } });
+            _classeCourses.Setup(x => x.GetClasseCourseByProgramSession(It.IsAny<ICollection<string>>(), "Hiver", "2027"))
+                .Returns(new List<ClassesCourses> { Sec("INF1070", "CS-2050", "Lundi", "09:30", "12:30", "Hiver", "2027") });
+
+            var r = Sut().GetProgramSessionClassesCourses(Ps("hiver", " 2027 "));
+
+            r.Result.Outcome.Should().Be(ReviewOutcome.Ok);
+            r.Courses.Should().ContainSingle(c => c.CourseSigle == "INF1070");
+            _classeCourses.Verify(x => x.GetClasseCourseByProgramSession(
+                It.Is<ICollection<string>>(l => l.SequenceEqual(new[] { "INF1070", "INF2050" })), "Hiver", "2027"), Times.Once);
+        }
+
+        // Une session terminée reste consultable : c'est l'inscription qui refuse (SESSION_FINISHED)
+        [Fact]
+        public void ProgramSession_FinishedSession_IsStillListed()
+        {
+            _courses.Setup(x => x.GetProgramCourses("P")).Returns(new List<Courses>());
+            _classeCourses.Setup(x => x.GetClasseCourseByProgramSession(It.IsAny<ICollection<string>>(), "Hiver", "2026"))
+                .Returns(new List<ClassesCourses>());
+
+            Sut().GetProgramSessionClassesCourses(Ps("Hiver", "2026")).Result.Outcome.Should().Be(ReviewOutcome.Ok);
+        }
+
+        [Theory]
+        [InlineData("Printemps", "2027")]
+        [InlineData("Hiver", "abcd")]
+        [InlineData("Hiver", "")]
+        public void ProgramSession_UnknownSession_Returns400_AndListsNothing(string session, string year)
+        {
+            var r = Sut().GetProgramSessionClassesCourses(Ps(session, year));
+
+            r.Result.Outcome.Should().Be(ReviewOutcome.BadRequest);
+            r.Result.Code.Should().Be("UNKNOWN_SESSION");
+            r.Courses.Should().BeEmpty();
+            _classeCourses.Verify(x => x.GetClasseCourseByProgramSession(It.IsAny<ICollection<string>>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
     }
 }

@@ -7,5 +7,6 @@ namespace MyUAAcademiaB.Interfaces
     {
         AvailableCoursesResult GetAvailableCourses(RegistrationActor actor, string permanentCode, SessionKeyDto session);
         CopySessionResult CopySession(RegistrationActor actor, CopySessionDto dto);
+        ProgramSessionCoursesResult GetProgramSessionClassesCourses(ProgramSessionDto dto);
     }
 }

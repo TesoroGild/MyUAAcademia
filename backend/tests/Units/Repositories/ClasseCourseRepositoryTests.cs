@@ -52,5 +52,22 @@ namespace units.Repositories
             result.Select(r => r.Id).Should().BeEquivalentTo([2]);
             result.Single().FullName.Should().Be("INF1070 complet");
         }
+    
+
+        [Fact]
+        public void GetClasseCourseByProgramSession_FiltersBySessionAndYear()
+        {
+            using var ctx = NewContext();
+            ctx.ClassesCourses.AddRange(
+                Cc(1, "INF1070", "Hiver", "2026"),
+                Cc(2, "INF1070", "Hiver", "2027"),
+                Cc(3, "ECO100", "Hiver", "2027"),
+                Cc(4, "INF1070", "Été", "2027"));
+            ctx.SaveChanges();
+
+            var result = new ClasseCourseRepository(ctx).GetClasseCourseByProgramSession(["INF1070"], "Hiver", "2027");
+
+            result.Select(r => r.Id).Should().BeEquivalentTo([2]);
+        }
     }
 }
