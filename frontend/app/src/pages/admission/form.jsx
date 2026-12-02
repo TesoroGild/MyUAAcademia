@@ -12,7 +12,7 @@ import { FileInput, Label } from "flowbite-react";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
-import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input/input";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
