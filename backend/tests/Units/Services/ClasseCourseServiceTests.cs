@@ -32,6 +32,10 @@ namespace units.Services
             });
             _classeCourses.Setup(x => x.GetAvailableClassesCourses(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<string>>()))
                 .Returns(new List<ClasseCoursesName> { new() { Id = 21, Sigle = "INF1070" } });
+            _classeCourses.Setup(x => x.GetSessionClassesCourses(It.IsAny<string>(), It.IsAny<string>())).Returns(new List<ClassesCourses>());
+            _classeCourses.Setup(x => x.AddClassesCourses(It.IsAny<IEnumerable<ClassesCourses>>()))
+                .Callback<IEnumerable<ClassesCourses>>(l => _copied = l.ToList())
+                .Returns((IEnumerable<ClassesCourses> l) => l.Count());
         }
 
         private ClasseCourseService Sut() =>
@@ -42,6 +46,38 @@ namespace units.Services
 
         private void VerifyNothingListed() =>
             _classeCourses.Verify(x => x.GetAvailableClassesCourses(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+
+        private List<ClassesCourses>? _copied;
+
+        private static ClassesCourses Sec(string sigle, string room, string day, string start, string end,
+            string session, string year, string? prof = null) => new()
+            {
+                CourseSigle = sigle,
+                ClasseName = room,
+                Jours = day,
+                StartTime = start,
+                EndTime = end,
+                SessionCourse = session,
+                YearCourse = year,
+                EmployeeCode = "emp1",
+                TaughtBy = prof
+            };
+
+        // Hiver 2026 : trois séances, dont deux avec professeur
+        private void GivenWinter2026() =>
+            _classeCourses.Setup(x => x.GetSessionClassesCourses("Hiver", "2026")).Returns(new List<ClassesCourses>
+            {
+        Sec("INF1070", "CS-2050", "Lundi", "09:30", "12:30", "Hiver", "2026", "PROF-1"),
+        Sec("INF2050", "CS-2050", "Lundi", "13:30", "16:30", "Hiver", "2026"),
+        Sec("INF3105", "CS-3000", "Mardi", "18:00", "21:00", "Hiver", "2026", "PROF-2"),
+            });
+
+        private void GivenWinter2027(params ClassesCourses[] sections) =>
+            _classeCourses.Setup(x => x.GetSessionClassesCourses("Hiver", "2027")).Returns(sections.ToList());
+
+        private static CopySessionDto Copy(string fromS, string fromY, string toS, string toY, bool keepProfessors = true) =>
+            new() { FromSession = fromS, FromYear = fromY, ToSession = toS, ToYear = toY, KeepProfessors = keepProfessors };
+
 
         [Fact]
         public void Student_OpenSession_GetsTheCoursesOfThatYearAndOfTheirPrograms()
@@ -126,6 +162,87 @@ namespace units.Services
             Sut().GetAvailableCourses(AsStudent, Code, S("hiver", " 2027 "));
 
             _classeCourses.Verify(x => x.GetAvailableClassesCourses("Hiver", "2027", It.IsAny<IEnumerable<string>>()), Times.Once);
+        }
+
+        [Fact]
+        public void CopySession_CopiesEverySection_IntoTheTargetSession()
+        {
+            GivenWinter2026();
+
+            var r = Sut().CopySession(AsStaff, Copy("Hiver", "2026", "Hiver", "2027"));
+
+            r.Result.Outcome.Should().Be(ReviewOutcome.Ok);
+            r.Copied.Should().Be(3);
+            _copied.Should().OnlyContain(c => c.SessionCourse == "Hiver" && c.YearCourse == "2027" && c.EmployeeCode == "STAFF-1");
+            _copied!.Single(c => c.CourseSigle == "INF1070").TaughtBy.Should().Be("PROF-1");
+        }
+
+        [Fact]
+        public void CopySession_WithoutProfessors_LeavesTaughtByEmpty()
+        {
+            GivenWinter2026();
+
+            Sut().CopySession(AsStaff, Copy("Hiver", "2026", "Hiver", "2027", keepProfessors: false));
+
+            _copied.Should().OnlyContain(c => c.TaughtBy == null);
+        }
+
+        [Fact]
+        public void CopySession_RoomAlreadyTaken_SkipsTheSection_AndListsIt()
+        {
+            GivenWinter2026();
+            GivenWinter2027(Sec("MAT100", "CS-2050", "Lundi", "10:00", "11:00", "Hiver", "2027"));   // chevauche INF1070
+
+            var r = Sut().CopySession(AsStaff, Copy("Hiver", "2026", "Hiver", "2027"));
+
+            r.Copied.Should().Be(2);
+            r.Skipped.Should().ContainSingle().Which.Should().Contain("INF1070");
+        }
+
+        [Fact]
+        public void CopySession_ProfessorBusy_CopiesTheSectionWithoutProfessor()
+        {
+            GivenWinter2026();
+            GivenWinter2027(Sec("MAT100", "CS-9999", "Lundi", "09:00", "10:00", "Hiver", "2027", "PROF-1"));   // PROF-1 déjà pris
+
+            var r = Sut().CopySession(AsStaff, Copy("Hiver", "2026", "Hiver", "2027"));
+
+            r.Copied.Should().Be(3);
+            r.WithoutProfessor.Should().Be(1);
+            _copied!.Single(c => c.CourseSigle == "INF1070").TaughtBy.Should().BeNull();
+        }
+
+        // Relancer la copie ne duplique rien
+        [Fact]
+        public void CopySession_RunTwice_CopiesNothingTheSecondTime()
+        {
+            GivenWinter2026();
+            GivenWinter2027(
+                Sec("INF1070", "CS-2050", "Lundi", "09:30", "12:30", "Hiver", "2027", "PROF-1"),
+                Sec("INF2050", "CS-2050", "Lundi", "13:30", "16:30", "Hiver", "2027"),
+                Sec("INF3105", "CS-3000", "Mardi", "18:00", "21:00", "Hiver", "2027", "PROF-2"));
+
+            var r = Sut().CopySession(AsStaff, Copy("Hiver", "2026", "Hiver", "2027"));
+
+            r.Copied.Should().Be(0);
+            r.Skipped.Should().HaveCount(3);
+            _classeCourses.Verify(x => x.AddClassesCourses(It.IsAny<IEnumerable<ClassesCourses>>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("Hiver", "2026", "Automne", "2026", "TARGET_SESSION_CLOSED")]   // déjà verrouillée le 1er décembre
+        [InlineData("Hiver", "2026", "Hiver", "2028", "TARGET_SESSION_TOO_FAR")]    // plus loin que l'année prochaine
+        [InlineData("Hiver", "2027", "Hiver", "2027", "SAME_SESSION")]
+        [InlineData("Printemps", "2026", "Hiver", "2027", "UNKNOWN_SESSION")]
+        [InlineData("Été", "2026", "Hiver", "2027", "NOTHING_TO_COPY")]             // aucune séance en Été 2026
+        public void CopySession_Refusals(string fromS, string fromY, string toS, string toY, string expectedCode)
+        {
+            GivenWinter2026();
+
+            var r = Sut().CopySession(AsStaff, Copy(fromS, fromY, toS, toY));
+
+            r.Result.Code.Should().Be(expectedCode);
+            _classeCourses.Verify(x => x.AddClassesCourses(It.IsAny<IEnumerable<ClassesCourses>>()), Times.Never);
         }
     }
 }

@@ -35,6 +35,15 @@ namespace integrations.Controllers
             _serviceMock.Setup(x => x.GetAvailableCourses(It.IsAny<RegistrationActor>(), "STU-1", It.IsAny<SessionKeyDto>()))
                 .Returns(result);
 
+        private const string CopyBody = "{\"fromSession\":\"Hiver\",\"fromYear\":\"2026\",\"toSession\":\"Hiver\",\"toYear\":\"2027\"}";
+
+        private Task<HttpResponseMessage> PostCopy(string role)
+        {
+            var req = TestRequests.Create(HttpMethod.Post, "/api/ClasseCourse/copy-session", role);
+            req.Content = new StringContent(CopyBody, Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
         [Fact]
         public async Task AvailableCourses_Ok_ReturnsTheList()
         {
@@ -67,6 +76,43 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             _serviceMock.Verify(x => x.GetAvailableCourses(It.IsAny<RegistrationActor>(), It.IsAny<string>(), It.IsAny<SessionKeyDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CopySession_Ok_ReturnsTheCounts()
+        {
+            _serviceMock.Setup(x => x.CopySession(It.IsAny<RegistrationActor>(), It.IsAny<CopySessionDto>()))
+                .Returns(new CopySessionResult(new ReviewResult(ReviewOutcome.Ok), 40, 2, ["INF1070 (Lundi 09:30, CS-2050)"]));
+
+            var response = await PostCopy("Admin");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("\"copied\":40").And.Contain("\"withoutProfessor\":2").And.Contain("INF1070");
+        }
+
+        [Fact]
+        public async Task CopySession_Refused_Returns409_WithTheCode()
+        {
+            _serviceMock.Setup(x => x.CopySession(It.IsAny<RegistrationActor>(), It.IsAny<CopySessionDto>()))
+                .Returns(new CopySessionResult(new ReviewResult(ReviewOutcome.Conflict, "Closes.", "TARGET_SESSION_CLOSED"), 0, 0, []));
+
+            var response = await PostCopy("Secretary");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("\"code\":\"TARGET_SESSION_CLOSED\"");
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Student")]
+        [InlineData("Professor")]
+        public async Task CopySession_NonStaff_Returns403(string role)
+        {
+            var response = await PostCopy(role);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _serviceMock.Verify(x => x.CopySession(It.IsAny<RegistrationActor>(), It.IsAny<CopySessionDto>()), Times.Never);
         }
     }
 }

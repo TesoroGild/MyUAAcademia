@@ -189,7 +189,7 @@ namespace MyUAAcademiaB.Services
             return null;
         }
 
-        private static bool Overlaps(ClassesCourses a, ClassesCourses b)
+        public static bool Overlaps(ClassesCourses a, ClassesCourses b)
         {
             if (!string.Equals(a.Jours?.Trim(), b.Jours?.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
 
@@ -206,7 +206,7 @@ namespace MyUAAcademiaB.Services
             : $"Les inscriptions pour {c.Label} sont fermées depuis le {c.ModificationDeadline.ToString("d MMMM yyyy", Fr)}.";
 
         public static string FinishedMessage(SessionCalendarInfo c) =>
-    $"La session {c.Label} est terminée depuis le {c.End.ToString("d MMMM yyyy", Fr)}.";
+                $"La session {c.Label} est terminée depuis le {c.End.ToString("d MMMM yyyy", Fr)}.";
 
         private void UpsertBill(string code, string session, string year, List<ClassesCourses> sessionCourses, DateTime now)
         {

@@ -53,6 +53,29 @@ namespace MyUAAcademiaB.Controllers
             return Ok(newSchedule);
         }
 
+        [HttpPost("copy-session")]
+        [ProducesResponseType(200)]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(404)]
+        [ProducesResponseType(409)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult CopySession([FromBody] CopySessionDto dto)
+        {
+            if (dto == null) return BadRequest(ModelState);
+
+            var actor = new RegistrationActor(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", User.IsStaff());
+            var r = _classeCourseService.CopySession(actor, dto);
+
+            return r.Result.Outcome switch
+            {
+                ReviewOutcome.Ok => Ok(new { success = true, copied = r.Copied, withoutProfessor = r.WithoutProfessor, skipped = r.Skipped }),
+                ReviewOutcome.BadRequest => BadRequest(new { success = false, code = r.Result.Code, message = r.Result.Message }),
+                ReviewOutcome.NotFound => NotFound(new { success = false, code = r.Result.Code, message = r.Result.Message }),
+                ReviewOutcome.Conflict => Conflict(new { success = false, code = r.Result.Code, message = r.Result.Message }),
+                _ => StatusCode(500)
+            };
+        }
+
         /*READ*/
         [HttpPost("classes-courses-by-program-session")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]

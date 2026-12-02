@@ -30,6 +30,12 @@ namespace MyUAAcademiaB.Repository
             return classesCourses;
         }
 
+        public int AddClassesCourses(IEnumerable<ClassesCourses> classesCourses)
+        {
+            _context.ClassesCourses.AddRange(classesCourses);
+            return _context.SaveChanges();
+        }
+
 
         /*READ*/
         public ICollection<ClassesCourses> GetClasseCourse()
@@ -145,6 +151,12 @@ namespace MyUAAcademiaB.Repository
                 })
                 .ToList();
         }
+
+        public ICollection<ClassesCourses> GetSessionClassesCourses(string sessionCourse, string yearCourse) =>
+            _context.ClassesCourses.AsNoTracking()
+                .Where(cc => cc.SessionCourse == sessionCourse && cc.YearCourse == yearCourse)
+                .OrderBy(cc => cc.Id)
+                .ToList();
 
 
         /*UPDATE*/

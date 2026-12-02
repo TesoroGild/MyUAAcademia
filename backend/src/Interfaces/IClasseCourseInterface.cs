@@ -10,6 +10,7 @@ namespace MyUAAcademiaB.Interfaces
 
         /*CREATE*/
         ClassesCourses ScheduleACourse(ClassesCourses classesCourses);
+        int AddClassesCourses(IEnumerable<ClassesCourses> classesCourses);
 
         /*READ*/
         ICollection<ClassesCourses> GetClasseCourse();
@@ -22,6 +23,7 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<ClassesCourses> GetStudentSessionCourse(UserSessionInfos userSessionInfos);
         ICollection<ClassesCourses> GetClassesCourses(IEnumerable<int> ids);
         ICollection<ClasseCoursesName> GetAvailableClassesCourses(string sessionCourse, string yearCourse, IEnumerable<string> programTitles);
+        ICollection<ClassesCourses> GetSessionClassesCourses(string sessionCourse, string yearCourse);
 
         /*UPDATE*/
         ClassesCourses UpdateACourse(ClassesCourses classesCourses);
