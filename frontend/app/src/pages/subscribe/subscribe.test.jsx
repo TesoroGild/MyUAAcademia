@@ -36,7 +36,7 @@ describe("Inscription aux cours — année et sessions ouvertes", () => {
     await waitFor(() => expect(getStudentSessionCoursesS).toHaveBeenCalledWith({
       permanentCode: "ABCD12345678", yearCourse: "2027", sessionCourse: "Hiver",
     }));
-    expect(getAvailableCoursesS).toHaveBeenCalledWith({ winter: true, summer: false, autumn: false }, "ABCD12345678");
+    expect(getAvailableCoursesS).toHaveBeenCalledWith({ sessionCourse: "Hiver", yearCourse: "2027" }, "ABCD12345678");
     expect(screen.getByText(/sans frais jusqu.au 19 janvier/)).toBeInTheDocument();
   });
 
