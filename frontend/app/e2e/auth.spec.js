@@ -66,6 +66,24 @@ test.describe('Auth — Login étudiant', () => {
     await expect(page).toHaveURL('/login/user', { timeout: 10000 });
   });
 
+  test('déconnexion dans un autre onglet : le second onglet revient à la connexion', async ({ page, context }) => {
+    await mockSession(page, STUDENT_ACTIVE);
+    await page.route('**/Auth/logout', (route) => json(route, 200, { success: true }));
+    await login(page);
+    await page.waitForURL(/\/studentspace/);
+
+    // Second onglet du même navigateur : il partage le localStorage, donc la session
+    const other = await context.newPage();
+    await other.route('**/api/**', (route) => json(route, 200, []));
+    await mockSession(other, STUDENT_ACTIVE);
+    await other.goto('/studentspace');
+    await expect(other.getByText('Factures')).toBeVisible();
+
+    await page.getByText('Déconnexion').click();
+    await expect(page).toHaveURL('/login/user', { timeout: 10000 });
+    await expect(other).toHaveURL(/\/login\/user/, { timeout: 10000 });
+  });
+
   test('credentials incorrects affichent le message du back', async ({ page }) => {
     await page.route('**/Auth/login2', (route) => json(route, 401, { message: 'Identifiants incorrects' }));
     await page.fill('#code', 'WRONGCODE');

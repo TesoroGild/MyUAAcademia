@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
+import { createStorageSync } from "./utils/sessionSync.util";
 
 // ── Public ────────────────────────────────────────────────────────────────────
 import Home             from "./pages/home/home.jsx";
@@ -99,6 +100,12 @@ const App = () => {
     const show = () => { setDemoBlocked(true); setTimeout(() => setDemoBlocked(false), 5000); };
     window.addEventListener("demo-blocked", show);
     return () => window.removeEventListener("demo-blocked", show);
+  }, []);
+
+  useEffect(() => {
+    const onStorage = createStorageSync({ onLogout: () => setUser(null), onLogin: setUser });
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
 
