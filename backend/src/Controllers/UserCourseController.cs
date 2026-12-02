@@ -33,9 +33,7 @@ namespace MyUAAcademiaB.Controllers
             if (userCourseToCreate.PermanentCodes.Any(code => !this.IsOwnerOrStaff(code)))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez inscrire que vous-même.");
 
-            var isStaff = User.IsInRole(nameof(UserRole.Admin))
-                || User.IsInRole(nameof(UserRole.Director))
-                || User.IsInRole(nameof(UserRole.Secretary));
+            var isStaff = User.IsStaff();
             var actor = new RegistrationActor(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", isStaff);
 
             var result = await _userCourseService.UpdateRegistrationsAsync(actor, userCourseToCreate);
