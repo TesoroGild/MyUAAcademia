@@ -69,7 +69,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
   const [selectedProgram, setSelectedProgram] = useState(null);
 
   const filtered = programs.filter((p) => {
-    const matchGrade = !gradeFilter || gradeLabel(p.grade) === gradeFilter;
+    const matchGrade = !gradeFilter || p.grade === gradeFilter;
     const matchSearch =
       !search ||
       p.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -116,7 +116,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[selectedProgram.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                    {selectedProgram.grade}
+                    {gradeLabel(selectedProgram.grade)}
                   </span>
                   <p className="text-sm font-semibold text-slate-900">{selectedProgram.title}</p>
                 </div>
@@ -182,7 +182,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[gradeLabel(p.grade)] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
+                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
                           {gradeLabel(p.grade)}
                         </span>
                         <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
@@ -223,7 +223,8 @@ const Create = ({ user }) => {
   useEffect(() => { getPrograms(); }, []);
 
   const getPrograms = async () => {
-    try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); }
+    const res = await getProgramsS();
+    setPrograms(Array.isArray(res) ? res : []);
   };
 
   

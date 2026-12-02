@@ -64,7 +64,7 @@ const AdmissionForm = () => {
   });
 
   useEffect(() => {
-    getProgramsS().then(setPrograms).catch(console.error);
+    getProgramsS().then((res) => setPrograms(Array.isArray(res) ? res : []));
   }, []);
 
   const programOptions = programs.map((p) => ({
