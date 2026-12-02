@@ -261,7 +261,7 @@ const Create = ({ user }) => {
         setAlert({
           type: "success",
           message: `Dossier créé — ${data.firstname} ${data.lastname}`,
-          action: { label: "Voir le dossier", fn: () => navigate(`/student/${result.studentRegistered.permanentCode}`, { state: { userInProcess: result.studentRegistered } }) },
+          action: { label: "Voir le dossier", fn: () => navigate(`/admin/student/${result.studentRegistered.permanentCode}`, { state: { userInProcess: result.studentRegistered } }) },
         });
         reset();
         setFormattedNas("");
