@@ -1,12 +1,15 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HiCheck, HiExclamation, HiX, HiSearch, HiPlus } from "react-icons/hi";
 import { getProgramStudentsS } from "../../../services/user.service";
 import { enrollStudentsInCoursesS, getProgramSessionCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
-import { SESSIONS } from "../../../utils/sessions.util";
+import { getStaffRegistrationSessions, getSessionPhase, sessionLabel } from "../../../utils/sessions.util";
+import { registrationAlert } from "../../../utils/registrationErrors.util";
+
+const keyOf = ({ session, year }) => `${session}|${year}`;
 
 const Alert = ({ type, message }) => {
   const s = { success: "bg-green-50 border-green-200 text-green-700", error: "bg-red-50 border-red-200 text-red-700", warning: "bg-amber-50 border-amber-200 text-amber-700" }[type];
@@ -26,7 +29,7 @@ const CourseEnrollment = ({ user }) => {
   const [filteredCourses, setFilteredCourses]       = useState([]);
   const [searchStudent, setSearchStudent]           = useState("");
   const [searchCourse, setSearchCourse]             = useState("");
-  const [sessionCourse, setSessionCourse]           = useState("");
+  const [sessionKey, setSessionKey]                 = useState("");      // "Hiver|2027"
   const [programTitle, setProgramTitle]             = useState("");
   const [selectedStudents, setSelectedStudents]     = useState([]);
   const [selectedCourses, setSelectedCourses]       = useState([]);
@@ -35,22 +38,34 @@ const CourseEnrollment = ({ user }) => {
   const [programGradeFilter, setProgramGradeFilter] = useState("");
   const [programSearch, setProgramSearch]           = useState("");
 
+  // Le personnel peut inscrire dans toute session non terminée (hors délai si la phase n'est pas « registration »)
+  const sessions        = useMemo(() => getStaffRegistrationSessions(), []);
+  const selectedSession = sessions.find((s) => keyOf(s) === sessionKey) ?? null;
+  const outOfPeriod     = selectedSession && getSessionPhase(selectedSession) !== "registration";
+
   useEffect(() => { getPrograms(); }, []);
 
   useEffect(() => {
     const getProgramSessionCourses = async () => {
-      try {
-        const res     = await getProgramSessionCoursesS({ programTitle, sessionCourse });
-        const courses = Array.isArray(res) ? res : res?.courses ?? res?.data ?? [];
-        setClassesCourses(courses);
-        setFilteredCourses(courses);
-      } catch (e) { console.error(e); }
+      const [sessionCourse, yearCourse] = sessionKey.split("|");
+      const res = await getProgramSessionCoursesS({ programTitle, sessionCourse, yearCourse });
+      const courses = Array.isArray(res) ? res : [];
+      setClassesCourses(courses);
+      setFilteredCourses(courses);
+      if (!Array.isArray(res)) setAlert({ type: "error", message: res?.message || "Impossible de charger les cours." });
     };
 
-    if (sessionCourse && programTitle) getProgramSessionCourses();
-  }, [sessionCourse, programTitle]);
+    if (sessionKey && programTitle) getProgramSessionCourses();
+  }, [sessionKey, programTitle]);
 
   const showAlert = (type, message) => { setAlert({ type, message }); setTimeout(() => setAlert(null), 5000); };
+
+  // Les séances choisies appartiennent à une session : on repart de zéro quand elle change
+  const handleSessionChange = (key) => {
+    setSessionKey(key);
+    setSelectedCourses([]);
+    setSearchCourse("");
+  };
 
   const getPrograms = async () => { try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); } };
 
@@ -99,7 +114,7 @@ const CourseEnrollment = ({ user }) => {
     setIsLoading(true);
     try {
       const res = await enrollStudentsInCoursesS({
-        cCourseIds:     selectedCourses.map((c) => c.id),
+        cCourseIdsToAdd: selectedCourses.map((c) => c.id),
         permanentCodes: selectedStudents.map((s) => s.permanentCode),
         programTitle: programTitle
       });
@@ -108,7 +123,8 @@ const CourseEnrollment = ({ user }) => {
         setSelectedStudents([]);
         setSelectedCourses([]);
       } else {
-        showAlert("error", res.message);
+        const { type, message } = registrationAlert(res);
+        showAlert(type, message);
       }
     } catch { showAlert("warning", "Impossible de contacter le serveur."); }
     finally { setIsLoading(false); }
@@ -136,12 +152,18 @@ const CourseEnrollment = ({ user }) => {
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-4">Contexte d&apos;inscription</p>
             <div className="grid sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Session</label>
-                <select value={sessionCourse} onChange={(e) => setSessionCourse(e.target.value)}
+                <label htmlFor="session" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Session</label>
+                <select id="session" value={sessionKey} onChange={(e) => handleSessionChange(e.target.value)}
                   className={`${inputCls} px-3 py-2.5 bg-white`}>
                   <option value="">Sélectionner une session</option>
-                  {SESSIONS.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
+                  {sessions.map((s) => <option key={keyOf(s)} value={keyOf(s)}>{sessionLabel(s)}</option>)}
                 </select>
+                {outOfPeriod && (
+                  <p className="flex items-center gap-2 text-xs text-amber-700">
+                    <span className="font-semibold bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-full">Hors période</span>
+                    Inscription hors délai : elle sera tracée.
+                  </p>
+                )}
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Programme</label>
@@ -274,13 +296,13 @@ const CourseEnrollment = ({ user }) => {
                 <div className="relative">
                   <HiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input type="text" value={searchCourse} onChange={handleCourseSearch}
-                    placeholder={sessionCourse && programTitle ? "Rechercher par sigle ou salle..." : "Choisir session et programme"}
-                    disabled={!sessionCourse || !programTitle}
-                    className={`${inputCls} pl-9 py-2.5 ${(!sessionCourse || !programTitle) ? "opacity-50 cursor-not-allowed bg-slate-50" : ""}`} />
+                    placeholder={sessionKey && programTitle ? "Rechercher par sigle ou salle..." : "Choisir session et programme"}
+                    disabled={!sessionKey || !programTitle}
+                    className={`${inputCls} pl-9 py-2.5 ${(!sessionKey || !programTitle) ? "opacity-50 cursor-not-allowed bg-slate-50" : ""}`} />
                 </div>
                 {/* Liste cours */}
                 <div className="border border-slate-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
-                  {!sessionCourse || !programTitle ? (
+                  {!sessionKey || !programTitle ? (
                     <p className="text-sm text-slate-400 text-center py-6">Sélectionnez session + programme pour voir les cours.</p>
                   ) : filteredCourses.filter((c) => !selectedCourses.find((x) => x.id === c.id)).length === 0 ? (
                     <p className="text-sm text-slate-400 text-center py-6">Aucun cours trouvé.</p>
@@ -307,7 +329,7 @@ const CourseEnrollment = ({ user }) => {
           {canSubmit && (
             <div className="bg-blue-50 border border-blue-100 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
               <p className="text-sm text-blue-800">
-                <span className="font-semibold">{selectedStudents.length} étudiant(s)</span> seront inscrits à <span className="font-semibold">{selectedCourses.length} cours</span> pour la session <span className="font-semibold">{sessionCourse}</span>.
+                <span className="font-semibold">{selectedStudents.length} étudiant(s)</span> seront inscrits à <span className="font-semibold">{selectedCourses.length} cours</span> pour la session <span className="font-semibold">{selectedSession && sessionLabel(selectedSession)}</span>.
               </p>
               <button type="submit" disabled={isLoading}
                 className="shrink-0 flex items-center gap-2 bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors">
