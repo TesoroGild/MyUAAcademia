@@ -34,7 +34,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("classe-course")]
         [ProducesResponseType(200, Type = typeof(ClassesCourses))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
             if (classeCourseToCreate == null) return BadRequest(ModelState);

@@ -172,5 +172,36 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             _serviceMock.Verify(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()), Times.Never);
         }
+
+        private Task<HttpResponseMessage> PostSchedule(string role)
+        {
+            var req = TestRequests.Create(HttpMethod.Post, "/api/ClasseCourse/classe-course", role);
+            req.Content = new StringContent(
+                "{\"classeName\":\"CS-2050\",\"courseSigle\":\"INF1070\",\"jours\":\"Lundi\",\"startTime\":\"09:30\",\"endTime\":\"12:30\","
+                + "\"sessionCourse\":\"Hiver\",\"yearCourse\":\"2027\",\"employeeCode\":\"EMP-1\",\"taughtBy\":\"PROF-1\"}",
+                Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
+        // Régression : le Director, à qui le front ouvre la page, recevait 403
+        [Theory]
+        [InlineData("Admin")]
+        [InlineData("Director")]
+        [InlineData("Secretary")]
+        public async Task ScheduleACourse_AllowedRoles_Returns200(string role)
+        {
+            var response = await PostSchedule(role);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task ScheduleACourse_Student_Returns403()
+        {
+            var response = await PostSchedule("Student");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
     }
 }
