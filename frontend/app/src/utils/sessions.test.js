@@ -4,6 +4,7 @@ import {
   getUpcomingSessions, getCurrentOrNextSession, getRegistrationSessions, sessionLabel,
   getPreviousSession, getRecentSessions, sessionHeaderLabel,
 } from "./sessions.util";
+import { getCopyTargets, getCopySources } from "./sessions.util";
 
 const d = (y, m, day) => new Date(y, m - 1, day);
 const ymd = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()];
@@ -110,5 +111,29 @@ describe("sessions.util — libellé des tableaux de bord", () => {
 
   it("annonce la prochaine session pendant les vacances", () => {
     expect(sessionHeaderLabel(d(2026, 12, 25))).toBe("Prochaine session : Hiver 2027");
+  });
+});
+
+describe("sessions.util — copie de session", () => {
+  const labels = (list) => list.map(sessionLabel);
+
+  it("session d'arrivée : seulement notOpen ou registration, jusqu'à l'année prochaine", () => {
+    expect(labels(getCopyTargets(d(2026, 12, 2)))).toEqual(["Hiver 2027", "Été 2027", "Automne 2027"]);
+  });
+
+  it("session d'arrivée : une session commencée depuis plus de 14 jours n'est plus proposée", () => {
+    expect(labels(getCopyTargets(d(2027, 1, 19)))).toContain("Hiver 2027");
+    expect(labels(getCopyTargets(d(2027, 1, 20)))).not.toContain("Hiver 2027");
+  });
+
+  it("session d'arrivée : jamais au-delà de l'année prochaine", () => {
+    const years = getCopyTargets(d(2026, 6, 1)).map((s) => s.year);
+    expect(Math.max(...years)).toBe(2027);
+  });
+
+  it("session de départ : les 6 dernières sessions, jusqu'à la courante", () => {
+    expect(labels(getCopySources(d(2026, 12, 2)))).toEqual([
+      "Hiver 2025", "Été 2025", "Automne 2025", "Hiver 2026", "Été 2026", "Automne 2026",
+    ]);
   });
 });

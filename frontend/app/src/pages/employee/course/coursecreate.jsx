@@ -6,6 +6,7 @@ import { HiCheck, HiExclamation, HiX, HiPlus } from "react-icons/hi";
 import { createClasseCourseS, getClassesCoursesS, getClassroomsS, getProgramCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { SESSIONS } from "../../../utils/sessions.util";
+import SessionCopyPanel from "./sessioncopypanel";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
@@ -371,6 +372,8 @@ const CourseCreate = ({ user }) => {
                 </div>
               )}
             </div>
+
+            <SessionCopyPanel onCopied={getClassesCourses} />
 
             {/* Rappel des salles disponibles */}
             {classrooms.length > 0 && (

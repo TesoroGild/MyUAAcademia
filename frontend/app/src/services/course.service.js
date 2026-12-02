@@ -32,6 +32,15 @@ export const enrollStudentsInCoursesS = async (requestParams) => {
   } catch (error) { return fail(error); }
 };
 
+// Copie les séances d'une session vers une autre (admin, direction, secrétariat)
+// Succès : { success, copied, withoutProfessor, skipped }
+export const copySessionS = async (params) => {
+  try {
+    const response = await axios.post(`${backend_url}/ClasseCourse/copy-session`, params, { withCredentials: true });
+    return { ...response.data, success: true };
+  } catch (error) { return fail(error); }
+};
+
 //Read
 export const getAvailableCoursesS = async (availablePeriods, permanentCode) => {
     try {
@@ -92,6 +101,7 @@ export const getSessionCoursePriceS = async (requestParams) => {
     return { success: true, courses: response.data };
   } catch (error) { return fail(error); }
 };
+
 
 //Update
 

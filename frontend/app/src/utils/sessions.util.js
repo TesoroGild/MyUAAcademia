@@ -119,3 +119,15 @@ export const sessionHeaderLabel = (date = new Date()) => {
     ? `Session ${sessionLabel(current)}`
     : `Prochaine session : ${sessionLabel(getCurrentOrNextSession(date))}`;
 };
+
+// ── Copie d'une session vers une autre (même règle que le back) ──────────────
+// Session d'arrivée : pas encore commencée à plus de 14 jours (notOpen ou registration), au plus tard l'année prochaine
+export const getCopyTargets = (date = new Date()) => {
+  const year = startOfDay(date).getFullYear();
+  return [year, year + 1]
+    .flatMap((y) => SESSIONS.map((s) => getSessionCalendar(s.key, y)))
+    .filter((cal) => ["notOpen", "registration"].includes(getSessionPhase(cal, date)));
+};
+
+// Session de départ : les 6 dernières sessions, jusqu'à la courante (ou la prochaine pendant les vacances)
+export const getCopySources = (date = new Date()) => getRecentSessions(date, 6);

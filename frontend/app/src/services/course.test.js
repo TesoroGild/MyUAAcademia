@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
-import { getAvailableCoursesS } from "./course.service";
+import { getAvailableCoursesS, copySessionS } from "./course.service";
 
 vi.mock("axios");
 
@@ -31,5 +31,21 @@ describe("getAvailableCoursesS", () => {
     const res = await getAvailableCoursesS(periods, "ABCD12345678");
     expect(res.success).toBe(false);
     expect(res.message).toBe("Impossible de contacter le serveur");
+  });
+});
+
+describe("copySessionS", () => {
+  const params = { fromSession: "Hiver", fromYear: "2026", toSession: "Hiver", toYear: "2027", keepProfessors: true };
+
+  it("envoie les paramètres à la bonne route et renvoie le résumé du back", async () => {
+    axios.post.mockResolvedValue({ data: { success: true, copied: 40, withoutProfessor: 2, skipped: [] } });
+    const res = await copySessionS(params);
+    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/ClasseCourse\/copy-session$/), params, { withCredentials: true });
+    expect(res).toEqual({ success: true, copied: 40, withoutProfessor: 2, skipped: [] });
+  });
+
+  it("garde le code d'une erreur du back", async () => {
+    axios.post.mockRejectedValue({ response: { status: 409, data: { code: "TARGET_SESSION_CLOSED", message: "Session commencée." } } });
+    expect(await copySessionS(params)).toMatchObject({ success: false, status: 409, code: "TARGET_SESSION_CLOSED" });
   });
 });
