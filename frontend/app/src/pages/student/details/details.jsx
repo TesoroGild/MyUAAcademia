@@ -425,7 +425,7 @@ const StudentDetails = ({ user }) => {
         fields={[
           { id: "phoneNumber", label: "Téléphone", type: "phone" },
           { id: "nas",         label: "NAS" },
-          (isStudent ? [{ id: "pwd", label: "Nouveau mot de passe", type: "password", optional: true }] : [])
+          ...(isStudent ? [{ id: "pwd", label: "Nouveau mot de passe", type: "password", optional: true }] : [])
         ]}
       />
     </div>
