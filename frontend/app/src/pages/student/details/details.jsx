@@ -278,7 +278,6 @@ const StudentDetails = ({ user }) => {
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-slate-700 h-2 w-full" />
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
-                <InfoRow label="Rôle" value={student.userRole} />
                 <InfoRow label="Email personnel" value={student.personalEmail} />
                 <InfoRow label="Email scolaire" value={student.professionalEmail} />
                 <InfoRow label="Faculté" value={student.faculty} />
@@ -426,7 +425,7 @@ const StudentDetails = ({ user }) => {
         fields={[
           { id: "phoneNumber", label: "Téléphone", type: "phone" },
           { id: "nas",         label: "NAS" },
-          { id: "pwd",         label: "Nouveau mot de passe", type: "password", optional: true },
+          (isStudent ? [{ id: "pwd", label: "Nouveau mot de passe", type: "password", optional: true }] : [])
         ]}
       />
     </div>
