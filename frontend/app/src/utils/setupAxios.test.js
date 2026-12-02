@@ -71,6 +71,15 @@ describe("Intercepteur axios — 403 et autres", () => {
     expect(localStorage.getItem("user")).toBe("{}");
   });
 
+  it.each(["NOT_OWNER", "FORBIDDEN_ROLE"])("un 403 %s ne déconnecte jamais", async (code) => {
+    localStorage.setItem("user", "{}");
+    localStorage.setItem("userRole", "Student");
+    await expect(handler()(error(403, { code }))).rejects.toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+    expect(localStorage.getItem("user")).toBe("{}");
+    expect(localStorage.getItem("userRole")).toBe("Student");
+  });
+
   it("ne redirige pas pour la vérification de session au démarrage", async () => {
     localStorage.setItem("user", "{}");
     await expect(handler("/")(error(401, { url: "/Auth/reconnect" }))).rejects.toBeTruthy();
