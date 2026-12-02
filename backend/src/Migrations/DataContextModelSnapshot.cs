@@ -576,6 +576,18 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("c_course_id");
 
+                    b.Property<DateTime?>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at");
+
+                    b.Property<string>("EnrolledByCode")
+                        .HasColumnType("text")
+                        .HasColumnName("enrolled_by_code");
+
+                    b.Property<bool>("IsLateRegistration")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_late_registration");
+
                     b.Property<string>("PermanentCode")
                         .IsRequired()
                         .HasColumnType("text")
