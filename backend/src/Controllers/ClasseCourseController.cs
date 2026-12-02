@@ -7,6 +7,7 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
+using System.Security.Claims;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -116,31 +117,26 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("courses/sessions/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCoursesName>))]
         [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(409)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
         [Authorize(Policy = "ActiveStudent")]
-        public IActionResult GetClasseCourseBySessions([FromBody] SessionsAvailables sessionsAvailables, string permanentCode)
+        public IActionResult GetClasseCourseBySessions([FromBody] SessionKeyDto session, string permanentCode)
         {
-            if (sessionsAvailables == null) return BadRequest(ModelState);
-            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
+            if (session == null) return BadRequest(ModelState);
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
 
-            var studentPrograms = _userProgramInterface.GetStudentPrograms(permanentCode);
-            var studentPrograms1 = studentPrograms
-                .Where(sp => sp.Status == ApplicationStatus.Enrolled && !sp.HasFinished)
-                .Select(sp => sp.Title);
-            var classesCourses = _classeCourseInterface.GetClasseCourseBySessions(sessionsAvailables);
-            var test = _classeCourseInterface.GetProgramsSessionCourses(classesCourses, studentPrograms1);
-            var coursesIds = test.Select(c => c.CourseSigle).ToList();
-            ICollection<Course1> courses = [];
+            var actor = new RegistrationActor(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", User.IsStaff());
+            var available = _classeCourseService.GetAvailableCourses(actor, permanentCode, session);
 
-            foreach (string sigle in coursesIds)
+            return available.Result.Outcome switch
             {
-                courses.Add(_courseInterface.GetSigleName1(sigle));
-            }
-
-            var classeCoursesWithNames = _classeCourseService.ClasseCoursesWithNames(test, courses);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(classeCoursesWithNames);
+                ReviewOutcome.Ok => Ok(available.Courses),
+                ReviewOutcome.BadRequest => BadRequest(new { success = false, code = available.Result.Code, message = available.Result.Message }),
+                ReviewOutcome.Conflict => Conflict(new { success = false, code = available.Result.Code, message = available.Result.Message }),
+                _ => StatusCode(500)
+            };
         }
 
         [HttpGet("professor-courses/{profCode}")]

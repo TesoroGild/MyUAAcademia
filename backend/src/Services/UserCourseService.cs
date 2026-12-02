@@ -64,8 +64,7 @@ namespace MyUAAcademiaB.Services
                 if (actor.IsStaff && toAdd.Contains(cc.Id))
                 {
                     if (phase == SessionPhase.Finished)
-                        return new(ReviewOutcome.Conflict,
-                            $"La session {calendar.Label} est terminée depuis le {calendar.End.ToString("d MMMM yyyy", Fr)}.", SessionFinished);
+                        return new(ReviewOutcome.Conflict, FinishedMessage(calendar), SessionFinished);
                     late.Add(cc.Id);
                     continue;
                 }
@@ -202,9 +201,12 @@ namespace MyUAAcademiaB.Services
             return a.StartTime == b.StartTime;
         }
 
-        private static string ClosedMessage(SessionCalendarInfo c, SessionPhase phase) => phase == SessionPhase.NotOpen
+        public static string ClosedMessage(SessionCalendarInfo c, SessionPhase phase) => phase == SessionPhase.NotOpen
             ? $"Les inscriptions pour {c.Label} ouvriront le {c.OpensAt.ToString("d MMMM yyyy", Fr)}."
             : $"Les inscriptions pour {c.Label} sont fermées depuis le {c.ModificationDeadline.ToString("d MMMM yyyy", Fr)}.";
+
+        public static string FinishedMessage(SessionCalendarInfo c) =>
+    $"La session {c.Label} est terminée depuis le {c.End.ToString("d MMMM yyyy", Fr)}.";
 
         private void UpsertBill(string code, string session, string year, List<ClassesCourses> sessionCourses, DateTime now)
         {

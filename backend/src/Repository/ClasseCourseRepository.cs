@@ -40,8 +40,8 @@ namespace MyUAAcademiaB.Repository
         public ICollection<ClassesCourses> GetClasseCoursesByProgram(string title)
         {
             return _context.ClassesCourses
-                .Include(cc => cc.Course) // On charge les données de la table Course
-                .Where(cc => cc.Course.ProgramTitle == title) // On filtre sur la propriété du cours
+                .Include(cc => cc.Course)
+                .Where(cc => cc.Course.ProgramTitle == title)
                 .OrderBy(cc => cc.YearCourse)
                 .ToList();
         }
@@ -65,20 +65,6 @@ namespace MyUAAcademiaB.Repository
                 .OrderBy(cc => cc.CourseSigle).ToList();
         }
 
-        public ICollection<ClassesCourses> GetClasseCourseBySessions(SessionsAvailables sessionsAvailables)
-        {
-            var query = _context.ClassesCourses.AsQueryable();
-
-            if (!sessionsAvailables.Winter)
-                query = query.Where(cc => cc.SessionCourse != "Hiver");
-            if (!sessionsAvailables.Summer)
-                query = query.Where(cc => cc.SessionCourse != "Été");
-            if (!sessionsAvailables.Autumn)
-                query = query.Where(cc => cc.SessionCourse != "Automne");
-
-            return query.OrderBy(cc => cc.SessionCourse).ToList();
-        }
-
         public async Task<ICollection<ClasseCoursesProgramDto>> GetProfessorCourses(string profCode)
         {
             return await _context.ClassesCourses
@@ -99,15 +85,6 @@ namespace MyUAAcademiaB.Repository
                     Grade = cc.Course.Program.Grade
                 })
                 .ToListAsync();
-        }
-
-        public ICollection<ClassesCourses> GetProgramsSessionCourses(ICollection<ClassesCourses> classesCourses, IEnumerable<string> titles)
-        {
-            return classesCourses
-                .Where(cc => _context.Courses
-                    .Any(c => c.Sigle == cc.CourseSigle && titles.Contains(c.ProgramTitle))
-                )
-                .ToList();
         }
 
         public ICollection<Courses> GetSessionCourses(string sessionStudy, string yearStudy, IEnumerable<string> classeCourseId)
@@ -142,6 +119,31 @@ namespace MyUAAcademiaB.Repository
         {
             var list = ids.Distinct().ToList();
             return _context.ClassesCourses.Include(cc => cc.Course).Where(cc => list.Contains(cc.Id)).ToList();
+        }
+
+        public ICollection<ClasseCoursesName> GetAvailableClassesCourses(string sessionCourse, string yearCourse, IEnumerable<string> programTitles)
+        {
+            var titles = programTitles.ToList();
+            return _context.ClassesCourses
+                .Where(cc => cc.SessionCourse == sessionCourse
+                    && cc.YearCourse == yearCourse
+                    && titles.Contains(cc.Course.ProgramTitle))
+                .OrderBy(cc => cc.CourseSigle)
+                .Select(cc => new ClasseCoursesName
+                {
+                    Id = cc.Id,
+                    Sigle = cc.CourseSigle,
+                    FullName = cc.Course.FullName,
+                    Credits = cc.Course.Credits,
+                    ClasseName = cc.ClasseName,
+                    ProgramTitle = cc.Course.ProgramTitle,
+                    Jours = cc.Jours,
+                    StartTime = cc.StartTime,
+                    EndTime = cc.EndTime,
+                    SessionCourse = cc.SessionCourse,
+                    YearCourse = cc.YearCourse
+                })
+                .ToList();
         }
 
 

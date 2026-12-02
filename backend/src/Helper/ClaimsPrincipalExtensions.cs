@@ -9,5 +9,10 @@ namespace MyUAAcademiaB.Helper
             user.IsInRole(nameof(UserRole.Student)) &&
             !string.Equals(user.FindFirstValue(ClaimTypes.NameIdentifier), permanentCode,
                            StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsStaff(this ClaimsPrincipal user) =>
+            user.IsInRole(nameof(UserRole.Admin))
+            || user.IsInRole(nameof(UserRole.Director))
+            || user.IsInRole(nameof(UserRole.Secretary));
     }
 }
