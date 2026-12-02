@@ -3,6 +3,8 @@ import axios from "axios";
 // Pas de redirection pour un visiteur non connecté ni pour les appels de connexion
 const isLoginCall = (url = "") => url.toLowerCase().includes("login");
 
+const isSessionCheck = (url = "") => url.includes("/Auth/reconnect");
+
 export const createErrorHandler = ({
   assign      = (path) => window.location.assign(path),
   getPathname = () => window.location.pathname,
@@ -12,7 +14,7 @@ export const createErrorHandler = ({
   const code = error.response?.data?.code;
 
   // Session expirée : on nettoie et on renvoie vers la bonne page de connexion
-  if (status === 401 && localStorage.getItem("user") && !isLoginCall(url) && !getPathname().startsWith("/login")) {
+  if (status === 401 && localStorage.getItem("user") && !isLoginCall(url) && !isSessionCheck(url) && !getPathname().startsWith("/login")) {
     const target = localStorage.getItem("userRole")?.toLowerCase() === "student" ? "/login/user" : "/login/employee";
     localStorage.clear();
     assign(target);

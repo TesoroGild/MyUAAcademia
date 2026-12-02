@@ -70,4 +70,11 @@ describe("Intercepteur axios — 403 et autres", () => {
     expect(assign).not.toHaveBeenCalled();
     expect(localStorage.getItem("user")).toBe("{}");
   });
+
+  it("ne redirige pas pour la vérification de session au démarrage", async () => {
+    localStorage.setItem("user", "{}");
+    await expect(handler("/")(error(401, { url: "/Auth/reconnect" }))).rejects.toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+    expect(localStorage.getItem("user")).toBe("{}");
+  });
 });
