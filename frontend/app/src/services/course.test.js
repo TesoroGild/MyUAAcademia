@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
 import { getAvailableCoursesS, copySessionS } from "./course.service";
+import { getProgramSessionCoursesS } from "./course.service";
 
 vi.mock("axios");
 
@@ -47,5 +48,13 @@ describe("copySessionS", () => {
   it("garde le code d'une erreur du back", async () => {
     axios.post.mockRejectedValue({ response: { status: 409, data: { code: "TARGET_SESSION_CLOSED", message: "Session commencée." } } });
     expect(await copySessionS(params)).toMatchObject({ success: false, status: 409, code: "TARGET_SESSION_CLOSED" });
+  });
+});
+
+describe("getProgramSessionCoursesS", () => {
+  it("garde le code d'une erreur du back", async () => {
+    axios.post.mockRejectedValue({ response: { status: 400, data: { code: "UNKNOWN_SESSION", message: "Session inconnue." } } });
+    expect(await getProgramSessionCoursesS({ programTitle: "INF", sessionCourse: "Hiver", yearCourse: "2027" }))
+      .toMatchObject({ success: false, status: 400, code: "UNKNOWN_SESSION" });
   });
 });

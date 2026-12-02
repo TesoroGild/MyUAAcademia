@@ -131,3 +131,11 @@ export const getCopyTargets = (date = new Date()) => {
 
 // Session de départ : les 6 dernières sessions, jusqu'à la courante (ou la prochaine pendant les vacances)
 export const getCopySources = (date = new Date()) => getRecentSessions(date, 6);
+
+// Sessions où le personnel peut inscrire (même hors délai) : toutes celles non terminées, jusqu'à l'année prochaine
+export const getStaffRegistrationSessions = (date = new Date()) => {
+  const year = startOfDay(date).getFullYear();
+  return [year, year + 1]
+    .flatMap((y) => SESSIONS.map((s) => getSessionCalendar(s.key, y)))
+    .filter((cal) => getSessionPhase(cal, date) !== "finished");
+};

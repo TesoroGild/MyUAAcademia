@@ -221,16 +221,7 @@ export const getProgramSessionCoursesS = async (sessionProgram) => {
     try {
         const response = await axios.post(`${backend_url}/ClasseCourse/classes-courses-by-program-session`, sessionProgram, {withCredentials: true});
         return response.data;
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response.data.message
-            };
-        }
-    
-        return { success: false, message: "Impossible de contacter le serveur" };
-    }
+    } catch (error) { return fail(error); }
 }
 
 export const getProfCourseS = async (profCode) => {

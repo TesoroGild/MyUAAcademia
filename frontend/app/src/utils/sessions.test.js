@@ -4,7 +4,7 @@ import {
   getUpcomingSessions, getCurrentOrNextSession, getRegistrationSessions, sessionLabel,
   getPreviousSession, getRecentSessions, sessionHeaderLabel,
 } from "./sessions.util";
-import { getCopyTargets, getCopySources } from "./sessions.util";
+import { getCopyTargets, getCopySources, getStaffRegistrationSessions } from "./sessions.util";
 
 const d = (y, m, day) => new Date(y, m - 1, day);
 const ymd = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()];
@@ -135,5 +135,17 @@ describe("sessions.util — copie de session", () => {
     expect(labels(getCopySources(d(2026, 12, 2)))).toEqual([
       "Hiver 2025", "Été 2025", "Automne 2025", "Hiver 2026", "Été 2026", "Automne 2026",
     ]);
+  });
+});
+
+describe("sessions.util — inscription par le personnel", () => {
+  it("toutes les sessions non terminées, jusqu'à l'année prochaine", () => {
+    expect(getStaffRegistrationSessions(d(2026, 12, 2)).map(sessionLabel))
+      .toEqual(["Automne 2026", "Hiver 2027", "Été 2027", "Automne 2027"]);
+  });
+
+  it("une session n'est plus proposée le lendemain de sa fin", () => {
+    expect(getStaffRegistrationSessions(d(2026, 12, 20)).map(sessionLabel)).toContain("Automne 2026");
+    expect(getStaffRegistrationSessions(d(2026, 12, 21)).map(sessionLabel)).not.toContain("Automne 2026");
   });
 });
