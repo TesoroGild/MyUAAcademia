@@ -136,7 +136,7 @@ const Subscribe = ({ user }) => {
       if (!sc) { setCoursesAvailable([]); return; }
 
       // Seulement les cours de la session choisie
-      const availablePeriods = { winter: sc === "Hiver", summer: sc === "Été", autumn: sc === "Automne" };
+      const availablePeriods = { sessionCourse: sc, yearCourse: String(year) }
       const response = await getAvailableCoursesS(availablePeriods, user.permanentCode);
       // Le service renvoie { success: false } en cas d'échec (au lieu d'un tableau)
       setCoursesAvailable(Array.isArray(response) ? response : []);
