@@ -1,10 +1,14 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { Switch, Popconfirm } from "antd";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HiSearch, HiX, HiExternalLink } from "react-icons/hi";
+import { HiX, HiExternalLink } from "react-icons/hi";
 import { suspendEmployeeS, getEmployeesS } from "../../../services/employee.service";
+import { useTableControls } from "../../../hooks/useTableControls";
+import SortableHeader from "../../../components/SortableHeader";
+import TablePagination from "../../../components/TablePagination";
+import SearchInput from "../../../components/SearchInput";
 
 
 const ROLE_BADGE = {
@@ -26,27 +30,32 @@ const statusOf = (emp) => {
   return { label: "Hors poste", cls: "bg-slate-100 text-slate-500 border-slate-200" };
 };
 
+const EMPLOYEE_SEARCH_KEYS = ["code", "lastName", "firstName", "professionalEmail"];
+
+// Ordre du tri par statut : du plus « actif » au moins actif, l'admin à part
+const STATUS_RANK = { "En poste": 1, "Fin de contrat": 2, "Hors poste": 3, "Suspendu": 4, "Compte institutionnel": 5 };
+const EMPLOYEE_SORT_VALUES = {
+  status: (e) => STATUS_RANK[statusOf(e).label],
+  department: (e) => e.department ?? e.faculty,
+};
+
 const EmployeesList = ({ user }) => {
   const navigate = useNavigate();
   const [employees, setEmployees]                 = useState([]);
-  const [filteredEmployees, setFilteredEmployees] = useState([]);
-  const [search, setSearch]                       = useState("");
   const [deptFilter, setDeptFilter]               = useState("");
   const [loadingCode, setLoadingCode]             = useState(null);
   const [error, setError]                         = useState(null);
 
   useEffect(() => { getEmployees(); }, []);
 
-  useEffect(() => {
-    let list = employees;
-    if (deptFilter) list = list.filter((e) => e.department === deptFilter);
-    if (search)     list = list.filter((e) =>
-      e.code?.toUpperCase().includes(search.toUpperCase())     ||
-      e.lastName?.toUpperCase().includes(search.toUpperCase()) ||
-      e.firstName?.toUpperCase().includes(search.toUpperCase())
-    );
-    setFilteredEmployees(list);
-  }, [search, deptFilter, employees]);
+  // Filtre par département, puis recherche, tri et pagination
+  const byDepartment = useMemo(
+    () => (deptFilter ? employees.filter((e) => e.department === deptFilter) : employees),
+    [employees, deptFilter]
+  );
+  const table = useTableControls(byDepartment, {
+    searchKeys: EMPLOYEE_SEARCH_KEYS, sortValues: EMPLOYEE_SORT_VALUES, initialSort: { key: "lastName", dir: "asc" },
+  });
 
   const getEmployees = async () => {
     try {
@@ -110,21 +119,7 @@ const EmployeesList = ({ user }) => {
 
           {/* ── Filtres ── */}
           <div className="px-8 py-4 shrink-0 flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <HiSearch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher par code, nom ou prénom..."
-                className="pl-9 pr-8 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700 transition w-72 bg-white"
-              />
-              {search && (
-                <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
-                  <HiX className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <SearchInput value={table.query} onChange={table.setQuery} placeholder="Rechercher par code, nom ou courriel" />
             <div className="flex gap-2 flex-wrap">
               <button onClick={() => setDeptFilter("")}
                 className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${!deptFilter ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
@@ -140,29 +135,36 @@ const EmployeesList = ({ user }) => {
                 );
               })}
             </div>
-            {(search || deptFilter) && (
-              <p className="text-xs text-slate-400 ml-auto">{filteredEmployees.length} résultat{filteredEmployees.length > 1 ? "s" : ""}</p>
+            {(table.query || deptFilter) && (
+              <p className="text-xs text-slate-400 ml-auto">{table.total} résultat{table.total > 1 ? "s" : ""}</p>
             )}
           </div>
 
           {/* ── Table des employés ── */}
           <div className="px-8 pb-8">
-            {filteredEmployees.length === 0 ? (
+            {table.total === 0 ? (
               <div className="flex items-center justify-center h-32 text-slate-400 text-sm">
                 Aucun employé trouvé.
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-white border border-slate-200 rounded-xl">
                 <table className="w-full text-sm">
-                  <thead>
+                  <thead className="sticky top-0 bg-white z-[1]">
                     <tr className="border-b border-slate-100">
-                      {["Code", "Nom", "Prénom", "Email", "Poste", "Département / Faculté", "Statut", "Compte", "Dossier"].map((h) => (
+                      <SortableHeader label="Code"   sortKey="code"      sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Nom"    sortKey="lastName"  sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Prénom" sortKey="firstName" sort={table.sort} onSort={table.toggleSort} />
+                      <th className="text-left py-3 px-4 text-xs text-slate-400 font-medium uppercase tracking-wide whitespace-nowrap">Email</th>
+                      <SortableHeader label="Poste"  sortKey="job"       sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Département / Faculté" sortKey="department" sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Statut" sortKey="status"    sort={table.sort} onSort={table.toggleSort} />
+                      {["Compte", "Dossier"].map((h) => (
                         <th key={h} className="text-left py-3 px-4 text-xs text-slate-400 font-medium uppercase tracking-wide whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredEmployees.map((emp, i) => {
+                    {table.pageRows.map((emp, i) => {
                       const status     = statusOf(emp);
                       const isToggling = loadingCode === emp.code;
                       const isAdmin    = isAdminAccount(emp);
@@ -222,6 +224,8 @@ const EmployeesList = ({ user }) => {
                     })}
                   </tbody>
                 </table>
+                <TablePagination page={table.page} pageCount={table.pageCount} pageSize={table.pageSize} total={table.total}
+                  onPage={table.setPage} onPageSize={table.setPageSize} label="employé(s)" />
               </div>
             )}
           </div>

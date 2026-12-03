@@ -1,9 +1,13 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { HiCheck, HiExclamation, HiX, HiPlus, HiPencil, HiLockClosed } from "react-icons/hi";
 import { createClassroomS, getClassroomsS } from "../../../services/course.service";
+import { useTableControls } from "../../../hooks/useTableControls";
+import SortableHeader from "../../../components/SortableHeader";
+import TablePagination from "../../../components/TablePagination";
+import SearchInput from "../../../components/SearchInput";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
@@ -47,6 +51,8 @@ const CapacityBadge = ({ capacity }) => {
     </span>
   );
 };
+
+const ROOM_SEARCH_KEYS = ["classeName", "typeOfClasse"];
 
 // ── Page principale ───────────────────────────────────────────────────────────
 const Classroom = ({ user }) => {
@@ -120,9 +126,12 @@ const Classroom = ({ user }) => {
     }
   };
 
-  const displayed = filterType
-    ? classroomList.filter((r) => r.typeOfClasse === filterType)
-    : classroomList;
+  // Filtre par type, puis recherche, tri et pagination
+  const byType = useMemo(
+    () => (filterType ? classroomList.filter((r) => r.typeOfClasse === filterType) : classroomList),
+    [classroomList, filterType]
+  );
+  const table = useTableControls(byType, { searchKeys: ROOM_SEARCH_KEYS, initialSort: { key: "classeName", dir: "asc" } });
 
   // Stats rapides
   const totalCapacity = classroomList.reduce((acc, r) => acc + Number(r.capacity || 0), 0);
@@ -155,7 +164,8 @@ const Classroom = ({ user }) => {
           {alert && <div className="px-8 pt-4"><Alert type={alert.type} message={alert.message} /></div>}
 
           {/* Stats + filtre */}
-          <div className="px-8 pt-4 pb-2 flex items-center gap-4 shrink-0">
+          <div className="px-8 pt-4 pb-2 flex flex-wrap items-center gap-4 shrink-0">
+            <SearchInput value={table.query} onChange={table.setQuery} placeholder="Rechercher une salle" className="w-64" />
             {/* Mini stats par type */}
             <div className="flex gap-2 flex-wrap flex-1">
               {types.map((t) => {
@@ -184,24 +194,23 @@ const Classroom = ({ user }) => {
 
           {/* Liste */}
           <div className="flex-1 overflow-y-auto px-8 py-2">
-            {displayed.length === 0 ? (
+            {table.total === 0 ? (
               <div className="flex items-center justify-center h-32 text-slate-400 text-sm">
                 Aucune salle trouvée.
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-white border border-slate-200 rounded-xl">
                 <table className="w-full text-sm">
-                  <thead>
+                  <thead className="sticky top-0 bg-white z-[1]">
                     <tr className="border-b border-slate-100">
-                      {["Code", "Type", "Capacité", ""].map((h) => (
-                        <th key={h} className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
-                          {h}
-                        </th>
-                      ))}
+                      <SortableHeader label="Code"     sortKey="classeName"   sort={table.sort} onSort={table.toggleSort} className="px-5" />
+                      <SortableHeader label="Type"     sortKey="typeOfClasse" sort={table.sort} onSort={table.toggleSort} className="px-5" />
+                      <SortableHeader label="Capacité" sortKey="capacity"     sort={table.sort} onSort={table.toggleSort} className="px-5" />
+                      <th className="py-3 px-5" />
                     </tr>
                   </thead>
                   <tbody>
-                    {displayed.map((room, i) => (
+                    {table.pageRows.map((room, i) => (
                       <tr
                         key={room.classeName}
                         className={`border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors ${
@@ -233,6 +242,8 @@ const Classroom = ({ user }) => {
                     ))}
                   </tbody>
                 </table>
+                <TablePagination page={table.page} pageCount={table.pageCount} pageSize={table.pageSize} total={table.total}
+                  onPage={table.setPage} onPageSize={table.setPageSize} label="salle(s)" />
               </div>
             )}
           </div>

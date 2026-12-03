@@ -59,6 +59,32 @@ describe("Liste des employés — affichage", () => {
   });
 });
 
+describe("Liste des employés — tri et recherche", () => {
+  const lastNames = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1].textContent);
+
+  it("triée par nom par défaut ; un clic sur l'en-tête inverse l'ordre", async () => {
+    renderPage();
+    await screen.findByText("Alpha");
+    expect(lastNames()).toEqual(["Alpha", "Beta", "Delta", "Gamma", "Root"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Nom/ }));
+    expect(lastNames()).toEqual(["Root", "Gamma", "Delta", "Beta", "Alpha"]);
+  });
+
+  it("tri par statut : en poste d'abord, l'admin à la fin", async () => {
+    renderPage();
+    await screen.findByText("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: /^Statut/ }));
+    expect(lastNames()).toEqual(["Alpha", "Beta", "Delta", "Gamma", "Root"]);
+  });
+
+  it("recherche par code ou nom", async () => {
+    renderPage();
+    await screen.findByText("Alpha");
+    fireEvent.change(screen.getByLabelText("Rechercher par code, nom ou courriel"), { target: { value: "gam" } });
+    expect(lastNames()).toEqual(["Gamma"]);
+  });
+});
+
 describe("Liste des employés — suspension", () => {
   it("suspendre demande une confirmation, puis met la ligne à jour", async () => {
     suspendEmployeeS.mockResolvedValue({ success: true, employee: { ...EMPLOYEES[0], isSuspended: true } });
