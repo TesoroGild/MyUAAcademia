@@ -12,6 +12,7 @@ vi.mock("../../../services/profile.service", () => ({ updateUser: vi.fn() }));
 const PROF = {
   code: "DUPM123", firstName: "Marie", lastName: "Dupont", userRole: "Professor", phoneNumber: "+15145550123",
   birthDay: "1985-09-02", sexe: "F", userStatus: "WorkPermit",
+  nationality: "Française", personalEmail: "marie@example.com", streetAddress: "1 rue X"
 };
 const ADMIN = { code: "ADM001", userRole: "Admin" };
 
@@ -63,6 +64,7 @@ describe("Profil employé — enregistrement par l'admin", () => {
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({
       code: "DUPM123", lastName: "Dupond", firstName: "Marie", birthDay: "1985-09-02", sexe: "F",
       legalStatus: "WorkPermit", phoneNumber: "+15145550123",
+      nationality: "Française", personalEmail: "marie@example.com", streetAddress: "1 rue X",
     }));
     expect(await screen.findByText("marie.dupond@myua.ca")).toBeInTheDocument();
     expect(screen.queryByText("Enregistrer les modifications")).not.toBeInTheDocument();

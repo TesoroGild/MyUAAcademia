@@ -18,8 +18,8 @@ import { buildProfilePayload } from "../../../utils/profileForm.util";
 import { validateBirthDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
 
-// GET Employee/{code} ne renvoie pas encore ces champs : vides dans le formulaire, ils restent inchangés si on n'y touche pas
-const NOT_RETURNED_HINT = "Laisser vide pour ne pas modifier";
+// Le NAS n'est jamais renvoyé par le back (donnée sensible) : vide dans le formulaire = inchangé
+const NAS_HINT = "Jamais affiché. Laisser vide pour ne pas le modifier";
 const isIsoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "");
 
 // Fiche employé modifiée par l'admin (RH) : identité et coordonnées ; le poste relève du contrat
@@ -32,7 +32,7 @@ const EDIT_SECTIONS = [
       { id: "firstName",   label: "Prénom", required: true },
       { id: "birthDay",    label: "Date de naissance", type: "date" },
       { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS },
-      { id: "nationality", label: "Nationalité", hint: NOT_RETURNED_HINT },
+      { id: "nationality", label: "Nationalité" },
       { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
     ],
   },
@@ -40,9 +40,9 @@ const EDIT_SECTIONS = [
     title: "Coordonnées",
     fields: [
       { id: "phoneNumber",   label: "Téléphone", type: "phone" },
-      { id: "personalEmail", label: "Courriel personnel", type: "email", hint: NOT_RETURNED_HINT },
-      { id: "streetAddress", label: "Adresse", hint: NOT_RETURNED_HINT },
-      { id: "nas",           label: "NAS", type: "nas", hint: NOT_RETURNED_HINT },
+      { id: "personalEmail", label: "Courriel personnel", type: "email" },
+      { id: "streetAddress", label: "Adresse" },
+      { id: "nas",           label: "NAS", type: "nas", hint: NAS_HINT },
     ],
   },
 ];
