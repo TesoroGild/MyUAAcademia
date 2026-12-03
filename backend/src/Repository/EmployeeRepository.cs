@@ -41,6 +41,30 @@ namespace MyUAAcademiaB.Repository
 
 
         /*READ*/
+        public ICollection<EmployeesContracts> GetAssignments(string? empCode)
+        {
+            return _context.EmployeesContracts
+                .Include(ec => ec.Employee)
+                .Include(ec => ec.Contract)
+                .Where(ec => empCode == null || ec.EmpCode == empCode)
+                .OrderBy(ec => ec.EmpCode).ThenByDescending(ec => ec.RealStartingDate)
+                .ToList();
+        }
+
+        public EmployeesContracts? GetAssignment(string empCode, string contractCode)
+        {
+            return _context.EmployeesContracts
+                .Include(ec => ec.Employee)
+                .Include(ec => ec.Contract)
+                .FirstOrDefault(ec => ec.EmpCode == empCode && ec.ContractCode == contractCode);
+        }
+
+        public EmployeesContracts UpdateAssignment(EmployeesContracts assignment)
+        {
+            _context.SaveChanges();
+            return assignment;
+        }
+
         public Employees GetEmployee(string code)
         {
             return _context.Employees.Where(e => e.Code.ToUpper() == code.ToUpper())

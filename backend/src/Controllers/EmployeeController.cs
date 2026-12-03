@@ -65,6 +65,11 @@ namespace MyUAAcademiaB.Controllers
                 return NotFound(new { success = false, message = "Poste introuvable." });
             var role = contract.GrantedRole;
 
+            // Vérifiées avant toute écriture : sinon l'employé existerait sans contrat
+            var dateError = EmploymentRules.CheckDates(employeeTocreate.RealStartingDate, employeeTocreate.RealEndDate);
+            if (dateError != null)
+                return BadRequest(new { success = false, message = dateError });
+
             var code = _employeeService.GenerateCode(employeeTocreate.LastName, employeeTocreate.FirstName, parseBirthDay, employeeTocreate.Sexe,
             role, employeeTocreate.RealStartingDate);
             var employeeExist = _employeeInterface.EmployeeExists(code);
@@ -95,23 +100,23 @@ namespace MyUAAcademiaB.Controllers
             employeeMap.CreatedAt = now;
             employeeMap.IsSuspended = false;
             var employeeCreated = _employeeInterface.CreateEmployee(employeeMap);
-
-            var employeeContract = new EmployeesContracts
-            {
-                EmpCode = code,
-                ContractCode = employeeTocreate.ContractCode,
-                RealStartingDate = employeeTocreate.RealStartingDate,
-                RealEndDate = employeeTocreate.RealEndDate,
-                RealSalary = employeeTocreate.RealSalary,
-                AssignedAt = now,
-                AssignedByCode = callerCode
-            };
-
-            var userContractRslt = _employeeInterface.CreateUserContract(employeeContract);
-
-            if (employeeCreated == null || userContractRslt == null)
+            if (employeeCreated == null)
             {
                 ModelState.AddModelError("", "Erreur lors de la création de l'employé.");
+                return StatusCode(500, ModelState);
+            }
+
+            // Contrat initial : même logique que POST {code}/contracts
+            var assigned = _employeeService.AssignContract(employeeCreated, contract, new AssignContractDto
+            {
+                ContractCode = contract.Code,
+                RealStartingDate = employeeTocreate.RealStartingDate,
+                RealEndDate = employeeTocreate.RealEndDate,
+                RealSalary = employeeTocreate.RealSalary
+            }, callerCode);
+            if (assigned.Result.Outcome != ReviewOutcome.Ok)
+            {
+                ModelState.AddModelError("", assigned.Result.Message ?? "Erreur lors de l'attribution du contrat.");
                 return StatusCode(500, ModelState);
             }
 
@@ -167,6 +172,52 @@ namespace MyUAAcademiaB.Controllers
             dto.StreetAddress = null;
             return dto;
         }
+
+        // ── Attributions de postes ─────────────────────────────────────────────
+
+        [HttpGet("contracts")]
+        [ProducesResponseType(200, Type = typeof(IEnumerable<AssignmentDto>))]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult GetAssignments() => Ok(_employeeService.GetAssignments(null));
+
+        [HttpGet("{code}/contracts")]
+        [ProducesResponseType(200, Type = typeof(IEnumerable<AssignmentDto>))]
+        [ProducesResponseType(404)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult GetEmployeeAssignments(string code)
+        {
+            if (!_employeeInterface.EmployeeExists(code))
+                return NotFound(new { success = false, message = "Employé introuvable." });
+
+            return Ok(_employeeService.GetAssignments(code));
+        }
+
+        [HttpPost("{code}/contracts")]
+        [ProducesResponseType(201, Type = typeof(AssignmentDto))]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(404)]
+        [ProducesResponseType(409)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult AssignContract(string code, [FromBody] AssignContractDto dto) =>
+            FromAssignment(_employeeService.AssignContract(code, dto, User.FindFirstValue(ClaimTypes.NameIdentifier)!), created: true);
+
+        [HttpPut("{code}/contracts/{contractCode}/end")]
+        [ProducesResponseType(200, Type = typeof(AssignmentDto))]
+        [ProducesResponseType(400)]
+        [ProducesResponseType(404)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult EndContract(string code, string contractCode, [FromBody] EndContractDto dto) =>
+            FromAssignment(_employeeService.EndContract(code, contractCode, dto));
+
+        private IActionResult FromAssignment(AssignmentResult r, bool created = false) => r.Result.Outcome switch
+        {
+            ReviewOutcome.Ok => created ? StatusCode(201, r.Assignment) : Ok(r.Assignment),
+            ReviewOutcome.NotFound => NotFound(new { success = false, message = r.Result.Message }),
+            ReviewOutcome.Conflict => Conflict(new { success = false, code = r.Result.Code, message = r.Result.Message }),
+            ReviewOutcome.Forbidden => this.Forbidden(r.Result.Code!, r.Result.Message!),
+            _ => BadRequest(new { success = false, message = r.Result.Message })
+        };
 
         [HttpPost("exist")]
         [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]

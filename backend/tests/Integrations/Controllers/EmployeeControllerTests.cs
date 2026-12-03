@@ -343,5 +343,87 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
             _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
+    
+
+        // ── Attributions de postes (§8) ─────────────────────────────────────
+
+        private Task<HttpResponseMessage> Send(HttpMethod method, string url, string role, string? body = null)
+        {
+            var req = TestRequests.Create(method, url, role, false, "ADM-1");
+            if (body != null) req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
+        [Fact]
+        public async Task AssignContract_Returns201_WithStatusAndCaller()
+        {
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>())).Returns((EmployeesContracts c) => c);
+
+            var response = await Send(HttpMethod.Post, "/api/Employee/EMP-2/contracts", "Secretary",
+                "{\"contractCode\":\"C-1\",\"realStartingDate\":\"2099-01-05\",\"realSalary\":\"78000\"}");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Created, because: body);
+            body.Should().Contain("\"status\":\"Upcoming\"").And.Contain("\"assignedByCode\":\"ADM-1\"").And.Contain("\"grantedRole\":\"Professor\"");
+        }
+
+        [Fact]
+        public async Task AssignContract_Overlap_Returns409WithCode()
+        {
+            _employees.Setup(x => x.GetAssignments("EMP-2")).Returns(new List<EmployeesContracts>
+            {
+                new() { EmpCode = "EMP-2", ContractCode = "C-OLD", RealStartingDate = new DateOnly(2026, 1, 5), RealSalary = "1", AssignedByCode = "ADM-1" }
+            });
+
+            var response = await Send(HttpMethod.Post, "/api/Employee/EMP-2/contracts", "Admin",
+                "{\"contractCode\":\"C-1\",\"realStartingDate\":\"2027-01-05\",\"realSalary\":\"78000\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("CONTRACT_OVERLAP");
+            _employees.Verify(x => x.CreateUserContract(It.IsAny<EmployeesContracts>()), Times.Never);
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Professor")]
+        [InlineData("Student")]
+        public async Task AssignContract_NonStaff_Returns403(string role)
+        {
+            var response = await Send(HttpMethod.Post, "/api/Employee/EMP-2/contracts", role,
+                "{\"contractCode\":\"C-1\",\"realStartingDate\":\"2027-01-05\",\"realSalary\":\"78000\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task EndContract_Returns200_WithTheNewEndDate()
+        {
+            _employees.Setup(x => x.GetAssignment("EMP-2", "C-1")).Returns(new EmployeesContracts
+            {
+                EmpCode = "EMP-2", ContractCode = "C-1", RealStartingDate = new DateOnly(2026, 1, 5), RealSalary = "1", AssignedByCode = "ADM-1",
+                Contract = new Contracts { Code = "C-1", GrantedRole = MyUAAcademiaB.Enums.UserRole.Professor }
+            });
+
+            var response = await Send(HttpMethod.Put, "/api/Employee/EMP-2/contracts/C-1/end", "Director", "{\"realEndDate\":\"2026-03-31\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            (await response.Content.ReadAsStringAsync()).Should().Contain("2026-03-31");
+        }
+
+        [Fact]
+        public async Task GetAssignments_ListsAllWithStatus()
+        {
+            _employees.Setup(x => x.GetAssignments(null)).Returns(new List<EmployeesContracts>
+            {
+                new() { EmpCode = "EMP-2", ContractCode = "C-1", RealStartingDate = new DateOnly(2020, 1, 5), RealSalary = "1", AssignedByCode = "ADM-1",
+                        Employee = new Employees { Code = "EMP-2", LastName = "Dupont" } }
+            });
+
+            var response = await Send(HttpMethod.Get, "/api/Employee/contracts", "Admin");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("Dupont").And.Contain("\"status\":\"Active\"");
+        }
     }
 }

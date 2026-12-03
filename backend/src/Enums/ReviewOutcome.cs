@@ -1,4 +1,4 @@
 ﻿namespace MyUAAcademiaB.Enums
 {
-    public enum ReviewOutcome { Ok, BadRequest, NotFound, Conflict }
+    public enum ReviewOutcome { Ok, BadRequest, NotFound, Conflict, Forbidden }
 }

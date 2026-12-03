@@ -12,6 +12,10 @@ namespace MyUAAcademiaB.Interfaces
         /*CREATE*/
         Employees CreateEmployee(Employees employees);
         EmployeesContracts CreateUserContract(EmployeesContracts employeeContract);
+        // Attributions (avec l'employé et le poste) : toutes, ou celles d'un employé
+        ICollection<EmployeesContracts> GetAssignments(string? empCode);
+        EmployeesContracts? GetAssignment(string empCode, string contractCode);
+        EmployeesContracts UpdateAssignment(EmployeesContracts assignment);
 
         /*READ*/
         Employees GetEmployee(string code);
