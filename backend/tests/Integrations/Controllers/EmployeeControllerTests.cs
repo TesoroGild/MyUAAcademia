@@ -551,5 +551,37 @@ namespace integrations.Controllers
             _employees.Verify(x => x.GetAssignments(null), Times.Once);
             _employees.Verify(x => x.GetAssignments(It.Is<string>(c => c != null)), Times.Never);
         }
+
+        private static string CreationBodyWithEnd(string realEndDateJson) =>
+            "{\"birthDay\":\"1985-09-02\",\"email\":\"marie@example.com\",\"empStatus\":\"WorkPermit\","
+            + "\"firstName\":\"Marie\",\"lastName\":\"Dupont\",\"nas\":123456789,\"phoneNumber\":\"+15145550123\",\"sexe\":\"F\","
+            + "\"streetAddress\":\"1234 rue des Erables\",\"nationality\":\"Francaise\",\"contractCode\":\"C-1\",\"jobTitle\":\"Professeur\","
+            + "\"realSalary\":\"60000\",\"realStartingDate\":\"2027-01-05\"" + realEndDateJson + "}";
+
+        // Régression : null était refusé, et une date absente devenait 0001-01-01 (400)
+        [Theory]
+        [InlineData(",\"realEndDate\":null")]
+        [InlineData("")]
+        public async Task CreateEmployee_OpenEndedInitialContract_IsAccepted(string realEndDateJson)
+        {
+            EmployeesContracts? assignment = null;
+            _employees.Setup(x => x.CreateEmployee(It.IsAny<Employees>())).Returns((Employees e) => e);
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>()))
+                .Callback<EmployeesContracts>(c => assignment = c).Returns((EmployeesContracts c) => c);
+
+            var response = await PostEmployee(CreationBodyWithEnd(realEndDateJson));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            assignment!.RealEndDate.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task CreateEmployee_EndBeforeStart_Returns400_NothingCreated()
+        {
+            var response = await PostEmployee(CreationBodyWithEnd(",\"realEndDate\":\"2027-01-04\""));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
+        }
     }
 }
