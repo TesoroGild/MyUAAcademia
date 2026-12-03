@@ -12,6 +12,7 @@ import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
+import { buildEmployeePayload } from "../../../utils/employeePayload.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -64,11 +65,10 @@ const EmployeeCreate = ({ user }) => {
 
   const { register, control, handleSubmit, reset, setValue, formState: { errors } } = useForm({
     defaultValues: {
-      birthday: "", createdByCode: user?.code ?? "",
+      birthday: "", realStartingDate: "", realEndDate: "",
       email: "", empStatus: "", firstname: "", lastname: "",
       nas: "", phoneNumber: "", sexe: "", streetAddress: "",
-      jobTitle: "", nationality: "",
-      realStartingDate: "", realEndDate: "", realSalary: "",
+      jobTitle: "", nationality: "", realSalary: ""
     },
   });
 
@@ -95,13 +95,7 @@ const EmployeeCreate = ({ user }) => {
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
-      const payload = {
-        ...data,
-        jobTitle: selectedContract.jobTitle,
-        contractCode: selectedContract?.code ?? null,
-        realEndDate: data.RealEndDate === "" ? null : data.RealEndDate
-      };
-      const result = await createEmployee(payload);
+      const result = await createEmployee(buildEmployeePayload(data, selectedContract));
       if (result.success) {
         showAlert("success", "Employé créé avec succès.", {
           label: "Voir le dossier",
