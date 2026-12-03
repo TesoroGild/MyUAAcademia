@@ -312,9 +312,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(PendingCountsDto))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetPendingCounts() =>
-        Ok(new PendingCountsDto(
-            _userProgramService.CountStudentsToProcess(),
-            _employeeInterface.CountNotValidated()));
+        Ok(new PendingCountsDto(_userProgramService.CountStudentsToProcess()));
 
 
         /*UPDATE*/

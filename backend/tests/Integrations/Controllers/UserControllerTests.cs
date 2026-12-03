@@ -142,7 +142,6 @@ namespace integrations.Controllers
         {
             _userProgramInterfaceMock.Setup(x => x.GetApplicationCounts())
                 .Returns(new Dictionary<string, ApplicationCountsDto>());
-            _employeeInterfaceMock.Setup(x => x.CountNotValidated()).Returns(0);
 
             var response = await _client.SendAsync(Req(HttpMethod.Get, "/api/User/pending-counts", role));
             var body = await response.Content.ReadAsStringAsync();
@@ -159,13 +158,13 @@ namespace integrations.Controllers
                 ["B"] = new() { Total = 2, Pending = 1, Accepted = 1 }, // à traiter
                 ["C"] = new() { Total = 1, Refused = 1 }                // décidé
             });
-            _employeeInterfaceMock.Setup(x => x.CountNotValidated()).Returns(3);
 
             var response = await _client.SendAsync(Req(HttpMethod.Get, "/api/User/pending-counts", "Admin"));
             var body = await response.Content.ReadAsStringAsync();
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
-            body.Should().Contain("\"students\":2").And.Contain("\"employees\":3");
+            body.Should().Contain("\"students\":2");
+            body.Should().NotContain("employees");   // plus de validation des employés
         }
 
         [Fact]

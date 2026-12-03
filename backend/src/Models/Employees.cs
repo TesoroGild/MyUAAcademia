@@ -16,6 +16,9 @@
         public virtual ICollection<Employees>? CreatedEmployees { get; set; }
 
         public ICollection<ClassesCourses> TaughtCourses { get; set; } = new List<ClassesCourses>();
-        public bool IsValidated { get; set; } = false;
+
+        // Plus de validation dans MyUA (dossier vérifié au recrutement) : seulement une suspension
+        public bool IsSuspended { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 }

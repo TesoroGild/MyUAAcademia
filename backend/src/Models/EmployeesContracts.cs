@@ -8,7 +8,11 @@
         public Contracts Contract { get; set; }
         public DateOnly RealStartingDate { get; set; }
         public DateOnly? RealEndDate { get; set; }
-        public bool IsContractOver { get; set; }
         public string RealSalary { get; set; }
+
+        // Attribution dans le système (distincte de Contracts.StartingDate et de RealStartingDate)
+        public DateTime AssignedAt { get; set; }
+        public string AssignedByCode { get; set; }
+        public Employees? AssignedBy { get; set; }
     }
 }

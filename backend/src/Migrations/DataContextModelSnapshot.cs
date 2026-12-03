@@ -362,6 +362,10 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("date")
                         .HasColumnName("birth_day");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
                     b.Property<string>("CreatedByCode")
                         .HasColumnType("text")
                         .HasColumnName("created_by_code");
@@ -375,9 +379,9 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_demo");
 
-                    b.Property<bool>("IsValidated")
+                    b.Property<bool>("IsSuspended")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_validated");
+                        .HasColumnName("is_suspended");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -451,9 +455,14 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("contract_code");
 
-                    b.Property<bool>("IsContractOver")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_contract_over");
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedByCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("assigned_by_code");
 
                     b.Property<DateOnly?>("RealEndDate")
                         .HasColumnType("date")
@@ -471,13 +480,11 @@ namespace MyUAAcademiaB.Migrations
                     b.HasKey("EmpCode", "ContractCode")
                         .HasName("pk_employees_contracts");
 
+                    b.HasIndex("AssignedByCode")
+                        .HasDatabaseName("ix_employees_contracts_assigned_by_code");
+
                     b.HasIndex("ContractCode")
                         .HasDatabaseName("ix_employees_contracts_contract_code");
-
-                    b.HasIndex("EmpCode")
-                        .IsUnique()
-                        .HasDatabaseName("ix_employees_contracts_emp_code")
-                        .HasFilter("\"is_contract_over\" = false");
 
                     b.ToTable("employees_contracts", (string)null);
                 });
@@ -883,6 +890,13 @@ namespace MyUAAcademiaB.Migrations
 
             modelBuilder.Entity("MyUAAcademiaB.Models.EmployeesContracts", b =>
                 {
+                    b.HasOne("MyUAAcademiaB.Models.Employees", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedByCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employees_contracts_employees_assigned_by_code");
+
                     b.HasOne("MyUAAcademiaB.Models.Contracts", "Contract")
                         .WithMany("EmployeesContracts")
                         .HasForeignKey("ContractCode")
@@ -896,6 +910,8 @@ namespace MyUAAcademiaB.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employees_contracts_employees_emp_code");
+
+                    b.Navigation("AssignedBy");
 
                     b.Navigation("Contract");
 

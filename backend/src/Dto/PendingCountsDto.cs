@@ -1,4 +1,4 @@
 ﻿namespace MyUAAcademiaB.Dto
 {
-    public record PendingCountsDto(int Students, int Employees);
+    public record PendingCountsDto(int Students);
 }

@@ -83,13 +83,20 @@ namespace MyUAAcademiaB.Controllers
 
             var email = _userService.GenerateUniqueEmail(employeeTocreate.FirstName, employeeTocreate.LastName, _userInterface.ProfessionalEmailExists);
 
+            // Créateur et attributeur = l'appelant (le CreatedByCode du corps est ignoré)
+            var callerCode = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            var now = DateTime.UtcNow;
+
             var employeeMap = _mapper.Map<Employees>(employeeTocreate);
+            employeeMap.Code = code;   // avant le hachage : le code sert de sel
             var pwd = _userService.SetFirstPasssword(employeeMap.LastName, employeeMap.FirstName);
             employeeMap.Pwd = _authService.HashPassword(employeeMap.Code, pwd);
             employeeMap.ProfessionalEmail = email;
             employeeMap.PersonalEmail = employeeTocreate.Email;
-            employeeMap.Code = code;
             employeeMap.UserRole = role;
+            employeeMap.CreatedByCode = callerCode;
+            employeeMap.CreatedAt = now;
+            employeeMap.IsSuspended = false;
             var employeeCreated = _employeeInterface.CreateEmployee(employeeMap);
 
             var employeeContract = new EmployeesContracts
@@ -98,8 +105,9 @@ namespace MyUAAcademiaB.Controllers
                 ContractCode = employeeTocreate.ContractCode,
                 RealStartingDate = employeeTocreate.RealStartingDate,
                 RealEndDate = employeeTocreate.RealEndDate,
-                IsContractOver = false,
-                RealSalary = employeeTocreate.RealSalary
+                RealSalary = employeeTocreate.RealSalary,
+                AssignedAt = now,
+                AssignedByCode = callerCode
             };
 
             var userContractRslt = _employeeInterface.CreateUserContract(employeeContract);

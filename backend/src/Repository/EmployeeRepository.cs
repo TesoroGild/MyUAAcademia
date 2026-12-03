@@ -59,7 +59,6 @@ namespace MyUAAcademiaB.Repository
             return _context.Employees.SingleOrDefault(e => e.Code == resetCredentials.Code && e.PersonalEmail == resetCredentials.Email);
         }
 
-        public int CountNotValidated() => _context.Employees.Count(e => !e.IsValidated);
 
 
         /*UPDATE*/

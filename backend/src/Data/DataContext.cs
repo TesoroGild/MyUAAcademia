@@ -137,10 +137,12 @@ namespace MyUAAcademiaB.Data
                 .HasForeignKey(ec => ec.ContractCode);
             modelBuilder.Entity<EmployeesContracts>()
                     .Property(ec => ec.EmpCode);
+            // « Un seul contrat en cours » dépend des dates et de la grâce : vérifié par l'application, pas par un index
             modelBuilder.Entity<EmployeesContracts>()
-                .HasIndex(ec => new { ec.EmpCode })
-                .IsUnique()
-                .HasFilter("\"is_contract_over\" = false");
+                .HasOne(ec => ec.AssignedBy)
+                .WithMany()
+                .HasForeignKey(ec => ec.AssignedByCode)
+                .OnDelete(DeleteBehavior.Restrict);
 
             /*PROGRAMS*/
             modelBuilder.Entity<Programs>()

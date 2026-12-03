@@ -17,7 +17,6 @@ namespace MyUAAcademiaB.Interfaces
         Employees GetEmployee(string code);
         ICollection<Employees> GetEmployees();
         Employees GetEmployeeForReset(ResetCredentialsDto resetCredentials);
-        int CountNotValidated();
 
         /*UPDATE*/
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);

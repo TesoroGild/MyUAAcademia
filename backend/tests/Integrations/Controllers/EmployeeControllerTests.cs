@@ -269,5 +269,36 @@ namespace integrations.Controllers
             body.Contains("marie@example.com").Should().Be(visible);
             body.Should().Contain("Dupont");
         }
+    
+
+        // ── Création : dates d'audit et appelant ──────────────────────────────
+
+        [Fact]
+        public async Task CreateEmployee_RecordsCallerAndDates_HashesWithTheRealCode()
+        {
+            Employees? created = null;
+            EmployeesContracts? assignment = null;
+            _employees.Setup(x => x.CreateEmployee(It.IsAny<Employees>()))
+                .Callback<Employees>(e => created = e).Returns((Employees e) => e);
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>()))
+                .Callback<EmployeesContracts>(c => assignment = c).Returns((EmployeesContracts c) => c);
+
+            var body = "{\"birthDay\":\"1985-09-02\",\"createdByCode\":\"SOMEONE-ELSE\",\"email\":\"marie@example.com\",\"empStatus\":\"WorkPermit\","
+                + "\"firstName\":\"Marie\",\"lastName\":\"Dupont\",\"nas\":123456789,\"phoneNumber\":\"+15145550123\",\"sexe\":\"F\","
+                + "\"streetAddress\":\"1234 rue des Erables\",\"nationality\":\"Francaise\",\"contractCode\":\"C-1\",\"jobTitle\":\"Professeur\","
+                + "\"realEndDate\":\"2027-12-31\",\"realSalary\":\"60000\",\"realStartingDate\":\"2027-01-05\"}";
+            var req = TestRequests.Create(HttpMethod.Post, "/api/Employee/employee", "Admin", false, "ADM-1");
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            created!.CreatedByCode.Should().Be("ADM-1");
+            created.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+            created.IsSuspended.Should().BeFalse();
+            assignment!.AssignedByCode.Should().Be("ADM-1");
+            assignment.AssignedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+            _auth.Verify(x => x.HashPassword(created.Code!, It.IsAny<string>()), Times.Once);   // avant : haché avec un code vide
+        }
     }
 }

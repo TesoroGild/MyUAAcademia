@@ -22,6 +22,7 @@ namespace MyUAAcademiaB
         {
             // l'ordre compte : le programme référence l'admin, les inscriptions référencent programme et étudiants
             SeedDemoAccounts();
+            SeedDemoContracts();
             SeedDemoProgram();
             SeedStudentEnrollment();
             SeedDemoApplicants();
@@ -34,7 +35,7 @@ namespace MyUAAcademiaB
                 LegalStatus = LegalStatus.Citizen,
                 BirthDay = birthDay,
                 FirstName = "Demo",
-                IsValidated = true,
+                CreatedAt = DateTime.UtcNow,
                 LastName = lastName,
                 Nas = nas,
                 Nationality = "Canadian",
@@ -98,6 +99,64 @@ namespace MyUAAcademiaB
                     UserRole = UserRole.Student,
                     IsDemo = true
                 });
+            }
+            _dataContext.SaveChanges();
+        }
+
+        // Un poste démo par rôle ; direction, secrétariat et professeur démo y sont attribués sans date de fin.
+        // L'admin démo n'a pas de contrat (exempté). Rattrape aussi les comptes démo créés avant les contrats.
+        private static readonly (string Role, string ContractCode, string JobTitle)[] DemoContracts =
+        [
+            ("director", "DEMO-CTR-DIR", "Direction (démo)"),
+            ("secretary", "DEMO-CTR-SEC", "Secrétariat (démo)"),
+            ("professor", "DEMO-CTR-PRO", "Professeur (démo)")
+        ];
+
+        private void SeedDemoContracts()
+        {
+            var adminCode = DemoAccounts.Codes["admin"][0];
+            if (!_dataContext.Employees.Any(e => e.Code == adminCode)) return;
+
+            foreach (var (role, contractCode, jobTitle) in DemoContracts)
+            {
+                if (!_dataContext.Contracts.Any(c => c.Code == contractCode))
+                {
+                    _dataContext.Contracts.Add(new Contracts
+                    {
+                        Code = contractCode,
+                        JobTitle = jobTitle,
+                        Department = "Informatique",
+                        Faculty = "Sciences",
+                        Description = "Poste fictif pour la démonstration.",
+                        Availability = "Lundi au vendredi",
+                        BaseSalary = "60000",
+                        MaximumWage = "80000",
+                        MinimumWage = 50000,
+                        NumberOfHours = 35,
+                        StartingDate = new DateOnly(2026, 1, 1),
+                        TypeOfEmployment = EmploymentType.FullTime,
+                        TypeOfOffer = OfferType.Permanent,
+                        WorkShift = WorkShift.Day
+                    });
+                    _dataContext.SaveChanges();
+                }
+
+                foreach (var code in DemoAccounts.Codes[role])
+                {
+                    if (!_dataContext.Employees.Any(e => e.Code == code)) continue;
+                    if (_dataContext.EmployeesContracts.Any(ec => ec.EmpCode == code)) continue;
+
+                    _dataContext.EmployeesContracts.Add(new EmployeesContracts
+                    {
+                        EmpCode = code,
+                        ContractCode = contractCode,
+                        RealStartingDate = new DateOnly(2026, 1, 1),
+                        RealEndDate = null,
+                        RealSalary = "60000",
+                        AssignedAt = DateTime.UtcNow,
+                        AssignedByCode = adminCode
+                    });
+                }
             }
             _dataContext.SaveChanges();
         }
