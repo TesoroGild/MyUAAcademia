@@ -21,10 +21,11 @@ const Row = ({ label, count, onClick }) => (
   </button>
 );
 
-// Compteurs fournis par le parent (idéalement un seul endpoint qui renvoie { students, employees })
-const PendingDossiersCard = ({ studentsCount = 0, employeesCount = 0 }) => {
+// Dossiers qui attendent une décision : seulement les candidatures étudiantes
+// (les employés arrivent déjà recrutés, il n'y a plus de validation dans MyUA)
+const PendingDossiersCard = ({ studentsCount = 0 }) => {
   const navigate = useNavigate();
-  const total = studentsCount + employeesCount;
+  const total = studentsCount;
 
   // Rien à faire : on le dit, plutôt que d'afficher une carte vide
   if (total === 0) {
@@ -57,11 +58,6 @@ const PendingDossiersCard = ({ studentsCount = 0, employeesCount = 0 }) => {
         label="Candidatures étudiantes"
         count={studentsCount}
         onClick={() => navigate("/employee/student/list", { state: { filter: "toProcess" } })}
-      />
-      <Row
-        label="Dossiers employés"
-        count={employeesCount}
-        onClick={() => navigate("/employee/employee/list")}
       />
     </div>
   );

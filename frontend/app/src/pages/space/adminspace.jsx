@@ -58,7 +58,7 @@ const AdminSpace = ({ user }) => {
     const load = async () => {
       try {
         const res = await getPendingCountsS();
-        setPending({ students: res.students ?? 0, employees: res.employees ?? 0 });
+        setPending({ students: res.students ?? 0 });
       } catch (e) {
         console.error(e);
       }
@@ -90,10 +90,7 @@ const AdminSpace = ({ user }) => {
           {/* ── À traiter : ce qui demande une action passe avant les chiffres ── */}
           {pending && (
             <section>
-              <PendingDossiersCard
-                studentsCount={pending.students}
-                employeesCount={pending.employees}
-              />
+              <PendingDossiersCard studentsCount={pending.students} />
             </section>
           )}
 
