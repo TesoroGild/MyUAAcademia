@@ -66,7 +66,7 @@ const EmployeesList = ({ user }) => {
   };
 
   const departments    = [...new Set(employees.map((e) => e.department).filter(Boolean))].sort();
-  const onDutyCount    = employees.filter((e) => e.isOnDuty && !e.isSuspended).length;
+  const onDutyCount    = employees.filter((e) => e.isOnDuty && !e.isSuspended && !isAdminAccount(e)).length;
   const suspendedCount = employees.filter((e) => e.isSuspended).length;
 
   return (

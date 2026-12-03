@@ -13,7 +13,7 @@ const EMPLOYEES = [
   { code: "E2", firstName: "Ben",  lastName: "Beta",  userRole: "Professor", department: "Informatique", isOnDuty: false, hasAccess: true,  isSuspended: false, userStatus: "Citizen" },
   { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director",  department: "Gestion",      isOnDuty: true,  hasAccess: false, isSuspended: true,  userStatus: "Citizen" },
   { code: "E4", firstName: "Dan",  lastName: "Delta", userRole: "Professor", department: "Physique",     isOnDuty: false, hasAccess: false, isSuspended: false, userStatus: "Citizen" },
-  { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin",   department: null,           isOnDuty: false, hasAccess: true,  isSuspended: false },
+  { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin",   department: null,           isOnDuty: true, hasAccess: true,  isSuspended: false },
 ];
 
 const renderPage = () => render(<MemoryRouter><EmployeesList user={{ userRole: "Admin" }} /></MemoryRouter>);
