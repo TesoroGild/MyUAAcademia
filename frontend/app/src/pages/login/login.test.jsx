@@ -83,6 +83,17 @@ describe("Login — erreurs", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(onLogin).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["ACCOUNT_SUSPENDED", "Votre compte est suspendu. Contactez l'administration."],
+    ["NO_ACTIVE_CONTRACT", "Vous n'avez aucun contrat en cours. Contactez l'administration."],
+  ])("employé refusé (%s) : affiche le message du back, sans connexion", async (code, message) => {
+    employeeLogin.mockResolvedValue({ success: false, status: 403, code, message });
+    const { onLogin } = renderLogin("employee");
+    submit();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(onLogin).not.toHaveBeenCalled();
+  });
 });
 
 describe("Login — comptes démo", () => {
