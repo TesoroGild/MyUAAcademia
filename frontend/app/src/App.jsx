@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
 import { createStorageSync } from "./utils/sessionSync.util";
+import { handleRejectedSessionCheck } from "./utils/sessionEnd.util";
 
 // ── Public ────────────────────────────────────────────────────────────────────
 import Home             from "./pages/home/home.jsx";
@@ -65,6 +66,7 @@ const readStoredUser = () => {
 const App = () => {
   const [user, setUser] = useState(readStoredUser);
   const [demoBlocked, setDemoBlocked] = useState(false);
+  const navigate = useNavigate();
   
   const saveUser = useCallback((u) => {
     setUser(u);
@@ -85,17 +87,20 @@ const App = () => {
       try {
         const response = await getUserBySessionS();
         if (response.success) {
+          // Le rôle vient de la réponse, pas du localStorage : il peut avoir changé (nouveau contrat)
           saveUser(response.userConnected);
         } else {
-          localStorage.clear();
+          // Suspension ou fin de contrat : déconnexion avec message ; sinon, simple session expirée
+          const loginPath = handleRejectedSessionCheck(response);
           setUser(null);
+          if (loginPath) navigate(loginPath, { replace: true });
         }
       } catch (error) {
         console.error(error);
       }
     };
     validate();
-  }, [saveUser]);
+  }, [saveUser, navigate]);
 
   useEffect(() => {
     const show = () => { setDemoBlocked(true); setTimeout(() => setDemoBlocked(false), 5000); };

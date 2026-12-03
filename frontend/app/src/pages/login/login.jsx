@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Toast, ToastToggle } from "flowbite-react";
 import { HiExclamation, HiEye, HiEyeOff, HiX } from "react-icons/hi";
 import { demoLoginS, employeeLogin, userLogin } from "../../services/auth.service";
 import { ADMIN_ROLES } from "../../utils/roles.util";
+import { takeSessionEndMessage } from "../../utils/sessionEnd.util";
 import uaLogo from '../../assets/img/UA_Logo2.jpg';
 import { Avatar } from "flowbite-react";
 
@@ -70,6 +71,14 @@ function Login({ type, onLogin }) {
   const [warnToast, setWarnToast] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
+
+  // Session coupée par le back (compte suspendu, plus de contrat) : on explique pourquoi on est ici
+  useEffect(() => {
+    const message = takeSessionEndMessage();
+    if (!message) return;
+    setErrorToast({ show: true, message });
+    setTimeout(() => setErrorToast({ show: false, message: "" }), 8000);
+  }, []);
 
   const showError = (msg) => {
     setErrorToast({ show: true, message: msg });

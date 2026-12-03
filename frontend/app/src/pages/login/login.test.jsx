@@ -96,6 +96,21 @@ describe("Login — erreurs", () => {
   });
 });
 
+describe("Login — session coupée par le back", () => {
+  it("affiche le message gardé lors de la reconnexion refusée (suspension, contrat)", async () => {
+    sessionStorage.setItem("sessionEndMessage", "Votre compte est suspendu. Contactez l'administration.");
+    renderLogin("employee");
+    expect(await screen.findByText("Votre compte est suspendu. Contactez l'administration.")).toBeInTheDocument();
+    expect(sessionStorage.getItem("sessionEndMessage")).toBeNull();
+  });
+
+  it("sans message gardé, aucun toast", () => {
+    sessionStorage.clear();
+    renderLogin("employee");
+    expect(screen.queryByText(/suspendu/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Login — comptes démo", () => {
   it("n'envoie qu'un rôle, sans identifiant", async () => {
     demoLoginS.mockResolvedValue({ success: true, userConnected: { userRole: "Director" } });

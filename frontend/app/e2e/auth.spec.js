@@ -84,6 +84,23 @@ test.describe('Auth — Login étudiant', () => {
     await expect(other).toHaveURL(/\/login\/user/, { timeout: 10000 });
   });
 
+  test('reconnexion refusée (compte suspendu) : retour à la connexion employé avec le message', async ({ page }) => {
+    await page.route('**/Auth/reconnect', (route) => json(route, 403, {
+      success: false, code: 'ACCOUNT_SUSPENDED', message: "Votre compte est suspendu. Contactez l'administration.",
+    }));
+    // Un employé était connecté : le navigateur a encore son user en localStorage
+    await page.goto('/home');
+    await page.evaluate(() => {
+      localStorage.setItem('user', JSON.stringify({ code: 'DUPM123', userRole: 'Professor' }));
+      localStorage.setItem('userRole', 'Professor');
+    });
+    await page.goto('/professorspace');
+
+    await expect(page).toHaveURL('/login/employee', { timeout: 10000 });
+    await expect(page.getByText("Votre compte est suspendu. Contactez l'administration.")).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('user'))).toBeNull();
+  });
+
   test('credentials incorrects affichent le message du back', async ({ page }) => {
     await page.route('**/Auth/login2', (route) => json(route, 401, { message: 'Identifiants incorrects' }));
     await page.fill('#code', 'WRONGCODE');
