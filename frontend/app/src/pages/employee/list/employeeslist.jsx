@@ -59,7 +59,7 @@ const EmployeesList = ({ user }) => {
     //supprimer
   };
 
-  const departments  = [...new Set(employees.filter((e) => e.userStatus == 1).map((e) => e.department).filter(Boolean))].sort();
+  const departments  = [...new Set(employees.filter((e) => e.isValidated).map((e) => e.department).filter(Boolean))].sort();
   const pendingList  = employees.filter((e) => !e.isValidated);
   const activeCount  = employees.filter((e) => e.isValidated).length;
   const inactiveCount = employees.filter((e) => e.isValidated).length;
@@ -189,7 +189,7 @@ const EmployeesList = ({ user }) => {
                 Tous
               </button>
               {departments.map((d) => {
-                const count = employees.filter((e) => e.userStatus == 1 && e.department === d).length;
+                const count = employees.filter((e) => e.isValidated && e.department === d).length;
                 return (
                   <button key={d} onClick={() => setDeptFilter(deptFilter === d ? "" : d)}
                     className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${deptFilter === d ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
