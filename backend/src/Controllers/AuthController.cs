@@ -90,16 +90,7 @@ namespace MyUAAcademiaB.Controllers
                 if (access.IsDenied)
                     return this.Forbidden(access.DeniedCode!, access.Message!);
 
-                var token = _jwtService.GenerateToken(userConnected.Code, access.Role, userConnected.IsDemo);
-
-                Response.Cookies.Append("SESSION_ID", token, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.None,
-                    Expires = DateTimeOffset.UtcNow.AddHours(2),
-                    Path = "/"
-                });
+                SetSessionCookie(_jwtService.GenerateToken(userConnected.Code, access.Role, userConnected.IsDemo));
 
                 var userMapped = _mapper.Map<EmployeeCoDto>(userConnected);
 
@@ -124,16 +115,7 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(userConnected.PermanentCode, userConnected.UserRole, userConnected.IsDemo);
-
-                Response.Cookies.Append("SESSION_ID", token, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true,
-                    SameSite = SameSiteMode.None,
-                    Expires = DateTimeOffset.UtcNow.AddHours(2),
-                    Path = "/"
-                });
+                SetSessionCookie(_jwtService.GenerateToken(userConnected.PermanentCode, userConnected.UserRole, userConnected.IsDemo));
 
                 return Ok(MapStudentWithPhase(userConnected));
             }
@@ -190,30 +172,8 @@ namespace MyUAAcademiaB.Controllers
             {
                 return StatusCode(400, new { message = "Identifiants invalides." });
             }
-            else
-            {
-                if (user is { IsDemo : true }) 
-                {
-                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
-                } 
-                else
-                {
-                    var resetToken = _jwtService.GenerateResetToken(user.Code, user.UserRole);
 
-                    Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
-                    {
-                        HttpOnly = true,
-                        Secure = true,
-                        SameSite = SameSiteMode.None,
-                        Expires = DateTimeOffset.UtcNow.AddMinutes(10),
-                        Path = "/api/Auth/reset"
-                    });
-
-                    var userMapped = _mapper.Map<EmployeeCoDto>(user);
-
-                    return Ok(userMapped);
-                }
-            }
+            return IssueResetCookie(user.Code!, user.UserRole, user.IsDemo, _mapper.Map<EmployeeCoDto>(user));
         }
 
         [HttpPost("prelogin2")]
@@ -230,30 +190,8 @@ namespace MyUAAcademiaB.Controllers
             {
                 return StatusCode(400, new { message = "Identifiants invalides." });
             }
-            else
-            {
-                if (user is { IsDemo: true })
-                {
-                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
-                }
-                else
-                {
-                    var resetToken = _jwtService.GenerateResetToken(user.PermanentCode, user.UserRole);
 
-                    Response.Cookies.Append("RESET_TOKEN", resetToken, new CookieOptions
-                    {
-                        HttpOnly = true,
-                        Secure = true,
-                        SameSite = SameSiteMode.None,
-                        Expires = DateTimeOffset.UtcNow.AddMinutes(10),
-                        Path = "/api/Auth/reset"
-                    });
-
-                    var userMapped = _mapper.Map<StudentCoDto>(user);
-
-                    return Ok(userMapped);
-                }
-            }
+            return IssueResetCookie(user.PermanentCode, user.UserRole, user.IsDemo, _mapper.Map<StudentCoDto>(user));
         }
 
         [HttpPost("logout")]
@@ -322,68 +260,7 @@ namespace MyUAAcademiaB.Controllers
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> UpdatePassword([FromBody] ResetPasswordCredentials resetPasswordCredentials)
         {
-            if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = "Format invalide." });
-
-            if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = PasswordPolicy.Message });
-
-            string token = Request.Cookies["RESET_TOKEN"];
-
-            if (string.IsNullOrEmpty(token))
-                return Unauthorized(new { message = "Action non autorisée." });
-
-            try
-            {
-                var handler = new JwtSecurityTokenHandler();
-                var validationParams = new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["ResetKey"])),
-                    ValidateIssuer = true,
-                    ValidIssuer = _configuration["ResetIssuer"],
-                    ValidateAudience = true,
-                    ValidAudience = _configuration["ResetIssuer"],
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.Zero
-                };
-
-                var principal = handler.ValidateToken(token, validationParams, out _);
-                var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
-                    ?? principal.FindFirstValue("sub");
-
-                if (string.IsNullOrEmpty(userCodeFromToken))
-                    return Unauthorized(new { message = "Token invalide." });
-
-                if (principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student))
-                    return Unauthorized(new { message = "Token invalide." });
-
-                if (_employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true })
-                    return this.Forbidden(ForbiddenCodes.DemoAccount,
-                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
-
-                var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
-
-                resetPasswordCredentials.UserCode = userCodeFromToken;
-                resetPasswordCredentials.NewPwd = hashedPwd;
-
-                var res = await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
-
-                if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
-
-                DeleteResetCookie();
-
-                return Ok(new { message = "Mot de passe mis à jour avec succès." });
-            }
-            catch (SecurityTokenExpiredException)
-            {
-                return Unauthorized(new { message = "Token expiré." });
-            }
-            catch (Exception)
-            {
-                return Unauthorized(new { message = "Token invalide." });
-            }
+            return await ResetPasswordAsync(resetPasswordCredentials, forStudent: false);
         }
 
         [HttpPut("reset/password2")]
@@ -391,6 +268,51 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> UpdatePassword2([FromBody] ResetPasswordCredentials resetPasswordCredentials)
+        {
+            return await ResetPasswordAsync(resetPasswordCredentials, forStudent: true);
+        }
+
+        // ── Helpers communs aux routes en double (employé / étudiant) ─────────
+
+        private const string DemoResetMessage = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.";
+
+        // prelogin / prelogin2 : compte démo refusé, sinon jeton de réinitialisation (10 min) sur le chemin /api/Auth/reset
+        private IActionResult IssueResetCookie(string code, UserRole role, bool isDemo, object response)
+        {
+            if (isDemo)
+                return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            Response.Cookies.Append("RESET_TOKEN", _jwtService.GenerateResetToken(code, role), new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Expires = DateTimeOffset.UtcNow.AddMinutes(10),
+                Path = "/api/Auth/reset"
+            });
+
+            return Ok(response);
+        }
+
+        private ClaimsPrincipal ValidateResetToken(string token)
+        {
+            var validationParams = new TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["ResetKey"])),
+                ValidateIssuer = true,
+                ValidIssuer = _configuration["ResetIssuer"],
+                ValidateAudience = true,
+                ValidAudience = _configuration["ResetIssuer"],
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero
+            };
+            return new JwtSecurityTokenHandler().ValidateToken(token, validationParams, out _);
+        }
+
+        // reset/password (employés) et reset/password2 (étudiants) : le rôle du jeton doit correspondre à la route,
+        // le code vient du jeton (jamais du corps), compte démo refusé, mot de passe haché avec le code
+        private async Task<IActionResult> ResetPasswordAsync(ResetPasswordCredentials resetPasswordCredentials, bool forStudent)
         {
             if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
                 return BadRequest(new { success = false, message = "Format invalide." });
@@ -405,20 +327,7 @@ namespace MyUAAcademiaB.Controllers
 
             try
             {
-                var handler = new JwtSecurityTokenHandler();
-                var validationParams = new TokenValidationParameters
-                {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["ResetKey"])),
-                    ValidateIssuer = true,
-                    ValidIssuer = _configuration["ResetIssuer"],
-                    ValidateAudience = true,
-                    ValidAudience = _configuration["ResetIssuer"],
-                    ValidateLifetime = true,
-                    ClockSkew = TimeSpan.Zero
-                };
-
-                var principal = handler.ValidateToken(token, validationParams, out _);
+                var principal = ValidateResetToken(token);
                 var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
                     ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
                     ?? principal.FindFirstValue("sub");
@@ -426,19 +335,22 @@ namespace MyUAAcademiaB.Controllers
                 if (string.IsNullOrEmpty(userCodeFromToken))
                     return Unauthorized(new { message = "Token invalide." });
 
-                if (principal.FindFirstValue(ClaimTypes.Role) != nameof(UserRole.Student))
+                var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
+                if (studentToken != forStudent)
                     return Unauthorized(new { message = "Token invalide." });
 
-                if (_userInterface.GetUser(userCodeFromToken) is { IsDemo: true })
-                    return this.Forbidden(ForbiddenCodes.DemoAccount,
-                        "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
-
-                var hashedPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
+                var isDemo = forStudent
+                    ? _userInterface.GetUser(userCodeFromToken) is { IsDemo: true }
+                    : _employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true };
+                if (isDemo)
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
 
                 resetPasswordCredentials.UserCode = userCodeFromToken;
-                resetPasswordCredentials.NewPwd = hashedPwd;
+                resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
 
-                var res = await _userInterface.UpdatePasswordAsync(resetPasswordCredentials);
+                var res = forStudent
+                    ? await _userInterface.UpdatePasswordAsync(resetPasswordCredentials)
+                    : await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
 
                 if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
 

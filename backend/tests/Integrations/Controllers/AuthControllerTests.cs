@@ -550,5 +550,57 @@ namespace integrations.Controllers
             SessionCookie(response).Should().NotBeNull()
                 .And.Subject.ToLowerInvariant().Should().Contain("expires=thu, 01 jan 1970");
         }
+    
+
+        // ── Cookie de session de login et login2 (verrouillé avant le partage de SetSessionCookie) ──
+
+        private static void ShouldBeASecureSessionCookie(string? cookie, string expectedRole)
+        {
+            cookie.Should().NotBeNull();
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=none").And.Contain("path=/");
+            var token = cookie.Split(';')[0]["SESSION_ID=".Length..];
+            new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
+                .Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == expectedRole);
+        }
+
+        [Fact]
+        public async Task Login_Employee_SetsASecureSessionCookie()
+        {
+            GivenLogin(new Employees { Code = "EMP-9", UserRole = UserRole.Professor });
+            GivenOpenContract("EMP-9", UserRole.Professor);
+
+            var response = await Login();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            ShouldBeASecureSessionCookie(SessionCookie(response), "Professor");
+        }
+
+        [Fact]
+        public async Task Login2_Student_SetsASecureSessionCookie_WithThePhase()
+        {
+            _authServiceMock.Setup(x => x.AuthenticateUser(It.IsAny<LoginCredentialsStudent>()))
+                .Returns(new AuthResponse { User = DemoStudent("STU-9", isDemo: false), StatusCode = 200 });
+            _userProgramInterfaceMock.Setup(x => x.GetStudentPrograms("STU-9"))
+                .Returns(new List<ProgEnrFinDto> { new() { Title = "P", Status = ApplicationStatus.Enrolled } });
+
+            var response = await CreateClient().PostAsJsonAsync("/api/Auth/login2", new { permanentCode = "STU-9", pwd = "Motdepasse123!" });
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            ShouldBeASecureSessionCookie(SessionCookie(response), "Student");
+            body.ToLowerInvariant().Should().Contain("\"phase\":\"active\"");
+        }
+
+        [Fact]
+        public async Task Login2_WrongPassword_Returns400_WithoutCookie()
+        {
+            _authServiceMock.Setup(x => x.AuthenticateUser(It.IsAny<LoginCredentialsStudent>()))
+                .Returns(new AuthResponse { StatusCode = 400, ErrorMessage = "Identifiants invalides." });
+
+            var response = await CreateClient().PostAsJsonAsync("/api/Auth/login2", new { permanentCode = "STU-9", pwd = "x" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            SessionCookie(response).Should().BeNull();
+        }
     }
 }
