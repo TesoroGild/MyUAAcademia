@@ -10,6 +10,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -150,13 +151,14 @@ const EmployeeCreate = ({ user }) => {
               </select>
             </Field>
             <Field label="Date de naissance" required error={errors.birthday?.message}>
-              <Controller name="birthday" control={control} rules={{ required: "Requis." }}
+              <Controller name="birthday" control={control} rules={{ required: "Requis.", validate: (v) => validateBirthDate(v, "employee") }}
                 render={({ field }) => (
                   <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                    selected={field.value ? new Date(field.value) : null}
-                    onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                    selected={fromIsoDate(field.value)}
+                    onChange={(date) => field.onChange(toIsoDate(date))}
                     placeholderText="jj/mm/aaaa" showYearDropdown scrollableYearDropdown
-                    yearDropdownItemNumber={80} maxDate={new Date()}
+                    yearDropdownItemNumber={100} 
+                    {...birthDateBounds("employee")}
                     className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                     popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}
                   />
@@ -291,8 +293,8 @@ const EmployeeCreate = ({ user }) => {
                         <Controller name="realStartingDate" control={control} rules={{ required: "Requis." }}
                           render={({ field }) => (
                             <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                              selected={field.value ? new Date(field.value) : null}
-                              onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                              selected={fromIsoDate(field.value)}
+                              onChange={(date) => field.onChange(toIsoDate(date))}
                               placeholderText="jj/mm/aaaa"
                               className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                               popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}
@@ -304,8 +306,8 @@ const EmployeeCreate = ({ user }) => {
                         <Controller name="realEndDate" control={control}
                           render={({ field }) => (
                             <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                              selected={field.value ? new Date(field.value) : null}
-                              onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                              selected={fromIsoDate(field.value)}
+                              onChange={(date) => field.onChange(toIsoDate(date))}
                               placeholderText="jj/mm/aaaa"
                               className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                               popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}

@@ -14,6 +14,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../utils/birthDate.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 const MAX_PROGRAMS = 3;
@@ -142,18 +143,18 @@ const AdmissionForm = () => {
           </Field>
           <Field label="Date de naissance" required error={errors.birthDay?.message}>
             <Controller name="birthDay" control={control}
-              rules={{ required: "La date de naissance est requise." }}
+              rules={{ required: "La date de naissance est requise.", validate: (v) => validateBirthDate(v, "student") }}
               render={({ field }) => (
                 <DatePicker
                   locale={fr}
                   dateFormat="dd/MM/yyyy"
-                  selected={field.value ? new Date(`${field.value}T00:00:00`) : null}
-                  onChange={(date) => field.onChange(date ? date.toLocaleDateString("en-CA") : "")}
+                  selected={fromIsoDate(field.value)}
+                  onChange={(date) => field.onChange(toIsoDate(date))}
                   placeholderText="jj/mm/aaaa"
                   showYearDropdown
                   scrollableYearDropdown
-                  yearDropdownItemNumber={80}
-                  maxDate={new Date()}
+                  yearDropdownItemNumber={100}
+                  {...birthDateBounds("student")}
                   className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                   popperPlacement="bottom-start"
                   popperProps={{ strategy: "fixed" }}

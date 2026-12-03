@@ -13,6 +13,7 @@ import { fr } from "date-fns/locale";
 import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -63,7 +64,7 @@ const Alert = ({ type, message, action }) => {
 };
 
 // ── Sélecteur de programme avec recherche ─────────────────────────────────────
-const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
+const ProgramSection = ({ programs, onProgramSelect }) => {
   const [search, setSearch]             = useState("");
   const [gradeFilter, setGradeFilter]   = useState("");
   const [selectedProgram, setSelectedProgram] = useState(null);
@@ -95,18 +96,6 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
         <p className="text-xs text-slate-400 mt-0.5">Rôle et programme d&apos;inscription</p>
       </div>
       <div className="p-6 flex flex-col gap-5">
-
-        {/* Rôle */}
-        <Field label="Rôle" required error={errors.userRole?.message}>
-          <div className="flex gap-6 pt-1">
-            {[{ val: "Student", label: "Étudiant" }].map(({ val, label }) => (
-              <label key={val} className="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
-                <input type="radio" value={val} {...register("userRole", { required: "Le rôle est requis." })} className="accent-blue-700" />
-                {label}
-              </label>
-            ))}
-          </div>
-        </Field>
 
         {/* Programme sélectionné */}
         {selectedProgram ? (
@@ -321,18 +310,18 @@ const Create = ({ user }) => {
               <Controller
                 name="birthDay"
                 control={control}
-                rules={{ required: "La date de naissance est requise." }}
+                rules={{ required: "La date de naissance est requise.", validate: (v) => validateBirthDate(v, "student") }}
                 render={({ field }) => (
                   <DatePicker
                     locale={fr}
                     dateFormat="dd/MM/yyyy"
-                    selected={field.value ? new Date(field.value) : null}
-                    onChange={(date) => field.onChange(date.toISOString().split("T")[0])}
+                    selected={fromIsoDate(field.value)}
+                    onChange={(date) => field.onChange(toIsoDate(date))}
                     placeholderText="jj/mm/aaaa"
                     showYearDropdown
                     scrollableYearDropdown
-                    yearDropdownItemNumber={80}
-                    maxDate={new Date()}
+                    yearDropdownItemNumber={100}
+                    {...birthDateBounds("student")}
                     className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                     popperPlacement="bottom-start"
                     popperProps={{ strategy: "fixed" }}
