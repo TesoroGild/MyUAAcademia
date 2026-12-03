@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -57,6 +58,14 @@ namespace MyUAAcademiaB.Repository
                 .Include(ec => ec.Employee)
                 .Include(ec => ec.Contract)
                 .FirstOrDefault(ec => ec.EmpCode == empCode && ec.ContractCode == contractCode);
+        }
+
+        public void UpdateRole(string code, UserRole role)
+        {
+            var employee = _context.Employees.FirstOrDefault(e => e.Code == code);
+            if (employee == null) return;
+            employee.UserRole = role;
+            _context.SaveChanges();
         }
 
         public EmployeesContracts UpdateAssignment(EmployeesContracts assignment)

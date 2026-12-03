@@ -92,6 +92,31 @@ namespace MyUAAcademiaB.Services
                 ToDto(assignment, assignment.Employee, assignment.Contract, sessionCalendar.Today()));
         }
 
+        // ── Accès à la connexion ───────────────────────────────────────────────
+
+        // À appeler après la vérification du mot de passe : l'état du compte n'est jamais révélé avant.
+        // Le rôle vient du contrat en cours ; Employees.UserRole en garde une copie, mise à jour si elle a changé.
+        public EmployeeAccess CheckAccess(Employees employee)
+        {
+            if (employee.IsSuspended)
+                return new(ForbiddenCodes.AccountSuspended, "Votre compte est suspendu. Contactez l'administration.", employee.UserRole);
+
+            if (employee.UserRole == UserRole.Admin)
+                return new(null, null, UserRole.Admin);   // compte institutionnel, exempté de contrat
+
+            var current = EmploymentRules.CurrentAssignment(employeeInterface.GetAssignments(employee.Code) ?? [], sessionCalendar.Today());
+            if (current == null)
+                return new(ForbiddenCodes.NoActiveContract, "Vous n'avez aucun contrat en cours. Contactez l'administration.", employee.UserRole);
+
+            var role = current.Contract?.GrantedRole ?? employee.UserRole;
+            if (role != employee.UserRole)
+            {
+                employee.UserRole = role;
+                employeeInterface.UpdateRole(employee.Code!, role);
+            }
+            return new(null, null, role);
+        }
+
         private static AssignmentResult Fail(ReviewOutcome outcome, string message, string? code = null) =>
             new(new ReviewResult(outcome, message, code));
 

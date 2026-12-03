@@ -296,5 +296,84 @@ namespace units.Services
             // Assert
             result.Should().Be(expected);
         }
+    
+
+        // ── Règle d'accès et rôle à la connexion (§2, §7) — aujourd'hui : 3 décembre 2026 ──
+
+        private static Employees Fresh(UserRole role = UserRole.Professor, bool suspended = false) =>
+            new() { Code = "EMP-5", UserRole = role, IsSuspended = suspended };
+
+        private void GivenAssignmentsOfEmp5(params (string Code, string Start, string? End, UserRole Role)[] items) =>
+            _employees.Setup(x => x.GetAssignments("EMP-5")).Returns(items.Select(i => new EmployeesContracts
+            {
+                EmpCode = "EMP-5", ContractCode = i.Code, RealStartingDate = DateOnly.Parse(i.Start),
+                RealEndDate = i.End is null ? null : DateOnly.Parse(i.End), RealSalary = "1", AssignedByCode = "ADM-1",
+                Contract = new Contracts { Code = i.Code, GrantedRole = i.Role }
+            }).ToList());
+
+        [Fact]
+        public void CheckAccess_Suspended_IsDeniedEvenWithAnActiveContract()
+        {
+            GivenAssignmentsOfEmp5(("C", "2025-01-05", null, UserRole.Professor));
+
+            Sut().CheckAccess(Fresh(suspended: true)).DeniedCode.Should().Be("ACCOUNT_SUSPENDED");
+        }
+
+        [Fact]
+        public void CheckAccess_Admin_NeedsNoContract()
+        {
+            var access = Sut().CheckAccess(Fresh(UserRole.Admin));
+
+            access.IsDenied.Should().BeFalse();
+            access.Role.Should().Be(UserRole.Admin);
+            _employees.Verify(x => x.GetAssignments(It.IsAny<string>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData("2026-11-04", false)]   // fini il y a 29 jours : encore la grâce
+        [InlineData("2026-11-02", true)]    // fini il y a 31 jours
+        public void CheckAccess_AfterTheEnd_FollowsTheGrace(string end, bool denied)
+        {
+            GivenAssignmentsOfEmp5(("C", "2025-01-05", end, UserRole.Professor));
+
+            var access = Sut().CheckAccess(Fresh());
+
+            access.IsDenied.Should().Be(denied);
+            if (denied) access.DeniedCode.Should().Be("NO_ACTIVE_CONTRACT");
+        }
+
+        [Fact]
+        public void CheckAccess_ContractStartsTomorrow_IsDenied()
+        {
+            GivenAssignmentsOfEmp5(("C", "2026-12-04", null, UserRole.Professor));
+
+            Sut().CheckAccess(Fresh()).DeniedCode.Should().Be("NO_ACTIVE_CONTRACT");
+        }
+
+        // Direction attribuée à l'avance : encore Professor avant la date de début
+        [Fact]
+        public void CheckAccess_DirectionAssignedAhead_KeepsProfessorUntilItStarts()
+        {
+            GivenAssignmentsOfEmp5(("PROF", "2025-01-05", "2026-12-23", UserRole.Professor), ("DIR", "2026-12-24", null, UserRole.Director));
+
+            var access = Sut().CheckAccess(Fresh());
+
+            access.Role.Should().Be(UserRole.Professor);
+            _employees.Verify(x => x.UpdateRole(It.IsAny<string>(), It.IsAny<UserRole>()), Times.Never);
+        }
+
+        // Après la date de début : Director, et la copie Employees.UserRole est mise à jour
+        [Fact]
+        public void CheckAccess_DirectionStarted_GivesDirector_AndUpdatesTheRole()
+        {
+            GivenAssignmentsOfEmp5(("PROF", "2025-01-05", "2026-11-30", UserRole.Professor), ("DIR", "2026-12-01", null, UserRole.Director));
+            var employee = Fresh();
+
+            var access = Sut().CheckAccess(employee);
+
+            access.Role.Should().Be(UserRole.Director);
+            employee.UserRole.Should().Be(UserRole.Director);
+            _employees.Verify(x => x.UpdateRole("EMP-5", UserRole.Director), Times.Once);
+        }
     }
 }

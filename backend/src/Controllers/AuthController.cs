@@ -20,7 +20,7 @@ namespace MyUAAcademiaB.Controllers
     [ApiController]
     public class AuthController(IAuthService authService, IMapper mapper, IEmployeeInterface employeeInterface,
         IUserInterface userInterface, JwtService jwtService, IConfiguration configuration,
-        IUserProgramService userProgramService) : ControllerBase
+        IUserProgramService userProgramService, IEmployeeService employeeService) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IMapper _mapper = mapper;
@@ -29,6 +29,7 @@ namespace MyUAAcademiaB.Controllers
         private readonly JwtService _jwtService = jwtService;
         private readonly IConfiguration _configuration = configuration;
         private readonly IUserProgramService _userProgramService = userProgramService;
+        private readonly IEmployeeService _employeeService = employeeService;
 
         private StudentCoDto MapStudentWithPhase(Users user)
         {
@@ -46,6 +47,15 @@ namespace MyUAAcademiaB.Controllers
                 Secure = true,
                 SameSite = SameSiteMode.None,
                 Expires = DateTimeOffset.UtcNow.AddHours(2),
+                Path = "/"
+            });
+
+        private void DeleteSessionCookie() =>
+            Response.Cookies.Delete("SESSION_ID", new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
                 Path = "/"
             });
 
@@ -75,7 +85,12 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
-                var token = _jwtService.GenerateToken(userConnected.Code, userConnected.UserRole, userConnected.IsDemo);
+                // Mot de passe vérifié : on peut maintenant refuser selon l'état du compte (suspension, contrat)
+                var access = _employeeService.CheckAccess(userConnected);
+                if (access.IsDenied)
+                    return this.Forbidden(access.DeniedCode!, access.Message!);
+
+                var token = _jwtService.GenerateToken(userConnected.Code, access.Role, userConnected.IsDemo);
 
                 Response.Cookies.Append("SESSION_ID", token, new CookieOptions
                 {
@@ -142,7 +157,11 @@ namespace MyUAAcademiaB.Controllers
             var employee = _employeeInterface.GetEmployee(code);
             if (employee is { IsDemo: true })
             {
-                SetSessionCookie(_jwtService.GenerateToken(employee.Code, employee.UserRole, employee.IsDemo));
+                var access = _employeeService.CheckAccess(employee);
+                if (access.IsDenied)
+                    return this.Forbidden(access.DeniedCode!, access.Message!);
+
+                SetSessionCookie(_jwtService.GenerateToken(employee.Code, access.Role, employee.IsDemo));
                 return Ok(_mapper.Map<EmployeeCoDto>(employee));
             }
 
@@ -278,6 +297,18 @@ namespace MyUAAcademiaB.Controllers
             }
             else
             {
+                // Une session ouverte ne survit pas à une suspension ni à la fin d'un contrat
+                var access = _employeeService.CheckAccess(currenEmployee);
+                if (access.IsDenied)
+                {
+                    DeleteSessionCookie();
+                    return this.Forbidden(access.DeniedCode!, access.Message!);
+                }
+
+                // Rôle changé depuis l'émission du jeton (nouveau contrat commencé) : nouveau jeton
+                if (User.FindFirstValue(ClaimTypes.Role) != access.Role.ToString())
+                    SetSessionCookie(_jwtService.GenerateToken(currenEmployee.Code, access.Role, currenEmployee.IsDemo));
+
                 var userMapped = _mapper.Map<EmployeeCoDto>(currenEmployee);
                 return Ok(userMapped);
             }

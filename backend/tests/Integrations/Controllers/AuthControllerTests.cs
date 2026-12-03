@@ -164,6 +164,7 @@ namespace integrations.Controllers
         {
             _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-PRO-001"))
                 .Returns(DemoEmployee("DEMO-PRO-001", UserRole.Professor));
+            GivenOpenContract("DEMO-PRO-001", UserRole.Professor);   // le seed donne un poste démo
 
             var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "professor" });
 
@@ -446,6 +447,108 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             _updated!.UserCode.Should().Be("PRO-1");
+        }
+    
+
+        // ── Accès des employés : suspension et contrat (§2), rôle du contrat (§7) ──
+
+        private void GivenOpenContract(string code, UserRole role) =>
+            _employeeInterfaceMock.Setup(x => x.GetAssignments(code)).Returns(new List<EmployeesContracts>
+            {
+                new() { EmpCode = code, ContractCode = "C-" + code, RealStartingDate = new DateOnly(2020, 1, 5), RealSalary = "1",
+                        AssignedByCode = "ADM-1", Contract = new Contracts { Code = "C-" + code, GrantedRole = role } }
+            });
+
+        private void GivenLogin(Employees employee) =>
+            _authServiceMock.Setup(x => x.AuthenticateEmployee(It.IsAny<LoginCredentials>()))
+                .Returns(new AuthResponse { Employee = employee, StatusCode = 200 });
+
+        private Task<HttpResponseMessage> Login() =>
+            CreateClient().PostAsJsonAsync("/api/Auth/login", new { code = "EMP-9", pwd = "Motdepasse123!" });
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Login_SuspendedEmployee_Returns403_WithoutCookie()
+        {
+            GivenLogin(new Employees { Code = "EMP-9", UserRole = UserRole.Professor, IsSuspended = true });
+            GivenOpenContract("EMP-9", UserRole.Professor);
+
+            var response = await Login();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("ACCOUNT_SUSPENDED");
+            SessionCookie(response).Should().BeNull();
+        }
+
+        // Mauvais mot de passe : l'état du compte n'est jamais révélé
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Login_WrongPasswordOfASuspendedAccount_Returns400_NotSuspended()
+        {
+            _authServiceMock.Setup(x => x.AuthenticateEmployee(It.IsAny<LoginCredentials>()))
+                .Returns(new AuthResponse { StatusCode = 400, ErrorMessage = "Identifiants invalides." });
+
+            var response = await Login();
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().NotContain("ACCOUNT_SUSPENDED");
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Login_NoActiveContract_Returns403()
+        {
+            GivenLogin(new Employees { Code = "EMP-9", UserRole = UserRole.Professor });
+
+            var response = await Login();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("NO_ACTIVE_CONTRACT");
+            SessionCookie(response).Should().BeNull();
+        }
+
+        // Le rôle du jeton vient du contrat en cours, pas de la copie en base
+        [Fact]
+        public async Task Login_RoleComesFromTheActiveContract()
+        {
+            GivenLogin(new Employees { Code = "EMP-9", UserRole = UserRole.Professor });
+            GivenOpenContract("EMP-9", UserRole.Director);
+
+            var response = await Login();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            var token = SessionCookie(response)!.Split(';')[0]["SESSION_ID=".Length..];
+            new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
+                .Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == "Director");
+            _employeeInterfaceMock.Verify(x => x.UpdateRole("EMP-9", UserRole.Director), Times.Once);
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task DemoLogin_DemoProfessorWithoutContract_Returns403()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-PRO-001")).Returns(DemoEmployee("DEMO-PRO-001", UserRole.Professor));
+
+            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "professor" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            SessionCookie(response).Should().BeNull();
+        }
+
+        // Une session ouverte ne survit pas à une suspension : 403 et cookie supprimé
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Reconnect_SuspendedEmployee_Returns403_AndDeletesTheSessionCookie()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("EMP-9"))
+                .Returns(new Employees { Code = "EMP-9", UserRole = UserRole.Professor, IsSuspended = true });
+
+            var response = await CreateClient().SendAsync(TestRequests.Create(HttpMethod.Get, "/api/Auth/reconnect", "Professor", false, "EMP-9"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("ACCOUNT_SUSPENDED");
+            SessionCookie(response).Should().NotBeNull()
+                .And.Subject.ToLowerInvariant().Should().Contain("expires=thu, 01 jan 1970");
         }
     }
 }

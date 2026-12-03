@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -16,6 +17,7 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<EmployeesContracts> GetAssignments(string? empCode);
         EmployeesContracts? GetAssignment(string empCode, string contractCode);
         EmployeesContracts UpdateAssignment(EmployeesContracts assignment);
+        void UpdateRole(string code, UserRole role);
 
         /*READ*/
         Employees GetEmployee(string code);
