@@ -27,7 +27,8 @@ namespace MyUAAcademiaB.Helper
             CreateMap<Employees, EmployeeCoDto>();
             CreateMap<EmployeeCoDto, Employees>();
             CreateMap<Employees, EmployeeTDDto>()
-                .ForMember(dest => dest.UserStatus, opt => opt.MapFrom(src => src.LegalStatus));
+                .ForMember(dest => dest.UserStatus, opt => opt.MapFrom(src => src.LegalStatus))
+                .ForMember(dest => dest.BirthDay, opt => opt.MapFrom(src => src.BirthDay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
             CreateMap<EmployeeTDDto, Employees>();
             CreateMap<Programs, ProgramDto>();
             CreateMap<ProgramDto, Programs>();

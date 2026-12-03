@@ -37,5 +37,13 @@ namespace units.Helper
 
             student.LegalStatus.Should().Be(LegalStatus.StudyPermit);
         }
+
+        [Fact]
+        public void EmployeeDetails_BirthDayIsIso()
+        {
+            var dto = _mapper.Map<EmployeeTDDto>(new Employees { Code = "EMP-1", BirthDay = new DateOnly(1985, 9, 2) });
+
+            dto.BirthDay.Should().Be("1985-09-02");
+        }
     }
 }

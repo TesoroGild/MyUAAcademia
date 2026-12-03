@@ -127,6 +127,9 @@ namespace MyUAAcademiaB.Controllers
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            if (!User.IsInRole(nameof(UserRole.Admin)))
+                employees.ForEach(e => WithoutPersonalData(e));
+
             return Ok(employees);
         }
 
@@ -142,7 +145,22 @@ namespace MyUAAcademiaB.Controllers
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            if (!CanSeePersonalData(code))
+                WithoutPersonalData(employee);
+
             return Ok(employee);
+        }
+
+        private bool CanSeePersonalData(string code) =>
+            User.IsInRole(nameof(UserRole.Admin))
+            || string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), code, StringComparison.OrdinalIgnoreCase);
+
+        private static EmployeeTDDto WithoutPersonalData(EmployeeTDDto dto)
+        {
+            dto.Nationality = null;
+            dto.PersonalEmail = null;
+            dto.StreetAddress = null;
+            return dto;
         }
 
         [HttpPost("exist")]

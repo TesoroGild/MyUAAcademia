@@ -21,5 +21,8 @@ namespace MyUAAcademiaB.Dto
         public char Sexe { get; set; }
         public LegalStatus UserStatus { get; set; }
         public bool IsValidated { get; set; }
+        public string? Nationality { get; set; }
+        public string? PersonalEmail { get; set; }
+        public string? StreetAddress { get; set; }
     }
 }

@@ -17,7 +17,7 @@ namespace MyUAAcademiaB.Dto
 
         public string Nationality { get; set; }
 
-        public required char Sexe { get; set; }
+        public char Sexe { get; set; }
 
         public UserRole UserRole { get; set; }
 

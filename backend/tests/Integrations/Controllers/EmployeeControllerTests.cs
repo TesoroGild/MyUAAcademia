@@ -37,7 +37,11 @@ namespace integrations.Controllers
                 FirstName = "Marie",
                 LastName = "Dupont",
                 BirthDay = new DateOnly(1985, 9, 2),
-                ProfessionalEmail = "marie.dupont@myua.ca"
+                ProfessionalEmail = "marie.dupont@myua.ca",
+                Nationality = "Francaise",
+                PersonalEmail = "marie@example.com",
+                StreetAddress = "1 rue A",
+                Nas = 123456789
             });
             _employees.Setup(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()))
                 .Callback<EmployeeTU>(e => _update = e)
@@ -213,6 +217,57 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
             _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
+        }
+
+        private Task<HttpResponseMessage> Get(string url, string role, string? code = null) =>
+            _client.SendAsync(TestRequests.Create(HttpMethod.Get, url, role, false, code));
+
+        [Fact]
+        public async Task GetEmployee_Admin_SeesPersonalData_IsoBirthDay_NoNas()
+        {
+            var body = await (await Get("/api/Employee/employee/EMP-2", "Admin", "ADM-1")).Content.ReadAsStringAsync();
+
+            body.Should().Contain("marie@example.com").And.Contain("1 rue A").And.Contain("Francaise").And.Contain("1985-09-02");
+            body.Should().NotContain("123456789");
+        }
+
+        [Fact]
+        public async Task GetEmployee_Self_SeesPersonalData()
+        {
+            var body = await (await Get("/api/Employee/employee/EMP-2", "Professor", "EMP-2")).Content.ReadAsStringAsync();
+
+            body.Should().Contain("marie@example.com").And.Contain("1 rue A");
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Professor")]
+        [InlineData("Director")]
+        public async Task GetEmployee_OtherEmployee_DoesNotSeePersonalData(string role)
+        {
+            var response = await Get("/api/Employee/employee/EMP-2", role, "EMP-9");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            body.Should().Contain("Dupont");
+            body.Should().NotContain("marie@example.com").And.NotContain("1 rue A").And.NotContain("123456789");
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Admin", true)]
+        [InlineData("Director", false)]
+        public async Task GetEmployees_PersonalDataOnlyForAdmin(string role, bool visible)
+        {
+            _employees.Setup(x => x.GetEmployees()).Returns(new List<Employees>
+            {
+                new() { Code = "EMP-2", FirstName = "Marie", LastName = "Dupont", PersonalEmail = "marie@example.com", StreetAddress = "1 rue A" }
+            });
+
+            var body = await (await Get("/api/Employee/employees", role, "X-1")).Content.ReadAsStringAsync();
+
+            body.Contains("marie@example.com").Should().Be(visible);
+            body.Should().Contain("Dupont");
         }
     }
 }
