@@ -142,6 +142,14 @@ namespace MyUAAcademiaB.Repository
             return employee;
         }
 
+        public void SetSuspended(string code, bool isSuspended)
+        {
+            var employee = _context.Employees.FirstOrDefault(e => e.Code == code);
+            if (employee == null) return;
+            employee.IsSuspended = isSuspended;
+            _context.SaveChanges();
+        }
+
         /*DELETE*/
     }
 }

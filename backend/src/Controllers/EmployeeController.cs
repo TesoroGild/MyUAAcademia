@@ -297,6 +297,30 @@ namespace MyUAAcademiaB.Controllers
             return Ok(_mapper.Map<EmployeeTDDto>(employeeUpdated));
         }
 
+        [HttpPut("suspend")]
+        [ProducesResponseType(200, Type = typeof(EmployeeTDDto))]
+        [ProducesResponseType(403)]
+        [ProducesResponseType(404)]
+        [Authorize(Roles = nameof(UserRole.Admin))]
+        [Authorize(Policy = "NotDemo")]
+        public IActionResult SuspendEmployee([FromBody] SuspendEmployeeDto dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Code))
+                return BadRequest(new { success = false, message = "Code de l'employé manquant." });
+
+            var employee = _employeeInterface.GetEmployee(dto.Code);
+            if (employee == null)
+                return NotFound(new { success = false, message = "Employé introuvable." });
+
+            if (employee.UserRole == UserRole.Admin)
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Le compte admin ne peut pas être suspendu.");
+
+            _employeeInterface.SetSuspended(employee.Code!, dto.IsSuspended);
+            employee.IsSuspended = dto.IsSuspended;
+
+            return Ok(_mapper.Map<EmployeeTDDto>(employee));
+        }
+
 
         /*DELETE*/
     }

@@ -27,6 +27,7 @@ namespace MyUAAcademiaB.Interfaces
         /*UPDATE*/
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
         Employees UpdateEmployee(EmployeeTU eltsToUpdate);
+        void SetSuspended(string code, bool isSuspended);
 
         /*DELETE*/
     }

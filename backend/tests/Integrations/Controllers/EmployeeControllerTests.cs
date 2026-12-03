@@ -425,5 +425,67 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
             body.Should().Contain("Dupont").And.Contain("\"status\":\"Active\"");
         }
+
+        // ── Suspension (§3) ─────────────────────────────────────────────────
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Suspend_Admin_SetsTheFlag_Returns200(bool suspended)
+        {
+            var response = await Send(HttpMethod.Put, "/api/Employee/suspend", "Admin",
+                "{\"code\":\"EMP-2\",\"isSuspended\":" + suspended.ToString().ToLower() + "}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _employees.Verify(x => x.SetSuspended("EMP-2", suspended), Times.Once);
+        }
+
+        // Le compte institutionnel ne peut pas se verrouiller lui-même
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Suspend_TargetAdmin_Returns403()
+        {
+            _employees.Setup(x => x.GetEmployee("ADM-9")).Returns(new Employees { Code = "ADM-9", UserRole = MyUAAcademiaB.Enums.UserRole.Admin });
+
+            var response = await Send(HttpMethod.Put, "/api/Employee/suspend", "Admin", "{\"code\":\"ADM-9\",\"isSuspended\":true}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("FORBIDDEN_ROLE");
+            _employees.Verify(x => x.SetSuspended(It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Suspend_UnknownEmployee_Returns404()
+        {
+            var response = await Send(HttpMethod.Put, "/api/Employee/suspend", "Admin", "{\"code\":\"NOPE\",\"isSuspended\":true}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Director")]
+        [InlineData("Secretary")]
+        [InlineData("Professor")]
+        public async Task Suspend_NonAdmin_Returns403(string role)
+        {
+            var response = await Send(HttpMethod.Put, "/api/Employee/suspend", role, "{\"code\":\"EMP-2\",\"isSuspended\":true}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _employees.Verify(x => x.SetSuspended(It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Suspend_DemoAdmin_Returns403_DemoAccount()
+        {
+            var req = TestRequests.Create(HttpMethod.Put, "/api/Employee/suspend", "Admin", true, "DEMO-ADM-001");
+            req.Content = new StringContent("{\"code\":\"EMP-2\",\"isSuspended\":true}", Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
+        }
     }
 }
