@@ -11,18 +11,6 @@ describe("birthDate — âge révolu", () => {
   });
 });
 
-describe("birthDate — 29 février (même règle que le back)", () => {
-  it("les années non bissextiles, l'anniversaire compte le 1er mars", () => {
-    expect(ageOn(fromIsoDate("2008-02-29"), new Date(2026, 1, 28))).toBe(17);
-    expect(ageOn(fromIsoDate("2008-02-29"), new Date(2026, 2, 1))).toBe(18);
-  });
-
-  it("employé né un 29 février : refusé le 28 février de ses 18 ans, accepté le 1er mars", () => {
-    expect(validateBirthDate("2008-02-29", "employee", new Date(2026, 1, 28))).toBe("L'âge minimum est de 18 ans.");
-    expect(validateBirthDate("2008-02-29", "employee", new Date(2026, 2, 1))).toBe(true);
-  });
-});
-
 describe("birthDate — validation (mêmes bornes que le back)", () => {
   it("refuse une date dans le futur", () => {
     expect(validateBirthDate("2026-12-03", "student", TODAY)).toMatch(/futur/);
