@@ -54,6 +54,7 @@ import Course           from "./pages/student/course/course.jsx";
 import CourseEnrollment from "./pages/student/create/create.jsx";
 import StudentList      from "./pages/student/list/list.jsx";
 import ContractCreate   from "./pages/employee/contract/contract.jsx";
+import Assignments      from "./pages/employee/contract/assignments.jsx";
 
 import { getUserBySessionS } from "./services/auth.service.js";
 
@@ -195,6 +196,7 @@ const App = () => {
           <Route path="/employee/student/course"        element={<Course          user={user} />} />
           <Route path="/employee/student/inscription"   element={<Inscription     user={user} />} />
           <Route path="/employee/contracts"             element={<ContractCreate user={user} />} />
+          <Route path="/employee/contracts/assignments" element={<Assignments user={user} />} />
           <Route path="/admin/student/:permanentcode"   element={<StudentDetails user={user} />} />
         </Route>
 

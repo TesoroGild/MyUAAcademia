@@ -2,11 +2,11 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { vi } from "vitest";
 import EmployeeDetails from "./details";
-import { getEmployeeS } from "../../../services/employee.service";
+import { getEmployeeS, getAssignmentsS } from "../../../services/employee.service";
 import { updateUser } from "../../../services/profile.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
-vi.mock("../../../services/employee.service", () => ({ getEmployeeS: vi.fn() }));
+vi.mock("../../../services/employee.service", () => ({ getEmployeeS: vi.fn(), getAssignmentsS: vi.fn() }));
 vi.mock("../../../services/profile.service", () => ({ updateUser: vi.fn() }));
 
 const PROF = {
@@ -28,6 +28,7 @@ const renderAs = (viewer, code = PROF.code) =>
 beforeEach(() => {
   vi.clearAllMocks();
   getEmployeeS.mockResolvedValue(PROF);
+  getAssignmentsS.mockResolvedValue({ success: true, assignments: [] });
 });
 
 describe("Profil employé — qui peut modifier", () => {
@@ -81,5 +82,41 @@ describe("Profil employé — enregistrement par l'admin", () => {
     await openAndSave();
     expect(await screen.findByText(/Numéro de téléphone invalide/)).toBeInTheDocument();
     expect(screen.getByText("Enregistrer les modifications")).toBeInTheDocument();
+  });
+});
+
+describe("Profil employé — contrats", () => {
+  const ASSIGNMENTS = [
+    { empCode: "DUPM123", contractCode: "C2", jobTitle: "Professeure", grantedRole: "Professor", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
+    { empCode: "DUPM123", contractCode: "C1", jobTitle: "Chargée de cours", grantedRole: "Professor", realStartingDate: "2025-01-06", realEndDate: "2025-04-27", status: "Ended" },
+  ];
+
+  it("le personnel voit l'historique des contrats et le lien « Attribuer » pré-rempli", async () => {
+    getAssignmentsS.mockResolvedValue({ success: true, assignments: ASSIGNMENTS });
+    renderAs(ADMIN);
+    expect(await screen.findByText("Professeure · Professeur")).toBeInTheDocument();
+    expect(screen.getByText("En poste")).toBeInTheDocument();
+    expect(screen.getByText("Terminé")).toBeInTheDocument();
+    expect(screen.getByText("+ Attribuer un contrat")).toHaveAttribute("href", "/employee/contracts/assignments?emp=DUPM123");
+    expect(getAssignmentsS).toHaveBeenCalledWith("DUPM123");
+  });
+
+  it("sans contrat : l'employé n'a pas accès", async () => {
+    renderAs(ADMIN);
+    expect(await screen.findByText(/Aucun contrat attribué/)).toBeInTheDocument();
+  });
+
+  it("l'employé sur son propre profil ne voit pas la section (et rien n'est demandé au back)", async () => {
+    renderAs({ code: PROF.code, userRole: "Professor" });
+    await screen.findByText("Modifier mon mot de passe");
+    expect(screen.queryByText("Contrats")).not.toBeInTheDocument();
+    expect(getAssignmentsS).not.toHaveBeenCalled();
+  });
+
+  it("compte admin : compte institutionnel, pas de lien « Attribuer »", async () => {
+    getEmployeeS.mockResolvedValue({ code: "ADM001", firstName: "Admin", lastName: "Root", userRole: "Admin" });
+    renderAs(ADMIN, "ADM001");
+    expect(await screen.findByText("Compte institutionnel : aucun contrat.")).toBeInTheDocument();
+    expect(screen.queryByText("+ Attribuer un contrat")).not.toBeInTheDocument();
   });
 });

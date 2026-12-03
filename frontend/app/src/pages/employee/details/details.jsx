@@ -6,7 +6,7 @@ import professorPicture from "../../../assets/img/Professor.jpg";
 
 import Sidebar from "../../sidebar/sidebar";
 
-import { getEmployeeS } from "../../../services/employee.service";
+import { getEmployeeS, getAssignmentsS } from "../../../services/employee.service";
 import { updateUser } from "../../../services/profile.service";
 
 import { useEffect, useState } from "react";
@@ -17,6 +17,8 @@ import ProfileEditModal from "../../../components/ProfileEditModal";
 import { buildProfilePayload } from "../../../utils/profileForm.util";
 import { validateBirthDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
+import { grantedRoleLabel } from "../../../utils/roles.util";
+import { assignmentStatus, periodLabel } from "../../../utils/assignment.util";
 
 // Le NAS n'est jamais renvoyé par le back (donnée sensible) : vide dans le formulaire = inchangé
 const NAS_HINT = "Jamais affiché. Laisser vide pour ne pas le modifier";
@@ -94,6 +96,8 @@ const EmployeeDetails = ({ user }) => {
   const canView      = isOwnProfile || canSeeAll;
   // Un employé ne modifie pas sa fiche : il passe par les RH, ici l'admin (le back refuse les autres rôles)
   const canEdit      = viewerRole === "admin";
+  const [assignments, setAssignments] = useState(null);
+  const isAdminTarget = profile?.userRole?.toLowerCase() === "admin";
 
   useEffect(() => {
     if (!canView || !targetCode) return;
@@ -106,6 +110,12 @@ const EmployeeDetails = ({ user }) => {
     };
     load();
   }, [targetCode, canView]);
+
+  // Historique des contrats : réservé au personnel (admin, direction)
+  useEffect(() => {
+    if (!canSeeAll || !targetCode) return;
+    getAssignmentsS(targetCode).then((res) => setAssignments(res.success ? res.assignments : []));
+  }, [targetCode, canSeeAll]);
   
   const initUpdForm = () => {
     setProfileModForm({
@@ -230,6 +240,42 @@ const EmployeeDetails = ({ user }) => {
               </div>
             </div>
           </section>
+
+          {/* ── Contrats (personnel seulement) ── */}
+          {canSeeAll && (
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Contrats</h2>
+                {!isAdminTarget && (
+                  <Link to={`/employee/contracts/assignments?emp=${targetCode}`} className="text-xs font-medium text-blue-700 hover:text-blue-900">
+                    + Attribuer un contrat
+                  </Link>
+                )}
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
+                {isAdminTarget ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Compte institutionnel : aucun contrat.</p>
+                ) : assignments === null ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Chargement...</p>
+                ) : assignments.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Aucun contrat attribué : l&apos;employé n&apos;a pas accès à MyUA.</p>
+                ) : (
+                  assignments.map((a) => {
+                    const status = assignmentStatus(a.status);
+                    return (
+                      <div key={a.contractCode} className="px-6 py-3 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-800 truncate">{a.jobTitle} · {grantedRoleLabel(a.grantedRole)}</p>
+                          <p className="text-xs text-slate-400">{periodLabel(a)}</p>
+                        </div>
+                        <span title={status.hint} className={`text-xs font-medium border px-2 py-0.5 rounded-full whitespace-nowrap ${status.cls}`}>{status.label}</span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          )}
 
         </div>
       </main>

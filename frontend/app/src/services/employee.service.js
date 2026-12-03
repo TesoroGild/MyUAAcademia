@@ -19,6 +19,33 @@ export const createContractS = async (contractToCreate) => {
 };
 
 
+// Attributions de contrats (admin, direction, secrétariat)
+// Une attribution : { empCode, firstName, lastName, contractCode, jobTitle, department, grantedRole,
+//   realStartingDate, realEndDate, realSalary, assignedAt, assignedByCode, status }
+export const getAssignmentsS = async (empCode) => {
+  try {
+    const url = empCode ? `${backend_url}/Employee/${empCode}/contracts` : `${backend_url}/Employee/contracts`;
+    const response = await axios.get(url, { withCredentials: true });
+    return { success: true, assignments: response.data };
+  } catch (error) { return fail(error, "Impossible de charger les attributions."); }
+};
+
+// Attribuer : { contractCode, realStartingDate, realEndDate?, realSalary } ; 409 CONTRACT_OVERLAP si chevauchement
+export const assignContractS = async (empCode, assignment) => {
+  try {
+    const response = await axios.post(`${backend_url}/Employee/${empCode}/contracts`, assignment, { withCredentials: true });
+    return { success: true, assignment: response.data };
+  } catch (error) { return fail(error, "Impossible d'attribuer ce contrat."); }
+};
+
+// Fin anticipée (démission, renvoi) : ne fait que raccourcir le contrat
+export const endAssignmentS = async (empCode, contractCode, realEndDate) => {
+  try {
+    const response = await axios.put(`${backend_url}/Employee/${empCode}/contracts/${contractCode}/end`, { realEndDate }, { withCredentials: true });
+    return { success: true, assignment: response.data };
+  } catch (error) { return fail(error, "Impossible de terminer ce contrat."); }
+};
+
 //Read
 export const getEmployeeS = async (code) => {
   try {

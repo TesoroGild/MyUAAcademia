@@ -7,7 +7,7 @@ import { logoutS } from "../../services/auth.service";
 import {
   HiChartPie, HiUser, HiCurrencyDollar, HiClipboardList,
   HiLogout, HiChevronDown, HiChevronRight, HiAcademicCap,
-  HiTable, HiOutlineClipboardList, HiPencilAlt, HiInbox
+  HiTable, HiOutlineClipboardList, HiPencilAlt, HiInbox, HiDocumentText,
 } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import { GiPathDistance } from "react-icons/gi";
@@ -76,7 +76,14 @@ const getNavItems = (user) => {
         { label: "Liste des employés",  to: "/employee/employee/list" },
         { label: "Créer un employé",    to: "/employee/employee/create" },
         { label: "Attribuer un prof",   to: "/employee/employee/assign-course" },
-        { label: "Créer un contrat",   to: "/employee/contracts" }
+      ],
+    },
+    {
+      // Un poste (offre) donne le rôle ; une attribution lie un employé à un poste, avec ses dates réelles
+      label: "Contrats", icon: HiDocumentText,
+      children: [
+        { label: "Postes",       to: "/employee/contracts" },
+        { label: "Attributions", to: "/employee/contracts/assignments" },
       ],
     },
     { label: "Emplois du temps",   icon: HiTable,    to: "/adminplanning" },
