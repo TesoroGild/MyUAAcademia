@@ -11,6 +11,7 @@ import { fr } from "date-fns/locale";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
+import { grantedRoleLabel } from "../../../utils/roles.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -235,6 +236,7 @@ const EmployeeCreate = ({ user }) => {
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-slate-900 truncate">{c.jobTitle}</p>
                           <div className="flex items-center gap-3 flex-wrap mt-0.5">
+                            <span className="text-xs font-medium text-purple-700">{grantedRoleLabel(c.grantedRole)}</span>
                             <span className="text-xs text-slate-400">{c.typeOfEmployment}</span>
                             {c.numberOfHours && <span className="text-xs text-slate-400 flex items-center gap-0.5"><HiClock className="w-3 h-3"/>{c.numberOfHours}h/sem.</span>}
                             {c.minimumWage   && <span className="text-xs text-slate-400 flex items-center gap-0.5"><HiCurrencyDollar className="w-3 h-3"/>{fmtSalary(c.minimumWage)} – {fmtSalary(c.maximumWage)}</span>}
@@ -263,6 +265,7 @@ const EmployeeCreate = ({ user }) => {
                     <div className="p-4 grid sm:grid-cols-2 gap-4">
                       {[
                         { label: "Intitulé du poste",   value: selectedContract.jobTitle },
+                        { label: "Rôle dans MyUA",       value: grantedRoleLabel(selectedContract.grantedRole) },
                         { label: "Type d'emploi",        value: selectedContract.typeOfEmployment },
                         { label: "Type d'offre",         value: selectedContract.typeOfOffer },
                         { label: "Département",          value: selectedContract.department },
