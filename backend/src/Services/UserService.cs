@@ -22,6 +22,22 @@ namespace MyUAAcademiaB.Services
             return email.ToString();
         }
 
+        // Adresse déjà prise : suffixe numérique (wei.chen2@myua.ca, wei.chen3@myua.ca...)
+        public string GenerateUniqueEmail(string firstName, string lastName, Func<string, bool> isTaken)
+        {
+            var email = GenerateEmail(firstName, lastName);
+            if (!isTaken(email)) return email;
+
+            var at = email.IndexOf('@');
+            var local = email[..at];
+            var domain = email[at..];
+            for (var n = 2; ; n++)
+            {
+                var candidate = $"{local}{n}{domain}";
+                if (!isTaken(candidate)) return candidate;
+            }
+        }
+
         public string GeneratePermanentCode(string lastName, string firstName, DateOnly birthDay, char sexe, Random rnd = null)
         {
             var codePermanent = new StringBuilder();

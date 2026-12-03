@@ -79,6 +79,13 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
+        public bool ProfessionalEmailExists(string email)
+        {
+            var e = email.ToLower();
+            return _context.Users.Any(u => u.ProfessionalEmail.ToLower() == e)
+                || _context.Employees.Any(x => x.ProfessionalEmail.ToLower() == e);
+        }
+
         public Users GetUser(string permanentCode)
         {
             return _context.Users.Where(u => u.PermanentCode.ToUpper() == permanentCode.ToUpper())
@@ -123,6 +130,18 @@ namespace MyUAAcademiaB.Repository
 
                 if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
                     student.Pwd = eltToUpdate.Pwd;
+
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.StreetAddress)) student.StreetAddress = eltToUpdate.StreetAddress.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.PersonalEmail)) student.PersonalEmail = eltToUpdate.PersonalEmail.Trim();
+
+                // Identité : le contrôleur ne laisse passer ces champs que pour le personnel
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.FirstName)) student.FirstName = eltToUpdate.FirstName.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.LastName)) student.LastName = eltToUpdate.LastName.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.Nationality)) student.Nationality = eltToUpdate.Nationality.Trim();
+                if (eltToUpdate.BirthDay.HasValue) student.BirthDay = eltToUpdate.BirthDay.Value;
+                if (eltToUpdate.Sexe.HasValue) student.Sexe = eltToUpdate.Sexe.Value;
+                if (eltToUpdate.LegalStatus.HasValue) student.LegalStatus = eltToUpdate.LegalStatus.Value;
+                if (eltToUpdate.NewProfessionalEmail != null) student.ProfessionalEmail = eltToUpdate.NewProfessionalEmail;
 
                 _context.Users.Update(student);
                 _context.SaveChanges();

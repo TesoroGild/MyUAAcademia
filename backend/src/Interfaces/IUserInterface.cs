@@ -8,6 +8,8 @@ namespace MyUAAcademiaB.Interfaces
         //bool
         bool StudentExists(string permanentCode);
         bool UserExistsV1(string permanentCode, string email);
+        // Courriel professionnel déjà attribué, chez les étudiants comme chez les employés
+        bool ProfessionalEmailExists(string email);
 
         /*CREATE*/
         Users CreateStudent(Users student);

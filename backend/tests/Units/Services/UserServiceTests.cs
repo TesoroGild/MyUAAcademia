@@ -38,6 +38,31 @@ namespace units.Services
             result.Should().EndWith("@myua.ca");
         }
 
+        // ── GenerateUniqueEmail ───────────────────────────────────────────────
+
+        [Fact]
+        public void GenerateUniqueEmail_Free_ReturnsTheBaseAddress()
+        {
+            _sut.GenerateUniqueEmail("Wei", "Chen", _ => false).Should().Be("wei.chen@myua.ca");
+        }
+
+        // Deux « Wei Chen » : le second reçoit un suffixe numérique
+        [Fact]
+        public void GenerateUniqueEmail_Taken_AddsASuffix()
+        {
+            var taken = new HashSet<string> { "wei.chen@myua.ca" };
+
+            _sut.GenerateUniqueEmail("Wei", "Chen", taken.Contains).Should().Be("wei.chen2@myua.ca");
+        }
+
+        [Fact]
+        public void GenerateUniqueEmail_SeveralTaken_TakesTheFirstFreeSuffix()
+        {
+            var taken = new HashSet<string> { "wei.chen@myua.ca", "wei.chen2@myua.ca" };
+
+            _sut.GenerateUniqueEmail("Wei", "Chen", taken.Contains).Should().Be("wei.chen3@myua.ca");
+        }
+
         // ── SetFirstPassword ──────────────────────────────────────────────────
 
         [Fact]

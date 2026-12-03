@@ -17,6 +17,8 @@ namespace integrations.Controllers
         private readonly HttpClient _client;
         private readonly Mock<IEmployeeInterface> _employees = new();
         private readonly Mock<IAuthService> _auth = new();
+        private readonly Mock<IUserInterface> _users = new();
+        private EmployeeTU? _update;
 
         public EmployeeControllerTests(CustomWebApplicationFactory factory)
         {
@@ -25,10 +27,21 @@ namespace integrations.Controllers
                 {
                     services.AddScoped<IEmployeeInterface>(_ => _employees.Object);
                     services.AddScoped<IAuthService>(_ => _auth.Object);
+                    services.AddScoped<IUserInterface>(_ => _users.Object);
                 })).CreateClient();
 
             _employees.Setup(x => x.EmployeeExists("EMP-2")).Returns(true);
-            _employees.Setup(x => x.UpdateEmployee(It.IsAny<EmployeeTU>())).Returns(new Employees
+            _employees.Setup(x => x.GetEmployee("EMP-2")).Returns(new Employees
+            {
+                Code = "EMP-2",
+                FirstName = "Marie",
+                LastName = "Dupont",
+                BirthDay = new DateOnly(1985, 9, 2),
+                ProfessionalEmail = "marie.dupont@myua.ca"
+            });
+            _employees.Setup(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()))
+                .Callback<EmployeeTU>(e => _update = e)
+                .Returns(new Employees
             {
                 Code = "EMP-2",
                 FirstName = "Marie",
@@ -131,6 +144,74 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: text);
             text.Should().Contain("\"PhoneNumber\"", because: "le refus doit venir du téléphone, pas d'un autre champ");
+            _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
+        }
+    
+
+        // ── Identité (spec « modification des profils », §2) ───────────────────
+
+        // Correction du nom : le courriel professionnel suit le nom, le code employé ne change pas
+        [Fact]
+        public async Task UpdateEmployee_AdminCorrectsLastName_RegeneratesProfessionalEmail()
+        {
+            var response = await Put("Admin", "{\"code\":\"EMP-2\",\"lastName\":\"Durand\"}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _update!.Code.Should().Be("EMP-2");
+            _update.NewProfessionalEmail.Should().Be("marie.durand@myua.ca");
+        }
+
+        [Fact]
+        public async Task UpdateEmployee_SameName_KeepsProfessionalEmail()
+        {
+            var response = await Put("Admin");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            _update!.NewProfessionalEmail.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task UpdateEmployee_IdentityAndContact_ArePassedToTheRepository()
+        {
+            var response = await Put("Admin", "{\"code\":\"EMP-2\",\"birthDay\":\"1985-09-03\",\"sexe\":\"F\",\"nationality\":\"Canadienne\","
+                + "\"legalStatus\":\"Citizen\",\"streetAddress\":\"2 rue B\",\"personalEmail\":\"marie@example.com\",\"nas\":123456789}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _update!.BirthDay.Should().Be(new DateOnly(1985, 9, 3));
+            _update.LegalStatus.Should().Be(MyUAAcademiaB.Enums.LegalStatus.Citizen);
+            _update.Nas.Should().Be(123456789);
+            _update.PersonalEmail.Should().Be("marie@example.com");
+        }
+
+        [Theory]
+        [InlineData("{\"code\":\"EMP-2\",\"birthDay\":\"2010-01-01\"}")]     // moins de 18 ans
+        [InlineData("{\"code\":\"EMP-2\",\"sexe\":\"X\"}")]
+        [InlineData("{\"code\":\"EMP-2\",\"nas\":12345}")]
+        [InlineData("{\"code\":\"EMP-2\",\"personalEmail\":\"pas-un-courriel\"}")]
+        public async Task UpdateEmployee_InvalidValue_Returns400(string json)
+        {
+            var response = await Put("Admin", json);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            _employees.Verify(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()), Times.Never);
+        }
+
+        // Création : date invalide (avant, enregistrée comme le 1er janvier de l'an 1) et bornes d'âge
+        [Theory]
+        [InlineData("02/09/1985")]
+        [InlineData("2010-01-01")]
+        public async Task CreateEmployee_InvalidOrTooYoungBirthDay_Returns400(string birthDay)
+        {
+            var body = "{\"birthDay\":\"" + birthDay + "\",\"createdByCode\":\"ADM-1\",\"email\":\"marie@example.com\",\"empStatus\":\"WorkPermit\","
+                + "\"firstName\":\"Marie\",\"lastName\":\"Dupont\",\"nas\":123456789,\"phoneNumber\":\"+15145550123\",\"sexe\":\"F\","
+                + "\"streetAddress\":\"1234 rue des Erables\",\"nationality\":\"Francaise\",\"contractCode\":\"C-1\",\"jobTitle\":\"Professeur\","
+                + "\"realEndDate\":\"2027-12-31\",\"realSalary\":\"60000\",\"realStartingDate\":\"2027-01-05\"}";
+            var req = TestRequests.Create(HttpMethod.Post, "/api/Employee/employee", "Admin");
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
             _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
     }

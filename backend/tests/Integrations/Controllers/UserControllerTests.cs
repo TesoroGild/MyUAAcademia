@@ -74,7 +74,7 @@ namespace integrations.Controllers
                 .Returns((List<string> requested) => titles.Intersect(requested).Select(t => new Programs { Title = t }).ToList());
 
         private static MultipartFormDataContent StudentForm(string? password, string[]? titles = null,
-            string userRole = "Student", bool withFirstName = true)
+            string userRole = "Student", bool withFirstName = true, string birthDay = "2000-06-15")
         {
             var form = new MultipartFormDataContent
         {
@@ -82,7 +82,7 @@ namespace integrations.Controllers
             { new StringContent("marie@example.com"), "PersonalEmail" },
             { new StringContent("Canadienne"), "Nationality" },
             { new StringContent("F"), "Sexe" },
-            { new StringContent("2000-06-15"), "BirthDay" },
+            { new StringContent(birthDay), "BirthDay" },
             { new StringContent("1 rue Principale"), "StreetAddress" },
             { new StringContent(userRole), "UserRole" },
         };
@@ -523,6 +523,149 @@ namespace integrations.Controllers
             _profileUpdate!.Nas.Should().BeNull();
             _profileUpdate.Pwd.Should().BeNull();
             _authServiceMock.Verify(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+    
+
+        // ── Identité (spec « modification des profils », §1) ───────────────────
+
+        private void GivenCurrentStudent()
+        {
+            GivenProfileUpdate();
+            _userInterfaceMock.Setup(x => x.GetUser("STU-1")).Returns(new Users
+            {
+                PermanentCode = "STU-1",
+                FirstName = "Wei",
+                LastName = "Chen",
+                BirthDay = new DateOnly(2001, 4, 17),
+                Sexe = 'M',
+                Nationality = "Canadienne",
+                LegalStatus = LegalStatus.Citizen,
+                ProfessionalEmail = "wei.chen@myua.ca",
+                UserRole = UserRole.Student
+            });
+            _userInterfaceMock.Setup(x => x.UpdateStudentProfile(It.IsAny<SStudentEltToUpdate>()))
+                .Callback<SStudentEltToUpdate>(e => _profileUpdate = e)
+                .Returns((SStudentEltToUpdate e) => new Users
+                {
+                    PermanentCode = e.PermanentCode,
+                    LastName = e.LastName ?? "Chen",
+                    ProfessionalEmail = e.NewProfessionalEmail ?? "wei.chen@myua.ca",
+                    UserRole = UserRole.Student
+                });
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task UpdateProfile_StudentChangesLastName_Returns403_NothingSaved()
+        {
+            GivenCurrentStudent();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", lastName = "Chan" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("FORBIDDEN_ROLE");
+            VerifyProfileNotUpdated();
+        }
+
+        // Valeurs identiques à celles en base : tolérées et non écrites ; les coordonnées passent
+        [Fact]
+        public async Task UpdateProfile_StudentSendsUnchangedIdentity_IsIgnored()
+        {
+            GivenCurrentStudent();
+
+            var response = await PutProfile(new
+            {
+                permanentCode = "STU-1", firstName = "Wei", lastName = "Chen ", birthDay = "2001-04-17", sexe = "M",
+                phoneNumber = "+33612345678", streetAddress = "2 rue B", personalEmail = "wei.chen@example.com"
+            });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _profileUpdate!.LastName.Should().BeNull();
+            _profileUpdate.BirthDay.Should().BeNull();
+            _profileUpdate.NewProfessionalEmail.Should().BeNull();
+            _profileUpdate.PhoneNumber.Should().Be("+33612345678");
+            _profileUpdate.StreetAddress.Should().Be("2 rue B");
+            _profileUpdate.PersonalEmail.Should().Be("wei.chen@example.com");
+        }
+
+        // Correction du nom : le courriel professionnel suit le nom, le code permanent ne change pas
+        [Fact]
+        public async Task UpdateProfile_DirectorCorrectsLastName_RegeneratesProfessionalEmail()
+        {
+            GivenCurrentStudent();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", lastName = "Chan" }, role: "Director", code: "DIR-1");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            _profileUpdate!.PermanentCode.Should().Be("STU-1");
+            _profileUpdate.LastName.Should().Be("Chan");
+            _profileUpdate.NewProfessionalEmail.Should().Be("wei.chan@myua.ca");
+            body.Should().Contain("wei.chan@myua.ca");
+        }
+
+        [Fact]
+        public async Task UpdateProfile_CorrectedName_EmailTaken_AddsASuffix()
+        {
+            GivenCurrentStudent();
+            _userInterfaceMock.Setup(x => x.ProfessionalEmailExists("wei.chan@myua.ca")).Returns(true);
+
+            var response = await PutProfile(new { permanentCode = "STU-1", lastName = "Chan" }, role: "Admin", code: "ADM-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            _profileUpdate!.NewProfessionalEmail.Should().Be("wei.chan2@myua.ca");
+        }
+
+        // Le courriel professionnel ne se modifie jamais directement
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task UpdateProfile_ProfessionalEmailInBody_IsIgnored()
+        {
+            GivenCurrentStudent();
+
+            var response = await PutProfile(new { permanentCode = "STU-1", professionalEmail = "boss@myua.ca", newProfessionalEmail = "boss@myua.ca" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            _profileUpdate!.NewProfessionalEmail.Should().BeNull();
+        }
+
+        [Theory]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"birthDay\":\"2015-01-01\"}")]         // 11 ans
+        [InlineData("{\"permanentCode\":\"STU-1\",\"birthDay\":\"2099-01-01\"}")]         // dans le futur
+        [InlineData("{\"permanentCode\":\"STU-1\",\"sexe\":\"X\"}")]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"legalStatus\":\"Tourist\"}")]
+        [InlineData("{\"permanentCode\":\"STU-1\",\"personalEmail\":\"pas-un-courriel\"}")]
+        public async Task UpdateProfile_InvalidIdentityValue_Returns400(string json)
+        {
+            GivenCurrentStudent();
+            var req = Req(HttpMethod.Put, "/api/User/students", "Director", code: "DIR-1");
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _client.SendAsync(req);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, because: await response.Content.ReadAsStringAsync());
+            VerifyProfileNotUpdated();
+        }
+
+        // Mêmes bornes d'âge à la création
+        [Fact]
+        public async Task CreateStudent_TooYoung_Returns400_NoStudentCreated()
+        {
+            var response = await PostStudent(StudentForm(ValidPassword, birthDay: "2015-01-01"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            VerifyNoStudentCreated();
+        }
+
+        [Fact]
+        public async Task CreateStudent_EmailTaken_GetsASuffix()
+        {
+            _userInterfaceMock.Setup(x => x.ProfessionalEmailExists("marie.dupont@myua.ca")).Returns(true);
+
+            var response = await PostStudent(StudentForm(ValidPassword));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _createdUser!.ProfessionalEmail.Should().Be("marie.dupont2@myua.ca");
         }
     }
 }

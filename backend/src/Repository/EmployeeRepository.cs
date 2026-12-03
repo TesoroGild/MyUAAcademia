@@ -95,6 +95,14 @@ namespace MyUAAcademiaB.Repository
                 {
                     employee.LastName = eltsToUpdate.LastName;
                 }
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.StreetAddress)) employee.StreetAddress = eltsToUpdate.StreetAddress.Trim();
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.PersonalEmail)) employee.PersonalEmail = eltsToUpdate.PersonalEmail.Trim();
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.Nationality)) employee.Nationality = eltsToUpdate.Nationality.Trim();
+                if (eltsToUpdate.Nas.HasValue) employee.Nas = eltsToUpdate.Nas.Value;
+                if (eltsToUpdate.BirthDay.HasValue) employee.BirthDay = eltsToUpdate.BirthDay.Value;
+                if (eltsToUpdate.Sexe.HasValue) employee.Sexe = eltsToUpdate.Sexe.Value;
+                if (eltsToUpdate.LegalStatus.HasValue) employee.LegalStatus = eltsToUpdate.LegalStatus.Value;
+                if (eltsToUpdate.NewProfessionalEmail != null) employee.ProfessionalEmail = eltsToUpdate.NewProfessionalEmail;
 
                 _context.Employees.Update(employee);
                 _context.SaveChanges();

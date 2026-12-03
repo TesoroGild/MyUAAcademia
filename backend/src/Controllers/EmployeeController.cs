@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Globalization;
@@ -19,10 +20,15 @@ namespace MyUAAcademiaB.Controllers
         private readonly IEmployeeService _employeeService;
         private readonly IMapper _mapper;
         private readonly IUserService _userService;
+        private readonly IUserInterface _userInterface;
+        private readonly ISessionCalendar _sessionCalendar;   // « aujourd'hui » en heure de Toronto
 
         public EmployeeController(IAuthService authService, IEmployeeInterface employeeInterface,
-            IEmployeeService employeeService, IUserService userService, IMapper mapper)
+            IEmployeeService employeeService, IUserService userService, IMapper mapper,
+            IUserInterface userInterface, ISessionCalendar sessionCalendar)
         {
+            _userInterface = userInterface;
+            _sessionCalendar = sessionCalendar;
             _authService = authService;
             _employeeInterface = employeeInterface;
             _employeeService = employeeService;
@@ -41,10 +47,15 @@ namespace MyUAAcademiaB.Controllers
 
             DateOnly parseBirthDay;
 
-            DateOnly.TryParseExact(employeeTocreate.BirthDay, "yyyy-MM-dd",
+            if (!DateOnly.TryParseExact(employeeTocreate.BirthDay, "yyyy-MM-dd",
                            CultureInfo.InvariantCulture,
                            DateTimeStyles.None,
-                           out parseBirthDay);
+                           out parseBirthDay))
+                return BadRequest(new { success = false, message = "Date de naissance invalide (format aaaa-mm-jj)." });
+
+            var birthError = ProfileRules.CheckBirthDay(parseBirthDay, _sessionCalendar.Today(), ProfileRules.EmployeeMinAge);
+            if (birthError != null)
+                return BadRequest(new { success = false, message = birthError });
 
             string firstWord = employeeTocreate.JobTitle?.Trim().Split(' ')[0].ToLower() ?? "";
             UserRole role = firstWord switch
@@ -70,7 +81,7 @@ namespace MyUAAcademiaB.Controllers
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var email = _userService.GenerateEmail(employeeTocreate.FirstName, employeeTocreate.LastName);
+            var email = _userService.GenerateUniqueEmail(employeeTocreate.FirstName, employeeTocreate.LastName, _userInterface.ProfessionalEmailExists);
 
             var employeeMap = _mapper.Map<Employees>(employeeTocreate);
             var pwd = _userService.SetFirstPasssword(employeeMap.LastName, employeeMap.FirstName);
@@ -178,6 +189,27 @@ namespace MyUAAcademiaB.Controllers
                 ModelState.AddModelError("", "L'employé n'existe pas.");
                 return StatusCode(400, ModelState);
             }
+
+            var invalid = ProfileRules.CheckSexe(eltsToUpdate.Sexe) ?? ProfileRules.CheckPersonalEmail(eltsToUpdate.PersonalEmail);
+            if (invalid != null)
+                return BadRequest(new { success = false, message = invalid });
+
+            var current = _employeeInterface.GetEmployee(eltsToUpdate.Code);
+
+            if (ProfileRules.Differs(eltsToUpdate.BirthDay, current.BirthDay))
+            {
+                var birthError = ProfileRules.CheckBirthDay(eltsToUpdate.BirthDay!.Value, _sessionCalendar.Today(), ProfileRules.EmployeeMinAge);
+                if (birthError != null)
+                    return BadRequest(new { success = false, message = birthError });
+            }
+
+            // Nom corrigé : l'adresse professionnelle suit le nom ; le code employé ne change jamais
+            if (ProfileRules.Differs(eltsToUpdate.FirstName, current.FirstName) || ProfileRules.Differs(eltsToUpdate.LastName, current.LastName))
+                eltsToUpdate.NewProfessionalEmail = _userService.GenerateUniqueEmail(
+                    ProfileRules.Pick(eltsToUpdate.FirstName, current.FirstName),
+                    ProfileRules.Pick(eltsToUpdate.LastName, current.LastName),
+                    e => !string.Equals(e, current.ProfessionalEmail, StringComparison.OrdinalIgnoreCase)
+                        && _userInterface.ProfessionalEmailExists(e));
 
             var employeeUpdated = _employeeInterface.UpdateEmployee(eltsToUpdate);
 

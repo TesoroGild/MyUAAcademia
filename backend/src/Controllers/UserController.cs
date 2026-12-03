@@ -18,7 +18,8 @@ namespace MyUAAcademiaB.Controllers
     public class UserController(IUserInterface userInterface, IUserService userService,
         IMapper mapper, IAuthService authService, IUserProgramInterface userProgramInterface,
         IFileService fileService, IUserCourseInterface userCourseInterface, IClasseCourseInterface classeCourseInterface,
-        IBulletinInterface bulletinInterface, IUserProgramService userProgramService, IEmployeeInterface employeeInterface) : ControllerBase
+        IBulletinInterface bulletinInterface, IUserProgramService userProgramService, IEmployeeInterface employeeInterface,
+        ISessionCalendar sessionCalendar) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IUserInterface _userInterface = userInterface;
@@ -31,6 +32,7 @@ namespace MyUAAcademiaB.Controllers
         private readonly IUserCourseInterface _userCourseInterface = userCourseInterface;
         private readonly IBulletinInterface _bulletinInterface = bulletinInterface;
         private readonly IEmployeeInterface _employeeInterface = employeeInterface;
+        private readonly ISessionCalendar _sessionCalendar = sessionCalendar;   // « aujourd'hui » en heure de Toronto
 
         private static readonly Dictionary<string, string> ViewableTypes = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -113,6 +115,10 @@ namespace MyUAAcademiaB.Controllers
                 plainPassword = _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName);
             }
 
+            var birthError = ProfileRules.CheckBirthDay(studentTocreate.BirthDay, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
+            if (birthError != null)
+                return BadRequest(new { success = false, message = birthError });
+
             var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, studentTocreate.BirthDay, studentTocreate.Sexe);
             var studentExist = _userInterface.StudentExists(permanentCode);
 
@@ -122,7 +128,7 @@ namespace MyUAAcademiaB.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             studentTocreate.PermanentCode = permanentCode;
-            var email = _userService.GenerateEmail(studentTocreate.FirstName, studentTocreate.LastName);
+            var email = _userService.GenerateUniqueEmail(studentTocreate.FirstName, studentTocreate.LastName, _userInterface.ProfessionalEmailExists);
             var studentMap = _mapper.Map<Users>(studentTocreate);
             studentMap.UserRole = UserRole.Student;
             studentMap.Pwd = _authService.HashPassword(permanentCode, plainPassword);
@@ -330,6 +336,13 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(400, ModelState);
             }
 
+            var invalid = ProfileRules.CheckSexe(eltToUpdate.Sexe) ?? ProfileRules.CheckPersonalEmail(eltToUpdate.PersonalEmail);
+            if (invalid != null)
+                return BadRequest(new { success = false, message = invalid });
+
+            var identityResult = ApplyStudentIdentityRules(eltToUpdate);
+            if (identityResult != null) return identityResult;
+
             if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
             {
                 if (!User.IsInRole(nameof(UserRole.Student)))
@@ -352,6 +365,52 @@ namespace MyUAAcademiaB.Controllers
             }
 
             return Ok(_mapper.Map<UserTDDto>(studentUpdated));
+        }
+
+        // Identité de l'étudiant (nom, naissance, sexe, nationalité, statut légal) : le registrariat la corrige,
+        // l'étudiant non. Une valeur identique à celle en base est tolérée. Le code permanent ne change jamais.
+        private IActionResult? ApplyStudentIdentityRules(SStudentEltToUpdate elt)
+        {
+            var sent = elt.FirstName != null || elt.LastName != null || elt.Nationality != null
+                || elt.BirthDay.HasValue || elt.Sexe.HasValue || elt.LegalStatus.HasValue;
+            if (!sent) return null;
+
+            var current = _userInterface.GetUser(elt.PermanentCode);
+            var nameChanged = ProfileRules.Differs(elt.FirstName, current.FirstName) || ProfileRules.Differs(elt.LastName, current.LastName);
+            var birthChanged = ProfileRules.Differs(elt.BirthDay, current.BirthDay);
+            var changed = nameChanged || birthChanged
+                || ProfileRules.Differs(elt.Nationality, current.Nationality)
+                || ProfileRules.Differs(elt.Sexe, current.Sexe)
+                || ProfileRules.Differs(elt.LegalStatus, current.LegalStatus);
+
+            if (User.IsInRole(nameof(UserRole.Student)))
+            {
+                if (changed)
+                    return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Ces informations ne peuvent être modifiées que par le registrariat.");
+
+                // Valeurs identiques : on ne les écrit pas
+                elt.FirstName = elt.LastName = elt.Nationality = null;
+                elt.BirthDay = null;
+                elt.Sexe = null;
+                elt.LegalStatus = null;
+                return null;
+            }
+
+            if (birthChanged)
+            {
+                var birthError = ProfileRules.CheckBirthDay(elt.BirthDay!.Value, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
+                if (birthError != null) return BadRequest(new { success = false, message = birthError });
+            }
+
+            // Nom corrigé : l'adresse professionnelle suit le nom (son ancienne adresse ne compte pas comme prise)
+            if (nameChanged)
+                elt.NewProfessionalEmail = _userService.GenerateUniqueEmail(
+                    ProfileRules.Pick(elt.FirstName, current.FirstName),
+                    ProfileRules.Pick(elt.LastName, current.LastName),
+                    e => !string.Equals(e, current.ProfessionalEmail, StringComparison.OrdinalIgnoreCase)
+                        && _userInterface.ProfessionalEmailExists(e));
+
+            return null;
         }
 
         /*DELETE*/

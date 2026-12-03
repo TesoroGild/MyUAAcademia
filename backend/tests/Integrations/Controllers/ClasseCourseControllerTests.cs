@@ -16,12 +16,20 @@ namespace integrations.Controllers
         private const string Url = "/api/ClasseCourse/courses/sessions/STU-1";
         private readonly HttpClient _client;
         private readonly Mock<IClasseCourseService> _serviceMock = new();
+        private readonly Mock<IClasseCourseInterface> _repoMock = new();
 
         public ClasseCourseControllerTests(CustomWebApplicationFactory factory)
         {
             _client = factory.WithWebHostBuilder(builder =>
                 builder.ConfigureServices(services =>
-                    services.AddScoped<IClasseCourseService>(_ => _serviceMock.Object))).CreateClient();
+                {
+                    services.AddScoped<IClasseCourseService>(_ => _serviceMock.Object);
+                    services.AddScoped<IClasseCourseInterface>(_ => _repoMock.Object);
+                })).CreateClient();
+            _repoMock.Setup(x => x.ScheduleACourse(It.IsAny<ClassesCourses>())).Returns((ClassesCourses cc) => cc);
+
+            // 3. ScheduleACourse_Student_Returns403 : ajouter à la fin du test
+            _repoMock.Verify(x => x.ScheduleACourse(It.IsAny<ClassesCourses>()), Times.Never);
         }
 
         private Task<HttpResponseMessage> Post(string json)
