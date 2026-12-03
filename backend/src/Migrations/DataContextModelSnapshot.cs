@@ -256,6 +256,11 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("faculty");
 
+                    b.Property<string>("GrantedRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("granted_role");
+
                     b.Property<string>("JobTitle")
                         .IsRequired()
                         .HasColumnType("text")

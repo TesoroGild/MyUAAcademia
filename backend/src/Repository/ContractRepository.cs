@@ -29,6 +29,11 @@ namespace MyUAAcademiaB.Repository
 
 
         //READ
+        public Contracts? GetContract(string code)
+        {
+            return _context.Contracts.FirstOrDefault(c => c.Code == code);
+        }
+
         public ICollection<Contracts> GetContracts()
         {
             return [.. _context.Contracts.OrderBy(p => p.Code)];

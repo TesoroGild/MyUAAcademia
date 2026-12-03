@@ -31,6 +31,10 @@ namespace MyUAAcademiaB.Controllers
         {
             if (contractToCreate == null) return BadRequest(ModelState);
 
+            var roleError = CheckGrantedRole(contractToCreate.GrantedRole);
+            if (roleError != null)
+                return BadRequest(new { success = false, message = roleError });
+
             string codeEmp = contractToCreate.TypeOfEmployment == EmploymentType.FullTime ? "1" : "2";
 
             string codeOffer = contractToCreate.TypeOfOffer switch
@@ -88,6 +92,16 @@ namespace MyUAAcademiaB.Controllers
             return Ok(contractCreated);
         }
 
+
+        // Rôles qu'un poste peut donner. Pas Admin (compte institutionnel, exempté de contrat), pas Student.
+        public static readonly UserRole[] GrantableRoles = [UserRole.Professor, UserRole.Director, UserRole.Secretary, UserRole.Cashier];
+
+        private static string? CheckGrantedRole(UserRole? role) => role switch
+        {
+            null => "Le rôle donné par le poste est obligatoire.",
+            var r when !GrantableRoles.Contains(r.Value) => "Ce rôle ne peut pas être donné par un poste (Professor, Director, Secretary ou Cashier).",
+            _ => null
+        };
 
         //READ
         [HttpGet("")]

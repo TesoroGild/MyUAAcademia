@@ -19,5 +19,6 @@ namespace MyUAAcademiaB.Dto
         public EmploymentType TypeOfEmployment { get; set; }
         public OfferType TypeOfOffer { get; set; }
         public WorkShift WorkShift { get; set; }
+        public UserRole? GrantedRole { get; set; }
     }
 }

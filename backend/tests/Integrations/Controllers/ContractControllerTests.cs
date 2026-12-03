@@ -8,6 +8,7 @@ using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -49,7 +50,8 @@ namespace integrations.Controllers
                 StartingDate = new DateOnly(2026, 5, 5),
                 TypeOfEmployment = EmploymentType.FullTime,
                 TypeOfOffer = OfferType.Permanent,
-                WorkShift = WorkShift.Day
+                WorkShift = WorkShift.Day,
+                GrantedRole = UserRole.Professor
             };
 
             _contractInterfaceMock
@@ -100,7 +102,8 @@ namespace integrations.Controllers
                 StartingDate = new DateOnly(2026, 6, 11),
                 TypeOfEmployment = EmploymentType.FullTime,
                 TypeOfOffer = OfferType.Permanent,
-                WorkShift = WorkShift.Day
+                WorkShift = WorkShift.Day,
+                GrantedRole = UserRole.Professor
             };
 
             _contractInterfaceMock
@@ -148,7 +151,8 @@ namespace integrations.Controllers
                 StartingDate = new DateOnly(2026, 5, 5),
                 TypeOfEmployment = typeOfEmployment,
                 TypeOfOffer = OfferType.Permanent,
-                WorkShift = WorkShift.Day
+                WorkShift = WorkShift.Day,
+                GrantedRole = UserRole.Professor
             };
 
             _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
@@ -217,6 +221,59 @@ namespace integrations.Controllers
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             result.Should().BeEmpty();
+        }
+    
+
+        // ── Rôle donné par le poste (GrantedRole) ─────────────────────────────
+
+        private static string BodyWithRole(string? grantedRole) =>
+            "{\"availability\":\"Lundi au vendredi\",\"baseSalary\":\"60000\",\"department\":\"Informatique\",\"description\":\"Poste\","
+            + "\"faculty\":\"Sciences\",\"jobTitle\":\"Professeure\",\"maximumWage\":80000,\"minimumWage\":50000,\"numberOfHours\":35,"
+            + "\"startingDate\":\"2027-01-05\",\"typeOfEmployment\":\"FullTime\",\"typeOfOffer\":\"Permanent\",\"workShift\":\"Day\""
+            + (grantedRole is null ? "" : ",\"grantedRole\":\"" + grantedRole + "\"") + "}";
+
+        private Task<HttpResponseMessage> PostWithRole(string body, string role = "Admin")
+        {
+            var req = TestRequests.Create(HttpMethod.Post, "/api/Contract", role);
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
+        [Theory]
+        [InlineData("Director", UserRole.Director)]
+        [InlineData("Cashier", UserRole.Cashier)]
+        public async Task CreateContract_GrantableRole_IsSaved(string sent, UserRole expected)
+        {
+            Contracts? captured = null;
+            _contractInterfaceMock.Setup(x => x.CreateContract(It.IsAny<Contracts>()))
+                .Callback<Contracts>(c => captured = c).Returns((Contracts c) => c);
+
+            var response = await PostWithRole(BodyWithRole(sent));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            captured!.GrantedRole.Should().Be(expected);
+        }
+
+        // Admin : compte institutionnel, sans contrat ; Student : pas un poste ; rôle absent : obligatoire
+        [Theory]
+        [InlineData("Admin")]
+        [InlineData("Student")]
+        [InlineData(null)]
+        public async Task CreateContract_MissingOrNonGrantableRole_Returns400(string? sent)
+        {
+            var response = await PostWithRole(BodyWithRole(sent));
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            _contractInterfaceMock.Verify(x => x.CreateContract(It.IsAny<Contracts>()), Times.Never);
+        }
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task CreateContract_Professor_Returns403()
+        {
+            var response = await PostWithRole(BodyWithRole("Director"), role: "Professor");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
     }
 }

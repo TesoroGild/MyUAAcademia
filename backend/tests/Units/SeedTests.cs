@@ -70,5 +70,33 @@ namespace units
 
             ctx.EmployeesContracts.Select(ec => ec.EmpCode).Should().BeEquivalentTo(NonAdminDemoCodes());
         }
+    
+
+        // Le rôle vient du poste : chaque poste démo donne le rôle de ses comptes
+        [Fact]
+        public void Seed_DemoContractsGrantTheirRole()
+        {
+            using var ctx = NewContext();
+
+            NewSeed(ctx).SeedDataContext();
+
+            ctx.Contracts.Single(c => c.Code == "DEMO-CTR-DIR").GrantedRole.Should().Be(UserRole.Director);
+            ctx.Contracts.Single(c => c.Code == "DEMO-CTR-SEC").GrantedRole.Should().Be(UserRole.Secretary);
+            ctx.Contracts.Single(c => c.Code == "DEMO-CTR-PRO").GrantedRole.Should().Be(UserRole.Professor);
+        }
+
+        // Postes démo créés avant GrantedRole : la migration les met à Professor, le seed corrige
+        [Fact]
+        public void Seed_ExistingDemoContractWithDefaultRole_IsCorrected()
+        {
+            using var ctx = NewContext();
+            NewSeed(ctx).SeedDataContext();
+            ctx.Contracts.Single(c => c.Code == "DEMO-CTR-DIR").GrantedRole = UserRole.Professor;
+            ctx.SaveChanges();
+
+            NewSeed(ctx).SeedDataContext();
+
+            ctx.Contracts.Single(c => c.Code == "DEMO-CTR-DIR").GrantedRole.Should().Be(UserRole.Director);
+        }
     }
 }

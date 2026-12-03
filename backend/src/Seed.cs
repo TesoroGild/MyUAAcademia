@@ -105,11 +105,11 @@ namespace MyUAAcademiaB
 
         // Un poste démo par rôle ; direction, secrétariat et professeur démo y sont attribués sans date de fin.
         // L'admin démo n'a pas de contrat (exempté). Rattrape aussi les comptes démo créés avant les contrats.
-        private static readonly (string Role, string ContractCode, string JobTitle)[] DemoContracts =
+        private static readonly (string Role, string ContractCode, string JobTitle, UserRole GrantedRole)[] DemoContracts =
         [
-            ("director", "DEMO-CTR-DIR", "Direction (démo)"),
-            ("secretary", "DEMO-CTR-SEC", "Secrétariat (démo)"),
-            ("professor", "DEMO-CTR-PRO", "Professeur (démo)")
+            ("director", "DEMO-CTR-DIR", "Direction (démo)", UserRole.Director),
+            ("secretary", "DEMO-CTR-SEC", "Secrétariat (démo)", UserRole.Secretary),
+            ("professor", "DEMO-CTR-PRO", "Professeur (démo)", UserRole.Professor)
         ];
 
         private void SeedDemoContracts()
@@ -117,7 +117,7 @@ namespace MyUAAcademiaB
             var adminCode = DemoAccounts.Codes["admin"][0];
             if (!_dataContext.Employees.Any(e => e.Code == adminCode)) return;
 
-            foreach (var (role, contractCode, jobTitle) in DemoContracts)
+            foreach (var (role, contractCode, jobTitle, grantedRole) in DemoContracts)
             {
                 if (!_dataContext.Contracts.Any(c => c.Code == contractCode))
                 {
@@ -136,9 +136,20 @@ namespace MyUAAcademiaB
                         StartingDate = new DateOnly(2026, 1, 1),
                         TypeOfEmployment = EmploymentType.FullTime,
                         TypeOfOffer = OfferType.Permanent,
-                        WorkShift = WorkShift.Day
+                        WorkShift = WorkShift.Day,
+                        GrantedRole = grantedRole
                     });
                     _dataContext.SaveChanges();
+                }
+                else
+                {
+                    // Postes démo créés avant GrantedRole : la migration les a mis à Professor
+                    var existing = _dataContext.Contracts.First(c => c.Code == contractCode);
+                    if (existing.GrantedRole != grantedRole)
+                    {
+                        existing.GrantedRole = grantedRole;
+                        _dataContext.SaveChanges();
+                    }
                 }
 
                 foreach (var code in DemoAccounts.Codes[role])

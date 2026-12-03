@@ -22,11 +22,13 @@ namespace MyUAAcademiaB.Controllers
         private readonly IUserService _userService;
         private readonly IUserInterface _userInterface;
         private readonly ISessionCalendar _sessionCalendar;   // « aujourd'hui » en heure de Toronto
+        private readonly IContractInterface _contractInterface;
 
         public EmployeeController(IAuthService authService, IEmployeeInterface employeeInterface,
             IEmployeeService employeeService, IUserService userService, IMapper mapper,
-            IUserInterface userInterface, ISessionCalendar sessionCalendar)
+            IUserInterface userInterface, ISessionCalendar sessionCalendar, IContractInterface contractInterface)
         {
+            _contractInterface = contractInterface;
             _userInterface = userInterface;
             _sessionCalendar = sessionCalendar;
             _authService = authService;
@@ -57,16 +59,11 @@ namespace MyUAAcademiaB.Controllers
             if (birthError != null)
                 return BadRequest(new { success = false, message = birthError });
 
-            string firstWord = employeeTocreate.JobTitle?.Trim().Split(' ')[0].ToLower() ?? "";
-            UserRole role = firstWord switch
-            {
-                "professeur" or "enseignant" or "prof" => UserRole.Professor,
-                "directeur" or "dir" => UserRole.Director,
-                "admin" or "administrateur" => UserRole.Admin,
-                "secrétaire" => UserRole.Secretary,
-                "caissier" or "caissière" => UserRole.Cashier,
-                _ => throw new ArgumentException($"Role non reconnu : {firstWord}")
-            };
+            // Le rôle vient du poste (Contracts.GrantedRole) ; l'intitulé est un texte libre
+            var contract = _contractInterface.GetContract(employeeTocreate.ContractCode);
+            if (contract == null)
+                return NotFound(new { success = false, message = "Poste introuvable." });
+            var role = contract.GrantedRole;
 
             var code = _employeeService.GenerateCode(employeeTocreate.LastName, employeeTocreate.FirstName, parseBirthDay, employeeTocreate.Sexe,
             role, employeeTocreate.RealStartingDate);

@@ -18,6 +18,7 @@ namespace integrations.Controllers
         private readonly Mock<IEmployeeInterface> _employees = new();
         private readonly Mock<IAuthService> _auth = new();
         private readonly Mock<IUserInterface> _users = new();
+        private readonly Mock<IContractInterface> _contracts = new();
         private EmployeeTU? _update;
 
         public EmployeeControllerTests(CustomWebApplicationFactory factory)
@@ -28,9 +29,11 @@ namespace integrations.Controllers
                     services.AddScoped<IEmployeeInterface>(_ => _employees.Object);
                     services.AddScoped<IAuthService>(_ => _auth.Object);
                     services.AddScoped<IUserInterface>(_ => _users.Object);
+                    services.AddScoped<IContractInterface>(_ => _contracts.Object);
                 })).CreateClient();
 
             _employees.Setup(x => x.EmployeeExists("EMP-2")).Returns(true);
+            _contracts.Setup(x => x.GetContract("C-1")).Returns(new Contracts { Code = "C-1", GrantedRole = MyUAAcademiaB.Enums.UserRole.Professor });
             _employees.Setup(x => x.GetEmployee("EMP-2")).Returns(new Employees
             {
                 Code = "EMP-2",
@@ -299,6 +302,46 @@ namespace integrations.Controllers
             assignment!.AssignedByCode.Should().Be("ADM-1");
             assignment.AssignedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
             _auth.Verify(x => x.HashPassword(created.Code!, It.IsAny<string>()), Times.Once);   // avant : haché avec un code vide
+        }
+    
+
+        // ── Rôle donné par le poste ─────────────────────────────────────────
+
+        private static string CreationBody(string contractCode, string jobTitle) =>
+            "{\"birthDay\":\"1985-09-02\",\"createdByCode\":\"ADM-1\",\"email\":\"marie@example.com\",\"empStatus\":\"WorkPermit\","
+            + "\"firstName\":\"Marie\",\"lastName\":\"Dupont\",\"nas\":123456789,\"phoneNumber\":\"+15145550123\",\"sexe\":\"F\","
+            + "\"streetAddress\":\"1234 rue des Erables\",\"nationality\":\"Francaise\",\"contractCode\":\"" + contractCode + "\",\"jobTitle\":\"" + jobTitle + "\","
+            + "\"realEndDate\":\"2027-12-31\",\"realSalary\":\"60000\",\"realStartingDate\":\"2027-01-05\"}";
+
+        private Task<HttpResponseMessage> PostEmployee(string body)
+        {
+            var req = TestRequests.Create(HttpMethod.Post, "/api/Employee/employee", "Admin", false, "ADM-1");
+            req.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            return _client.SendAsync(req);
+        }
+
+        // Régression : « Professeure » ne correspondait à rien et la création finissait en 500
+        [Fact]
+        public async Task CreateEmployee_RoleComesFromTheContract_NotTheJobTitle()
+        {
+            Employees? created = null;
+            _contracts.Setup(x => x.GetContract("C-DIR")).Returns(new Contracts { Code = "C-DIR", GrantedRole = MyUAAcademiaB.Enums.UserRole.Director });
+            _employees.Setup(x => x.CreateEmployee(It.IsAny<Employees>())).Callback<Employees>(e => created = e).Returns((Employees e) => e);
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>())).Returns((EmployeesContracts c) => c);
+
+            var response = await PostEmployee(CreationBody("C-DIR", "Professeure"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            created!.UserRole.Should().Be(MyUAAcademiaB.Enums.UserRole.Director);
+        }
+
+        [Fact]
+        public async Task CreateEmployee_UnknownContract_Returns404_NothingCreated()
+        {
+            var response = await PostEmployee(CreationBody("NOPE", "Professeur"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
     }
 }

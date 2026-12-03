@@ -17,6 +17,7 @@ namespace MyUAAcademiaB.Interfaces
 
         //READ
         ICollection<Contracts> GetContracts();
+        Contracts? GetContract(string code);
 
 
         //UPDATE
