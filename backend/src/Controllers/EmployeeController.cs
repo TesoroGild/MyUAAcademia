@@ -133,7 +133,13 @@ namespace MyUAAcademiaB.Controllers
             var identity = HttpContext.User.Identity as ClaimsIdentity;
             var claims = identity?.Claims.Select(c => new { c.Type, c.Value });
 
-            var employees = _mapper.Map<List<EmployeeTDDto>>(_employeeInterface.GetEmployees());
+            var entities = _employeeInterface.GetEmployees().ToList();
+            var employees = _mapper.Map<List<EmployeeTDDto>>(entities);
+
+            // Une seule requête pour toutes les attributions (pas une par employé)
+            var assignments = (_employeeInterface.GetAssignments(null) ?? []).ToLookup(a => a.EmpCode);
+            for (var i = 0; i < entities.Count; i++)
+                FillStatus(employees[i], entities[i], assignments[entities[i].Code!]);
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -151,7 +157,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!_employeeInterface.EmployeeExists(code)) return NotFound();
 
-            var employee = _mapper.Map<EmployeeTDDto>(_employeeInterface.GetEmployee(code));
+            var entity = _employeeInterface.GetEmployee(code);
+            var employee = _mapper.Map<EmployeeTDDto>(entity);
+            FillStatus(employee, entity, _employeeInterface.GetAssignments(code) ?? []);
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
@@ -164,6 +172,14 @@ namespace MyUAAcademiaB.Controllers
         private bool CanSeePersonalData(string code) =>
             User.IsInRole(nameof(UserRole.Admin))
             || string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), code, StringComparison.OrdinalIgnoreCase);
+
+        // En poste, accès : calculés à partir des attributions, « aujourd'hui » en heure de Toronto
+        private void FillStatus(EmployeeTDDto dto, Employees employee, IEnumerable<EmployeesContracts> assignments)
+        {
+            var today = _sessionCalendar.Today();
+            dto.IsOnDuty = employee.UserRole == UserRole.Admin || EmploymentRules.IsOnDuty(assignments, today);
+            dto.HasAccess = EmploymentRules.HasAccess(employee, assignments, today);
+        }
 
         private static EmployeeTDDto WithoutPersonalData(EmployeeTDDto dto)
         {
@@ -294,7 +310,9 @@ namespace MyUAAcademiaB.Controllers
             }
 
             // DTO de lecture : ni hash du mot de passe ni NAS dans la réponse
-            return Ok(_mapper.Map<EmployeeTDDto>(employeeUpdated));
+            var updatedDto = _mapper.Map<EmployeeTDDto>(employeeUpdated);
+            FillStatus(updatedDto, employeeUpdated, _employeeInterface.GetAssignments(employeeUpdated.Code!) ?? []);
+            return Ok(updatedDto);
         }
 
         [HttpPut("suspend")]
@@ -318,7 +336,9 @@ namespace MyUAAcademiaB.Controllers
             _employeeInterface.SetSuspended(employee.Code!, dto.IsSuspended);
             employee.IsSuspended = dto.IsSuspended;
 
-            return Ok(_mapper.Map<EmployeeTDDto>(employee));
+            var suspendedDto = _mapper.Map<EmployeeTDDto>(employee);
+            FillStatus(suspendedDto, employee, _employeeInterface.GetAssignments(employee.Code!) ?? []);
+            return Ok(suspendedDto);
         }
 
 

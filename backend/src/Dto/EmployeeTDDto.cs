@@ -23,5 +23,10 @@ namespace MyUAAcademiaB.Dto
         public string? Nationality { get; set; }
         public string? PersonalEmail { get; set; }
         public string? StreetAddress { get; set; }
+
+        // État (spec « accès des employés », §4)
+        public bool IsSuspended { get; set; }
+        public bool IsOnDuty { get; set; }    // en poste : un contrat en cours, sans la grâce (l'admin : toujours)
+        public bool HasAccess { get; set; }   // règle complète de connexion : pas suspendu, et admin ou contrat en cours (grâce comprise)
     }
 }

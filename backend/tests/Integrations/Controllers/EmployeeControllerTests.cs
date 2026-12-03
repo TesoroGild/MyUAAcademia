@@ -487,5 +487,69 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
         }
+    
+
+        // ── État dans EmployeeTDDto (§4) ──────────────────────────────────────
+
+        private static readonly DateOnly TenDaysAgo = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10);
+
+        private static EmployeesContracts Assignment(string emp, DateOnly start, DateOnly? end) => new()
+        {
+            EmpCode = emp, ContractCode = "C-" + emp, RealStartingDate = start, RealEndDate = end, RealSalary = "1", AssignedByCode = "ADM-1"
+        };
+
+        // Contrat fini il y a 10 jours : hors poste, mais encore l'accès (grâce)
+        [Fact]
+        public async Task GetEmployee_InGrace_IsOffDutyButHasAccess()
+        {
+            _employees.Setup(x => x.GetAssignments("EMP-2")).Returns([Assignment("EMP-2", new DateOnly(2020, 1, 5), TenDaysAgo)]);
+
+            var body = await (await Get("/api/Employee/employee/EMP-2", "Admin", "ADM-1")).Content.ReadAsStringAsync();
+
+            body.Should().Contain("\"isSuspended\":false").And.Contain("\"isOnDuty\":false").And.Contain("\"hasAccess\":true");
+        }
+
+        [Fact]
+        public async Task GetEmployee_Suspended_HasNoAccess()
+        {
+            _employees.Setup(x => x.GetEmployee("EMP-2")).Returns(new Employees { Code = "EMP-2", LastName = "Dupont", IsSuspended = true });
+            _employees.Setup(x => x.GetAssignments("EMP-2")).Returns([Assignment("EMP-2", new DateOnly(2020, 1, 5), null)]);
+
+            var body = await (await Get("/api/Employee/employee/EMP-2", "Admin", "ADM-1")).Content.ReadAsStringAsync();
+
+            body.Should().Contain("\"isSuspended\":true").And.Contain("\"isOnDuty\":true").And.Contain("\"hasAccess\":false");
+        }
+
+        [Fact]
+        public async Task GetEmployee_Admin_IsOnDutyWithoutContract()
+        {
+            _employees.Setup(x => x.EmployeeExists("ADM-9")).Returns(true);
+            _employees.Setup(x => x.GetEmployee("ADM-9")).Returns(new Employees { Code = "ADM-9", UserRole = MyUAAcademiaB.Enums.UserRole.Admin });
+
+            var body = await (await Get("/api/Employee/employee/ADM-9", "Admin", "ADM-1")).Content.ReadAsStringAsync();
+
+            body.Should().Contain("\"isOnDuty\":true").And.Contain("\"hasAccess\":true");
+        }
+
+        // Liste : une seule lecture des attributions pour tous les employés
+        [Fact]
+        public async Task GetEmployees_ComputesEachStatus_WithASingleAssignmentQuery()
+        {
+            _employees.Setup(x => x.GetEmployees()).Returns(new List<Employees>
+            {
+                new() { Code = "EMP-2", LastName = "Dupont" },
+                new() { Code = "EMP-3", LastName = "Martin" }
+            });
+            _employees.Setup(x => x.GetAssignments(null)).Returns([Assignment("EMP-2", new DateOnly(2020, 1, 5), null)]);
+
+            var response = await Get("/api/Employee/employees", "Admin", "ADM-1");
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().MatchRegex("\"code\":\"EMP-2\".*\"isOnDuty\":true");
+            body.Should().MatchRegex("\"code\":\"EMP-3\".*\"hasAccess\":false");
+            _employees.Verify(x => x.GetAssignments(null), Times.Once);
+            _employees.Verify(x => x.GetAssignments(It.Is<string>(c => c != null)), Times.Never);
+        }
     }
 }
