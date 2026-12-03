@@ -1,9 +1,10 @@
+// Dans l'ordre logique des études (sert à l'ordre des filtres et des tuiles)
 export const GRADES = {
   Certificate:  { label: "Certificat" },
+  BTS:          { label: "BTS" },
   Bachelor:     { label: "Baccalauréat" },
   Master:       { label: "Master" },
   Doctorate:    { label: "Doctorat" },
-  BTS:          { label: "BTS" }
 };
 export const gradeLabel = (g) => GRADES[g]?.label ?? g;
 
@@ -16,3 +17,10 @@ export const GRADE_BADGE = {
   Master:      "bg-violet-50 text-violet-700 border-violet-100",
   Doctorate:   "bg-amber-50 text-amber-700 border-amber-100",
 };
+
+// Niveaux à afficher : ceux connus du front, puis tout niveau renvoyé par le back que le front ne connaît pas
+// encore (affiché avec sa clé brute en attendant son libellé) : un nouveau niveau ne casse rien
+export const gradesOf = (programs) => [
+  ...GRADE_KEYS,
+  ...[...new Set(programs.map((p) => p.grade).filter((g) => g && !GRADES[g]))].sort(),
+];
