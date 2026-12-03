@@ -90,6 +90,16 @@ namespace MyUAAcademiaB.Services
 
         private const long MaxFileSize = 5 * 1024 * 1024;
 
+        public void DeleteAdmissionFolder(string code)
+        {
+            var root = Path.GetFullPath(Path.Combine(_basePath, "StudentsAdmission"));
+            var folder = Path.GetFullPath(Path.Combine(root, Path.GetFileName(code)));
+
+            // Jamais en dehors de StudentsAdmission, ni le dossier lui-même (code vide, « . » ou « .. »)
+            if (!folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return;
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+
         public bool IsAcceptable(IFormFile file) =>
             file.Length > 0
             && file.Length <= MaxFileSize

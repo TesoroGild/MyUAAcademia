@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Dto;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -10,6 +11,8 @@ namespace MyUAAcademiaB.Interfaces
         bool UserExistsV1(string permanentCode, string email);
         // Courriel professionnel déjà attribué, chez les étudiants comme chez les employés
         bool ProfessionalEmailExists(string email);
+        // Transaction de la requête : compte, candidatures et fichiers partagent le même DataContext
+        Task<IDbContextTransaction> BeginTransactionAsync();
 
         /*CREATE*/
         Users CreateStudent(Users student);

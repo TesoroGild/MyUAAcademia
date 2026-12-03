@@ -19,7 +19,7 @@ namespace MyUAAcademiaB.Controllers
         IMapper mapper, IAuthService authService, IUserProgramInterface userProgramInterface,
         IFileService fileService, IUserCourseInterface userCourseInterface, IClasseCourseInterface classeCourseInterface,
         IBulletinInterface bulletinInterface, IUserProgramService userProgramService, IEmployeeInterface employeeInterface,
-        ISessionCalendar sessionCalendar) : ControllerBase
+        ISessionCalendar sessionCalendar, ILogger<UserController> logger) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IUserInterface _userInterface = userInterface;
@@ -33,6 +33,7 @@ namespace MyUAAcademiaB.Controllers
         private readonly IBulletinInterface _bulletinInterface = bulletinInterface;
         private readonly IEmployeeInterface _employeeInterface = employeeInterface;
         private readonly ISessionCalendar _sessionCalendar = sessionCalendar;   // « aujourd'hui » en heure de Toronto
+        private readonly ILogger<UserController> _logger = logger;
 
         private static readonly Dictionary<string, string> ViewableTypes = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -133,33 +134,42 @@ namespace MyUAAcademiaB.Controllers
             studentMap.UserRole = UserRole.Student;
             studentMap.Pwd = _authService.HashPassword(permanentCode, plainPassword);
             studentMap.ProfessionalEmail = email;
-            var studentCreated = _userInterface.CreateStudent(studentMap);
 
-            if (studentCreated == null)
-                return StatusCode(500, new { success = false, message = "Erreur lors de la création de l'étudiant." });
+            // Tout ou rien : compte, candidatures et documents. Sinon un compte à moitié créé bloquerait
+            // l'étudiant (422 « existe déjà » à la tentative suivante).
+            await using var transaction = await _userInterface.BeginTransactionAsync();
+            try
+            {
+                var studentCreated = _userInterface.CreateStudent(studentMap)
+                    ?? throw new InvalidOperationException("Le compte n'a pas pu être créé.");
 
-            if (titles.Length > 0)
-            {
-                var appliedBy = isStaff ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
-                var applied = _userProgramService.Apply(studentCreated.PermanentCode, appliedBy, titles);
-                if (applied.Outcome != ReviewOutcome.Ok)
-                    return StatusCode(500, new { success = false, message = "Compte créé, mais les candidatures n'ont pas pu être enregistrées." });
-            }
+                if (titles.Length > 0)
+                {
+                    var appliedBy = isStaff ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+                    var applied = _userProgramService.Apply(studentCreated.PermanentCode, appliedBy, titles);
+                    if (applied.Outcome != ReviewOutcome.Ok)
+                        throw new InvalidOperationException($"Candidatures refusées : {applied.Message}");
+                }
 
-            if (studentTocreate.IdentityProof != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.IdentityProof, "StudentsAdmission", studentTocreate.PermanentCode, "Preuve d'identité");
-            }
-            if (studentTocreate.Picture != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.Picture, "StudentsAdmission", studentTocreate.PermanentCode, "Photo");
-            }
-            if (studentTocreate.SchoolTranscript != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", studentTocreate.PermanentCode, "Relevés scolaires");
-            }
+                if (studentTocreate.IdentityProof != null)
+                    await _fileService.SaveFileAsync(studentTocreate.IdentityProof, "StudentsAdmission", permanentCode, "Preuve d'identité");
+                if (studentTocreate.Picture != null)
+                    await _fileService.SaveFileAsync(studentTocreate.Picture, "StudentsAdmission", permanentCode, "Photo");
+                if (studentTocreate.SchoolTranscript != null)
+                    await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", permanentCode, "Relevés scolaires");
 
-            return Ok(new StudentCreatedDto(studentCreated.PermanentCode, studentCreated.FirstName, studentCreated.LastName, studentCreated.PersonalEmail));
+                await transaction.CommitAsync();
+
+                return Ok(new StudentCreatedDto(studentCreated.PermanentCode, studentCreated.FirstName, studentCreated.LastName, studentCreated.PersonalEmail));
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _fileService.DeleteAdmissionFolder(permanentCode);
+                _logger.LogError(ex, "Inscription annulée pour {PermanentCode}", permanentCode);
+
+                return StatusCode(500, new { success = false, message = "Inscription impossible pour le moment : aucun compte n'a été créé. Réessayez." });
+            }
         }
 
 

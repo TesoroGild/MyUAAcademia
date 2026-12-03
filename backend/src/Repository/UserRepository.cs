@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
@@ -78,6 +79,8 @@ namespace MyUAAcademiaB.Repository
                 .OrderBy(u => u.PermanentCode)
                 .ToList();
         }
+
+        public Task<IDbContextTransaction> BeginTransactionAsync() => _context.Database.BeginTransactionAsync();
 
         public bool ProfessionalEmailExists(string email)
         {

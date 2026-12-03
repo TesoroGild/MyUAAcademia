@@ -1,6 +1,7 @@
 ﻿using FluentAssertions;
 using integrations.Helpers;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Dto;
@@ -24,6 +25,7 @@ namespace integrations.Controllers
         private readonly Mock<IUserInterface> _userInterfaceMock = new();
         private readonly Mock<IProgramInterface> _programInterfaceMock = new();
         private readonly Mock<IAuthService> _authServiceMock = new();
+        private readonly Mock<IDbContextTransaction> _transactionMock = new();
         private readonly List<string> _tempFiles = new();
 
         private Users? _createdUser;
@@ -45,6 +47,7 @@ namespace integrations.Controllers
             }).CreateClient();
 
             // valeurs par défaut du scénario « tout se passe bien »
+            _userInterfaceMock.Setup(x => x.BeginTransactionAsync()).ReturnsAsync(_transactionMock.Object);
             _fileServiceMock.Setup(x => x.IsAcceptable(It.IsAny<IFormFile>())).Returns(true);
             _authServiceMock.Setup(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>())).Returns("hashed");
             _userInterfaceMock.Setup(x => x.CreateStudent(It.IsAny<Users>()))
@@ -665,6 +668,71 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             _createdUser!.ProfessionalEmail.Should().Be("marie.dupont2@myua.ca");
+        }
+    
+
+        // ── Création d'étudiant : tout ou rien ─────────────────────────────────
+
+        private static MultipartFormDataContent WithIdentityProof(MultipartFormDataContent form)
+        {
+            var file = new ByteArrayContent([1, 2, 3]);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+            form.Add(file, "IdentityProof", "identite.pdf");
+            return form;
+        }
+
+        [Fact]
+        public async Task CreateStudent_Success_CommitsOnce()
+        {
+            var response = await PostStudent(WithIdentityProof(StudentForm(ValidPassword)));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _fileServiceMock.Verify(x => x.DeleteAdmissionFolder(It.IsAny<string>()), Times.Never);
+        }
+
+        // Régression : le disque échouait après la création du compte, qui restait sans documents
+        [Fact]
+        public async Task CreateStudent_FileWriteFails_RollsBackAndDeletesTheFolder()
+        {
+            _fileServiceMock.Setup(x => x.SaveFileAsync(It.IsAny<IFormFile>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ThrowsAsync(new IOException("disque plein"));
+
+            var response = await PostStudent(WithIdentityProof(StudentForm(ValidPassword)));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("aucun compte");
+            _transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _fileServiceMock.Verify(x => x.DeleteAdmissionFolder(_createdUser!.PermanentCode), Times.Once);
+        }
+
+        [Fact]
+        public async Task CreateStudent_DatabaseFails_RollsBack_NoCommit()
+        {
+            _userInterfaceMock.Setup(x => x.CreateStudent(It.IsAny<Users>())).Throws(new InvalidOperationException("base indisponible"));
+
+            var response = await PostStudent(StudentForm(ValidPassword));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            _transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // Les candidatures font partie du même tout ou rien
+        [Fact]
+        public async Task CreateStudent_ApplicationsFail_RollsBackTheAccountToo()
+        {
+            _userProgramInterfaceMock.Setup(x => x.AddApplications(It.IsAny<List<UserProgramEnrollment>>()))
+                .Throws(new InvalidOperationException("base indisponible"));
+            GivenKnownPrograms("Informatique");
+
+            var response = await PostStudent(StudentForm(ValidPassword, ["Informatique"]));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError, because: await response.Content.ReadAsStringAsync());
+            _transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+            _transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

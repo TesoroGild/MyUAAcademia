@@ -9,5 +9,7 @@ namespace MyUAAcademiaB.Interfaces
         Task<bool> DeleteFileAsync(string path);
         string? GetAdmissionFilePath(string code, string fileName);
         bool IsAcceptable(IFormFile file);
+        // Supprime Uploads/StudentsAdmission/{code} (inscription annulée)
+        void DeleteAdmissionFolder(string code);
     }
 }
