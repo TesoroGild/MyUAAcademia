@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
@@ -78,10 +79,23 @@ namespace MyUAAcademiaB.Controllers
                 _ => "0"
             };
 
-            string sequence = 100.ToString().PadLeft(3, '0');
-            contractToCreate.Code = codeEmp + codeOffer + codeDept + codeFac + sequence;
+            var prefix = codeEmp + codeOffer + codeDept + codeFac;
+            var sequence = _contractInterface.NextContractSequence(prefix);
+            if (sequence == null)
+                return Conflict(new { success = false, message = "Plus aucun numéro disponible pour ce type de poste." });
+
+            contractToCreate.Code = prefix + sequence.Value.ToString("D3");
             var contractMap = _mapper.Map<Contracts>(contractToCreate);
-            var contractCreated = _contractInterface.CreateContract(contractMap);
+
+            Contracts? contractCreated;
+            try
+            {
+                contractCreated = _contractInterface.CreateContract(contractMap);
+            }
+            catch (DbUpdateException)
+            {
+                return Conflict(new { success = false, message = "Un poste vient d'être créé avec le même numéro. Réessayez." });
+            }
 
             if (contractCreated == null)
             {

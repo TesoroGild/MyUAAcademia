@@ -14,9 +14,23 @@ namespace MyUAAcademiaB.Repository
             _context = context;
         }
 
+        public int? NextContractSequence(string prefix)
+        {
+            var sequences = _context.Contracts
+                .Where(c => c.Code.StartsWith(prefix) && c.Code.Length == prefix.Length + 3)
+                .Select(c => c.Code.Substring(prefix.Length))
+                .AsEnumerable()
+                .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
+                .Where(n => n.HasValue)
+                .Select(n => n!.Value)
+                .ToList();
+
+            var next = sequences.Count == 0 ? 100 : sequences.Max() + 1;
+            return next > 999 ? null : next;
+        }
+
 
         /*BOOL*/
-
 
 
         //CREATE

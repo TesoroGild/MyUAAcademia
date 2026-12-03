@@ -28,6 +28,7 @@ namespace integrations.Controllers
                     services.AddScoped<IContractInterface>(_ => _contractInterfaceMock.Object);
                 });
             }).CreateClient();
+            _contractInterfaceMock.Setup(x => x.NextContractSequence(It.IsAny<string>())).Returns(100);
         }
 
         // ── POST /api/Contract ────────────────────────────────────────────────
@@ -274,6 +275,42 @@ namespace integrations.Controllers
             var response = await PostWithRole(BodyWithRole("Director"), role: "Professor");
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task CreateContract_UsesTheNextSequenceOfThePrefix()
+        {
+            Contracts? captured = null;
+            _contractInterfaceMock.Setup(x => x.NextContractSequence("11094")).Returns(105);
+            _contractInterfaceMock.Setup(x => x.CreateContract(It.IsAny<Contracts>()))
+                .Callback<Contracts>(c => captured = c).Returns((Contracts c) => c);
+
+            var response = await PostWithRole(BodyWithRole("Professor"));   // temps plein, permanent, Informatique, Sciences
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            captured!.Code.Should().Be("11094105");
+        }
+
+        [Fact]
+        public async Task CreateContract_NoNumberLeft_Returns409()
+        {
+            _contractInterfaceMock.Setup(x => x.NextContractSequence(It.IsAny<string>())).Returns((int?)null);
+
+            var response = await PostWithRole(BodyWithRole("Professor"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            _contractInterfaceMock.Verify(x => x.CreateContract(It.IsAny<Contracts>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateContract_ConcurrentDuplicate_Returns409()
+        {
+            _contractInterfaceMock.Setup(x => x.CreateContract(It.IsAny<Contracts>()))
+                .Throws(new Microsoft.EntityFrameworkCore.DbUpdateException("duplicate key"));
+
+            var response = await PostWithRole(BodyWithRole("Professor"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         }
     }
 }
