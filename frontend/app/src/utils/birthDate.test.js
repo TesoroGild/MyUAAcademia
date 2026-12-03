@@ -53,3 +53,15 @@ describe("birthDate — conversion sans décalage de fuseau", () => {
     expect(toIsoDate(fromIsoDate("2001-04-17"))).toBe("2001-04-17");
   });
 });
+
+describe("birthDate — 29 février (même règle que le back)", () => {
+  it("les années non bissextiles, l'anniversaire compte le 1er mars", () => {
+    expect(ageOn(fromIsoDate("2008-02-29"), new Date(2026, 1, 28))).toBe(17);
+    expect(ageOn(fromIsoDate("2008-02-29"), new Date(2026, 2, 1))).toBe(18);
+  });
+
+  it("employé né un 29 février : refusé le 28 février de ses 18 ans, accepté le 1er mars", () => {
+    expect(validateBirthDate("2008-02-29", "employee", new Date(2026, 1, 28))).toBe("L'âge minimum est de 18 ans.");
+    expect(validateBirthDate("2008-02-29", "employee", new Date(2026, 2, 1))).toBe(true);
+  });
+});
