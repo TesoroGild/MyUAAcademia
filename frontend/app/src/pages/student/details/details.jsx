@@ -1,12 +1,12 @@
 import {
-  HiCheck, HiExclamation, HiX, HiOutlineEye, HiOutlinePencilAlt, HiOutlineQuestionMarkCircle,
+  HiCheck, HiExclamation, HiX, HiOutlineEye, HiOutlinePencilAlt,
 } from "react-icons/hi";
 import logo from "../../../assets/img/UA_Logo.png";
 import userPicture from "../../../assets/img/User_Icon.png";
 import Sidebar from "../../sidebar/sidebar";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { Avatar, Tooltip, Toast, ToastToggle } from "flowbite-react";
+import { Avatar, Toast, ToastToggle } from "flowbite-react";
 import { getStudentS } from "../../../services/user.service";
 import { getFilesS } from "../../../services/files.service";
 import { getStudentProgramsS, reviewApplicationsS } from "../../../services/program.service";
@@ -16,9 +16,11 @@ import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
 import { ADMIN_ROLES } from "../../../utils/roles.util";
 import { gradeLabel } from "../../../utils/grades.utill";
 import FilePreviewModal from "../../../components/FilePreviewModal";
-import PhoneInput from "react-phone-number-input";
-import "react-phone-number-input/style.css";
 import { displayPhone } from "../../../utils/phone.util";
+import ProfileEditModal from "../../../components/ProfileEditModal";
+import { buildProfilePayload } from "../../../utils/profileForm.util";
+import { validateBirthDate } from "../../../utils/birthDate.util";
+import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -28,58 +30,6 @@ const InfoRow = ({ label, value }) => (
   </div>
 );
 
-// ── Modal modification ───────────────────────────────────────────────────────
-const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, fields }) => {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-slate-900 mb-6">Modifier le profil</h2>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {fields.map(({ id, label, type = "text", optional }) => (
-            <div key={id} className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-1.5">
-                <label htmlFor={id} className="text-sm font-medium text-slate-700">{label}</label>
-                {optional && (
-                  <Tooltip content="Laisser vide pour ne pas modifier">
-                    <HiOutlineQuestionMarkCircle className="w-4 h-4 text-slate-400" />
-                  </Tooltip>
-                )}
-              </div>
-              {type === "phone" ? (
-                <PhoneInput id={id} defaultCountry="CA" value={form[id] || undefined}
-                  onChange={(v) => onChange({ target: { name: id, value: v ?? "" } })}
-                  numberInputProps={{ className: "border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700" }} />
-              ) : (
-                <input
-                  type={type}
-                  id={id}
-                  name={id}
-                  value={form[id] ?? ""}
-                  onChange={onChange}
-                  required={!optional}
-                  className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition"
-                />
-              )}
-            </div>
-          ))}
-          {showAlert && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-              Une erreur serveur est survenue.
-            </p>
-          )}
-          <button type="submit" className="mt-2 w-full bg-blue-800 hover:bg-blue-900 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
-            Enregistrer les modifications
-          </button>
-        </form>
-        <button onClick={onClose} className="mt-4 w-full text-center text-xs text-slate-400 hover:text-slate-600 transition-colors">
-          Annuler
-        </button>
-      </div>
-    </div>
-  );
-};
-
 // ── Page principale ──────────────────────────────────────────────────────────
 const StudentDetails = ({ user }) => {
   const { permanentcode } = useParams();
@@ -88,6 +38,8 @@ const StudentDetails = ({ user }) => {
   const userToDisplay = location.state?.userInProcess;
   const isAdmin = ADMIN_ROLES.includes(user?.userRole?.toLowerCase());
   const isStudent  = user?.userRole?.toLowerCase() === "student";
+  // Correction de l'état civil : registrariat seulement (le rôle secrétaire n'est pas encore défini côté front)
+  const canEditIdentity = ["admin", "director"].includes(user?.userRole?.toLowerCase());
   const targetCode = isStudent ? user.permanentCode : permanentcode;
 
   const [student, setStudent] = useState({
@@ -100,8 +52,9 @@ const StudentDetails = ({ user }) => {
   const [programs, setPrograms] = useState([]);
   const [decisions, setDecisions] = useState({});
   const [openModal, setOpenModal] = useState(false);
-  const [showAlert, setShowAlert] = useState(false);
-  const [profileModForm, setProfileModForm] = useState({ permanentCode: "", phoneNumber: "", nas: "", pwd: "" });
+  const [editError, setEditError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [profileModForm, setProfileModForm] = useState({});
   const [toasts, setToasts] = useState({ error: false, warning: false, success: false, errorMsg: "" });
   const [warnToast, setWarnToast] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
@@ -144,21 +97,72 @@ const StudentDetails = ({ user }) => {
     loadPrograms();
   }, [loadPrograms, targetCode, userToDisplay]);
 
+  // Sections du formulaire selon qui modifie : l'étudiant gère ses coordonnées et son mot de passe,
+  // le registrariat corrige aussi l'état civil (le code permanent ne change jamais)
+  const editSections = [
+    {
+      title: "Coordonnées",
+      fields: [
+        { id: "phoneNumber",   label: "Téléphone", type: "phone" },
+        { id: "personalEmail", label: "Courriel personnel", type: "email" },
+        { id: "streetAddress", label: "Adresse" },
+        { id: "nas",           label: "NAS", type: "nas", hint: "9 chiffres" },
+      ],
+    },
+    ...(canEditIdentity ? [{
+      title: "Identité",
+      hint: "Correction sur justificatif. Le code permanent ne change pas ; le courriel scolaire suit le nom.",
+      fields: [
+        { id: "lastName",    label: "Nom", required: true },
+        { id: "firstName",   label: "Prénom", required: true },
+        { id: "birthDay",    label: "Date de naissance", type: "date", required: true },
+        { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS, required: true },
+        { id: "nationality", label: "Nationalité", required: true },
+        { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
+      ],
+    }] : []),
+    ...(isStudent ? [{
+      title: "Mot de passe",
+      fields: [{ id: "pwd", label: "Nouveau mot de passe", type: "password", hint: "Laisser vide pour ne pas le modifier" }],
+    }] : []),
+  ];
+
   const initUpdForm = () => {
-    setProfileModForm({ permanentCode: targetCode, phoneNumber: student.phoneNumber || "", nas: student.nas || "", pwd: "" });
+    setProfileModForm({
+      phoneNumber:   student.phoneNumber || "",
+      personalEmail: student.personalEmail || "",
+      streetAddress: student.streetAddress || "",
+      nas:           student.nas ? String(student.nas) : "",
+      lastName:      student.lastName || "",
+      firstName:     student.firstName || "",
+      birthDay:      student.birthDay || "",
+      sexe:          student.sexe || "",
+      nationality:   student.nationality || "",
+      legalStatus:   student.legalStatus || "",
+      pwd:           "",
+    });
+    setEditError(null);
     setOpenModal(true);
   };
 
-  const handleModifyChange = (e) => setProfileModForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleModifyChange = (name, value) => setProfileModForm((f) => ({ ...f, [name]: value }));
 
   const updateProfile = async (e) => {
     e.preventDefault();
-    try {
-      const modified = await update({ permanentCode: targetCode, phoneNumber: profileModForm.phoneNumber, nas: profileModForm.nas, pwd: profileModForm.pwd });
-      // update ne lève pas d'exception : un échec renvoie { success: false, message }
-      if (modified && modified.success !== false) { setOpenModal(false); setStudent((s) => ({ ...s, ...modified })); }
-      else setShowAlert(true);
-    } catch (e) { console.error(e); }
+    if (canEditIdentity) {
+      const birthError = validateBirthDate(profileModForm.birthDay, "student");
+      if (birthError !== true) return setEditError(birthError);
+    }
+    setIsSaving(true);
+    // update ne lève pas d'exception : un échec renvoie { success: false, code, message }
+    const res = await update({ permanentCode: targetCode, ...buildProfilePayload(editSections, profileModForm) });
+    setIsSaving(false);
+    if (res.success) {
+      setOpenModal(false);
+      setStudent((s) => ({ ...s, ...res.student }));
+    } else {
+      setEditError(res.message);
+    }
   };
 
   if (!targetCode) {
@@ -253,8 +257,9 @@ const StudentDetails = ({ user }) => {
                   <InfoRow label="Prénom" value={student.firstName} />
                   <InfoRow label="Code permanent" value={targetCode} />
                   <InfoRow label="Date de naissance" value={student.birthDay} />
-                  <InfoRow label="Sexe" value={student.sexe} />
+                  <InfoRow label="Sexe" value={sexeLabel(student.sexe)} />
                   <InfoRow label="Nationalité" value={student.nationality} />
+                  <InfoRow label="Statut légal" value={legalStatusLabel(student.legalStatus)} />
                   <InfoRow label="Adresse" value={student.streetAddress} />
                   <InfoRow label="Téléphone" value={displayPhone(student.phoneNumber)} />
                   <InfoRow label="NAS" value={student.nas} />
@@ -415,18 +420,16 @@ const StudentDetails = ({ user }) => {
       )}
 
       {/* ── Modal modification ── */}
-      <EditModal
+      <ProfileEditModal
         open={openModal}
         onClose={() => setOpenModal(false)}
+        sections={editSections}
         form={profileModForm}
         onChange={handleModifyChange}
         onSubmit={updateProfile}
-        showAlert={showAlert}
-        fields={[
-          { id: "phoneNumber", label: "Téléphone", type: "phone" },
-          { id: "nas",         label: "NAS" },
-          ...(isStudent ? [{ id: "pwd", label: "Nouveau mot de passe", type: "password", optional: true }] : [])
-        ]}
+        error={editError}
+        isSaving={isSaving}
+        ageKind="student"
       />
     </div>
   );
