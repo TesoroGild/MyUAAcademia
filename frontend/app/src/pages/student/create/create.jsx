@@ -14,6 +14,7 @@ import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
+import { LEGAL_STATUS_OPTIONS } from "../../../utils/identity.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -338,10 +339,7 @@ const Create = ({ user }) => {
             <Field label="Statut" hint="Optionnel">
               <select className={inputCls} {...register("userStatus")}>
                 <option value="">-- Sélectionner --</option>
-                <option value="canadian">Canadien</option>
-                <option value="permanentresident">Résident permanent</option>
-                <option value="workpermit">Permis de travail</option>
-                <option value="studypermit">Permis d&apos;études</option>
+                {LEGAL_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Field>
 
