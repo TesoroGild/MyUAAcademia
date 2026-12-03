@@ -61,20 +61,13 @@ export const getContractsS = async () => {
 
 
 //Update
-export const activeEmployeeAccountS = async (activateAccount) => {
-    try {
-        const response = await axios.put(`${backend_url}/Employee/activate`, activateAccount, {withCredentials: true});
-        return response.data;
-    } catch (error) {
-      if (error.response) {
-      return {
-        success: false,
-        message: error.response.data.message
-      };
-    }
-    
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
+// Suspend ou réactive le compte d'un employé (admin ; un compte admin ne peut pas être suspendu)
+// Succès : { success, employee }
+export const suspendEmployeeS = async (code, isSuspended) => {
+  try {
+    const response = await axios.put(`${backend_url}/Employee/suspend`, { code, isSuspended }, {withCredentials: true});
+    return { success: true, employee: response.data };
+  } catch (error) { return fail(error, "Impossible de modifier l'état du compte."); }
 }
 
 
