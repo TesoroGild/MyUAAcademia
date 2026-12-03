@@ -9,7 +9,10 @@ vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/employee.service", () => ({ getEmployeeS: vi.fn() }));
 vi.mock("../../../services/profile.service", () => ({ updateUser: vi.fn() }));
 
-const PROF = { code: "DUPM123", firstName: "Marie", lastName: "Dupont", userRole: "Professor", phoneNumber: "+15145550123" };
+const PROF = {
+  code: "DUPM123", firstName: "Marie", lastName: "Dupont", userRole: "Professor", phoneNumber: "+15145550123",
+  birthDay: "1985-09-02", sexe: "F", userStatus: "WorkPermit",
+};
 const ADMIN = { code: "ADM001", userRole: "Admin" };
 
 const renderAs = (viewer, code = PROF.code) =>
@@ -50,18 +53,25 @@ describe("Profil employé — enregistrement par l'admin", () => {
   const openAndSave = async () => {
     renderAs(ADMIN);
     fireEvent.click(await screen.findByText("Modifier le profil"));
-    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Dupond" } });
+    fireEvent.change(screen.getByLabelText(/^Nom/), { target: { value: "Dupond" } });
     fireEvent.click(screen.getByText("Enregistrer les modifications"));
   };
 
-  it("envoie prénom, nom et téléphone, sans mot de passe, puis met l'affichage à jour", async () => {
-    updateUser.mockResolvedValue({ success: true, employee: { ...PROF, lastName: "Dupond" } });
+  it("envoie l'identité et les coordonnées connues, sans mot de passe ni champ vide, puis met l'affichage à jour", async () => {
+    updateUser.mockResolvedValue({ success: true, employee: { ...PROF, lastName: "Dupond", professionalEmail: "marie.dupond@myua.ca" } });
     await openAndSave();
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({
-      code: "DUPM123", firstName: "Marie", lastName: "Dupond", phoneNumber: "+15145550123",
+      code: "DUPM123", lastName: "Dupond", firstName: "Marie", birthDay: "1985-09-02", sexe: "F",
+      legalStatus: "WorkPermit", phoneNumber: "+15145550123",
     }));
-    expect(await screen.findAllByText("Dupond")).not.toHaveLength(0);
+    expect(await screen.findByText("marie.dupond@myua.ca")).toBeInTheDocument();
     expect(screen.queryByText("Enregistrer les modifications")).not.toBeInTheDocument();
+  });
+
+  it("affiche le statut légal et le sexe en français", async () => {
+    renderAs(ADMIN);
+    expect(await screen.findByText("Permis de travail")).toBeInTheDocument();
+    expect(screen.getByText("Féminin")).toBeInTheDocument();
   });
 
   it("affiche le message du back dans la fenêtre, sans la fermer", async () => {

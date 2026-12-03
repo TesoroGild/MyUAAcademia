@@ -13,8 +13,39 @@ import { useEffect, useState } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
 import { Avatar } from "flowbite-react";
 import { toE164, displayPhone } from "../../../utils/phone.util";
-import PhoneInput from "react-phone-number-input";
-import "react-phone-number-input/style.css";
+import ProfileEditModal from "../../../components/ProfileEditModal";
+import { buildProfilePayload } from "../../../utils/profileForm.util";
+import { validateBirthDate } from "../../../utils/birthDate.util";
+import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
+
+// GET Employee/{code} ne renvoie pas encore ces champs : vides dans le formulaire, ils restent inchangés si on n'y touche pas
+const NOT_RETURNED_HINT = "Laisser vide pour ne pas modifier";
+const isIsoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "");
+
+// Fiche employé modifiée par l'admin (RH) : identité et coordonnées ; le poste relève du contrat
+const EDIT_SECTIONS = [
+  {
+    title: "Identité",
+    hint: "Correction sur justificatif. Le code employé ne change pas ; le courriel professionnel suit le nom.",
+    fields: [
+      { id: "lastName",    label: "Nom", required: true },
+      { id: "firstName",   label: "Prénom", required: true },
+      { id: "birthDay",    label: "Date de naissance", type: "date" },
+      { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS },
+      { id: "nationality", label: "Nationalité", hint: NOT_RETURNED_HINT },
+      { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
+    ],
+  },
+  {
+    title: "Coordonnées",
+    fields: [
+      { id: "phoneNumber",   label: "Téléphone", type: "phone" },
+      { id: "personalEmail", label: "Courriel personnel", type: "email", hint: NOT_RETURNED_HINT },
+      { id: "streetAddress", label: "Adresse", hint: NOT_RETURNED_HINT },
+      { id: "nas",           label: "NAS", type: "nas", hint: NOT_RETURNED_HINT },
+    ],
+  },
+];
 
 const pictureFor = (role) =>
   role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
@@ -43,46 +74,6 @@ const RoleBadge = ({ role }) => {
   );
 };
 
-// ── Modal modification (admin) ───────────────────────────────────────────────
-const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition";
-
-const EditModal = ({ open, onClose, form, onChange, onSubmit, error, isSaving }) => {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-slate-900 mb-6">Modifier le profil</h2>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {[
-            { id: "lastName",  label: "Nom" },
-            { id: "firstName", label: "Prénom" },
-          ].map(({ id, label }) => (
-            <div key={id} className="flex flex-col gap-1.5">
-              <label htmlFor={id} className="text-sm font-medium text-slate-700">{label}</label>
-              <input type="text" id={id} name={id} value={form[id] ?? ""} onChange={onChange} required className={inputCls} />
-            </div>
-          ))}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="phoneNumber" className="text-sm font-medium text-slate-700">Téléphone</label>
-            <PhoneInput id="phoneNumber" defaultCountry="CA" value={form.phoneNumber || undefined}
-              onChange={(v) => onChange({ target: { name: "phoneNumber", value: v ?? "" } })}
-              numberInputProps={{ className: inputCls }} />
-          </div>
-          {error && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">{error}</p>
-          )}
-          <button type="submit" disabled={isSaving} className="mt-2 w-full bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
-            {isSaving ? "Enregistrement..." : "Enregistrer les modifications"}
-          </button>
-        </form>
-        <button onClick={onClose} className="mt-4 w-full text-center text-xs text-slate-400 hover:text-slate-600 transition-colors">
-          Annuler
-        </button>
-      </div>
-    </div>
-  );
-};
-
 // ── Page principale ──────────────────────────────────────────────────────────
 const EmployeeDetails = ({ user }) => {
   const { usercode } = useParams();   // même nom que dans la route
@@ -95,7 +86,7 @@ const EmployeeDetails = ({ user }) => {
   const [openModal, setOpenModal] = useState(false);
   const [editError, setEditError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [profileModForm, setProfileModForm] = useState({ phoneNumber: "", lastName: "", firstName: "" });
+  const [profileModForm, setProfileModForm] = useState({});
   const viewerRole   = user?.userRole?.toLowerCase();
   const canSeeAll    = viewerRole === "admin" || viewerRole === "director";
   const targetCode   = usercode ?? user?.code;
@@ -118,26 +109,30 @@ const EmployeeDetails = ({ user }) => {
   
   const initUpdForm = () => {
     setProfileModForm({
-      phoneNumber: toE164(profile.phoneNumber) ?? "",
-      lastName: profile.lastName || "",
-      firstName: profile.firstName || "",
+      lastName:      profile.lastName || "",
+      firstName:     profile.firstName || "",
+      birthDay:      isIsoDate(profile.birthDay) ? profile.birthDay : "",
+      sexe:          profile.sexe || "",
+      nationality:   profile.nationality || "",
+      legalStatus:   profile.userStatus || "",
+      phoneNumber:   toE164(profile.phoneNumber) ?? "",
+      personalEmail: profile.personalEmail || "",
+      streetAddress: profile.streetAddress || "",
+      nas:           profile.nas ? String(profile.nas) : "",
     });
     setEditError(null);
     setOpenModal(true);
   };
 
-  const handleModifyChange = (e) => setProfileModForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleModifyChange = (name, value) => setProfileModForm((f) => ({ ...f, [name]: value }));
 
   const updateProfile = async (e) => {
     e.preventDefault();
+    const birthError = validateBirthDate(profileModForm.birthDay, "employee");
+    if (birthError !== true) return setEditError(birthError);
     setIsSaving(true);
     // updateUser ne lève pas d'exception : un échec renvoie { success: false, code, message }
-    const res = await updateUser({
-      code: profile.code || profile.userCode,
-      firstName: profileModForm.firstName,
-      lastName: profileModForm.lastName,
-      phoneNumber: profileModForm.phoneNumber,
-    });
+    const res = await updateUser({ code: profile.code || profile.userCode, ...buildProfilePayload(EDIT_SECTIONS, profileModForm) });
     setIsSaving(false);
     if (res.success) {
       setOpenModal(false);
@@ -221,9 +216,10 @@ const EmployeeDetails = ({ user }) => {
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-blue-800 h-2 w-full" />
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
-                <InfoRow label="Sexe" value={profile.sexe} />
+                <InfoRow label="Sexe" value={sexeLabel(profile.sexe)} />
                 <InfoRow label="Date de naissance" value={profile.birthDay} />
                 <InfoRow label="Nationalité" value={profile.nationality} />
+                <InfoRow label="Statut légal" value={legalStatusLabel(profile.userStatus)} />
                 <InfoRow label="Téléphone" value={displayPhone(profile.phoneNumber)} />
                 <InfoRow label="Email professionnel" value={profile.professionalEmail} />
                 <InfoRow label="Email personnel" value={profile.personalEmail} />
@@ -238,14 +234,16 @@ const EmployeeDetails = ({ user }) => {
         </div>
       </main>
 
-      <EditModal
+      <ProfileEditModal
         open={openModal}
         onClose={() => setOpenModal(false)}
+        sections={EDIT_SECTIONS}
         form={profileModForm}
         onChange={handleModifyChange}
         onSubmit={updateProfile}
         error={editError}
         isSaving={isSaving}
+        ageKind="employee"
       />
     </div>
   );
