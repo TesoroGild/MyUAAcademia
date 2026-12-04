@@ -48,7 +48,7 @@ namespace MyUAAcademiaB.Controllers
                 OfferType.FixedTerm => "6",
                 _ => "0"
             };
-            
+
             string codeDept = contractToCreate.Department switch
             {
                 "Danse" => "01",

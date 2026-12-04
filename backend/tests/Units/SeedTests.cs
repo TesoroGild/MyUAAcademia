@@ -70,7 +70,7 @@ namespace units
 
             ctx.EmployeesContracts.Select(ec => ec.EmpCode).Should().BeEquivalentTo(NonAdminDemoCodes());
         }
-    
+
 
         // Le rôle vient du poste : chaque poste démo donne le rôle de ses comptes
         [Fact]

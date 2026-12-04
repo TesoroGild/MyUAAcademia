@@ -191,7 +191,7 @@ namespace integrations.Controllers
             var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
             {
                 Converters = { new JsonStringEnumConverter() }
-            }; 
+            };
             var response = await _client.GetAsync("/api/Contract");
             var result = await response.Content.ReadFromJsonAsync<List<Contracts>>(jsonOptions);
 
@@ -223,7 +223,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             result.Should().BeEmpty();
         }
-    
+
 
         // ── Rôle donné par le poste (GrantedRole) ─────────────────────────────
 

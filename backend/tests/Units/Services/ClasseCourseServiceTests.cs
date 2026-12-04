@@ -246,7 +246,7 @@ namespace units.Services
             r.Result.Code.Should().Be(expectedCode);
             _classeCourses.Verify(x => x.AddClassesCourses(It.IsAny<IEnumerable<ClassesCourses>>()), Times.Never);
         }
-    
+
 
         private static ProgramSessionDto Ps(string session, string year) =>
             new() { ProgramTitle = "P", SessionCourse = session, YearCourse = year };

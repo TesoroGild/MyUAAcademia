@@ -44,14 +44,20 @@ namespace units.Services
 
         private static EmployeesContracts Existing(string code, string start, string? end) => new()
         {
-            EmpCode = "EMP-2", ContractCode = code, RealStartingDate = DateOnly.Parse(start),
-            RealEndDate = end is null ? null : DateOnly.Parse(end), RealSalary = "1", AssignedByCode = "ADM-1"
+            EmpCode = "EMP-2",
+            ContractCode = code,
+            RealStartingDate = DateOnly.Parse(start),
+            RealEndDate = end is null ? null : DateOnly.Parse(end),
+            RealSalary = "1",
+            AssignedByCode = "ADM-1"
         };
 
         private static AssignContractDto Dto(string start, string? end, string contract = "C-NEW") => new()
         {
-            ContractCode = contract, RealStartingDate = DateOnly.Parse(start),
-            RealEndDate = end is null ? null : DateOnly.Parse(end), RealSalary = "78000"
+            ContractCode = contract,
+            RealStartingDate = DateOnly.Parse(start),
+            RealEndDate = end is null ? null : DateOnly.Parse(end),
+            RealSalary = "78000"
         };
 
         [Fact]
@@ -130,9 +136,14 @@ namespace units.Services
         private void GivenAssignment(string? end) =>
             _employees.Setup(x => x.GetAssignment("EMP-2", "C-OLD")).Returns(new EmployeesContracts
             {
-                EmpCode = "EMP-2", ContractCode = "C-OLD", RealStartingDate = new DateOnly(2026, 1, 5),
-                RealEndDate = end is null ? null : DateOnly.Parse(end), RealSalary = "1", AssignedByCode = "ADM-1",
-                Employee = Prof, Contract = new Contracts { Code = "C-OLD", GrantedRole = UserRole.Professor }
+                EmpCode = "EMP-2",
+                ContractCode = "C-OLD",
+                RealStartingDate = new DateOnly(2026, 1, 5),
+                RealEndDate = end is null ? null : DateOnly.Parse(end),
+                RealSalary = "1",
+                AssignedByCode = "ADM-1",
+                Employee = Prof,
+                Contract = new Contracts { Code = "C-OLD", GrantedRole = UserRole.Professor }
             });
 
         [Theory]
@@ -296,7 +307,7 @@ namespace units.Services
             // Assert
             result.Should().Be(expected);
         }
-    
+
 
         // ── Règle d'accès et rôle à la connexion (§2, §7) — aujourd'hui : 3 décembre 2026 ──
 
@@ -306,8 +317,12 @@ namespace units.Services
         private void GivenAssignmentsOfEmp5(params (string Code, string Start, string? End, UserRole Role)[] items) =>
             _employees.Setup(x => x.GetAssignments("EMP-5")).Returns(items.Select(i => new EmployeesContracts
             {
-                EmpCode = "EMP-5", ContractCode = i.Code, RealStartingDate = DateOnly.Parse(i.Start),
-                RealEndDate = i.End is null ? null : DateOnly.Parse(i.End), RealSalary = "1", AssignedByCode = "ADM-1",
+                EmpCode = "EMP-5",
+                ContractCode = i.Code,
+                RealStartingDate = DateOnly.Parse(i.Start),
+                RealEndDate = i.End is null ? null : DateOnly.Parse(i.End),
+                RealSalary = "1",
+                AssignedByCode = "ADM-1",
                 Contract = new Contracts { Code = i.Code, GrantedRole = i.Role }
             }).ToList());
 

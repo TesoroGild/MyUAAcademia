@@ -90,7 +90,7 @@ namespace MyUAAcademiaB.Controllers
                 return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Action non autorisée pour votre rôle.");
 
             var titles = studentTocreate.ProgramTitle ?? [];
-            
+
             if (titles.Length > 0)
             {
                 var check = _userProgramService.ValidateTitles(titles);

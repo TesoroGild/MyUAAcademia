@@ -52,7 +52,7 @@ namespace units.Repositories
             result.Select(r => r.Id).Should().BeEquivalentTo([2]);
             result.Single().FullName.Should().Be("INF1070 complet");
         }
-    
+
 
         [Fact]
         public void GetClasseCourseByProgramSession_FiltersBySessionAndYear()

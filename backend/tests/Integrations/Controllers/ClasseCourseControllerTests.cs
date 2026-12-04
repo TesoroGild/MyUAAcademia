@@ -122,7 +122,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             _serviceMock.Verify(x => x.CopySession(It.IsAny<RegistrationActor>(), It.IsAny<CopySessionDto>()), Times.Never);
         }
-    
+
 
         private Task<HttpResponseMessage> PostProgramSession(string role, string json)
         {

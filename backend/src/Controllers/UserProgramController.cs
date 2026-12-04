@@ -132,7 +132,7 @@ namespace MyUAAcademiaB.Controllers
                 return this.Forbidden(ForbiddenCodes.DemoAccount, "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
 
             var adminCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            
+
             if (adminCode == null) return Unauthorized();
 
             return ToResponse(_userProgramService.Review(adminCode, dto), dto.PermanentCode, "Décisions enregistrées.");

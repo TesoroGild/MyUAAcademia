@@ -49,14 +49,14 @@ namespace integrations.Controllers
             _employees.Setup(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()))
                 .Callback<EmployeeTU>(e => _update = e)
                 .Returns(new Employees
-            {
-                Code = "EMP-2",
-                FirstName = "Marie",
-                LastName = "Dupont",
-                PhoneNumber = "+15145550123",
-                Pwd = "HASH-SECRET",
-                Nas = 123456789
-            });
+                {
+                    Code = "EMP-2",
+                    FirstName = "Marie",
+                    LastName = "Dupont",
+                    PhoneNumber = "+15145550123",
+                    Pwd = "HASH-SECRET",
+                    Nas = 123456789
+                });
         }
 
         private Task<HttpResponseMessage> Put(string role, string body = Body, bool demo = false, string? code = null)
@@ -153,7 +153,7 @@ namespace integrations.Controllers
             text.Should().Contain("\"PhoneNumber\"", because: "le refus doit venir du téléphone, pas d'un autre champ");
             _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
-    
+
 
         // ── Identité (spec « modification des profils », §2) ───────────────────
 
@@ -272,7 +272,7 @@ namespace integrations.Controllers
             body.Contains("marie@example.com").Should().Be(visible);
             body.Should().Contain("Dupont");
         }
-    
+
 
         // ── Création : dates d'audit et appelant ──────────────────────────────
 
@@ -303,7 +303,7 @@ namespace integrations.Controllers
             assignment.AssignedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
             _auth.Verify(x => x.HashPassword(created.Code!, It.IsAny<string>()), Times.Once);   // avant : haché avec un code vide
         }
-    
+
 
         // ── Rôle donné par le poste ─────────────────────────────────────────
 
@@ -343,7 +343,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);
             _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
-    
+
 
         // ── Attributions de postes (§8) ─────────────────────────────────────
 
@@ -400,7 +400,11 @@ namespace integrations.Controllers
         {
             _employees.Setup(x => x.GetAssignment("EMP-2", "C-1")).Returns(new EmployeesContracts
             {
-                EmpCode = "EMP-2", ContractCode = "C-1", RealStartingDate = new DateOnly(2026, 1, 5), RealSalary = "1", AssignedByCode = "ADM-1",
+                EmpCode = "EMP-2",
+                ContractCode = "C-1",
+                RealStartingDate = new DateOnly(2026, 1, 5),
+                RealSalary = "1",
+                AssignedByCode = "ADM-1",
                 Contract = new Contracts { Code = "C-1", GrantedRole = MyUAAcademiaB.Enums.UserRole.Professor }
             });
 
@@ -487,7 +491,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await response.Content.ReadAsStringAsync()).Should().Contain("DEMO_ACCOUNT");
         }
-    
+
 
         // ── État dans EmployeeTDDto (§4) ──────────────────────────────────────
 
@@ -495,7 +499,12 @@ namespace integrations.Controllers
 
         private static EmployeesContracts Assignment(string emp, DateOnly start, DateOnly? end) => new()
         {
-            EmpCode = emp, ContractCode = "C-" + emp, RealStartingDate = start, RealEndDate = end, RealSalary = "1", AssignedByCode = "ADM-1"
+            EmpCode = emp,
+            ContractCode = "C-" + emp,
+            RealStartingDate = start,
+            RealEndDate = end,
+            RealSalary = "1",
+            AssignedByCode = "ADM-1"
         };
 
         // Contrat fini il y a 10 jours : hors poste, mais encore l'accès (grâce)

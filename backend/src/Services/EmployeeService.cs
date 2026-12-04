@@ -167,7 +167,7 @@ namespace MyUAAcademiaB.Services
             else if (job.Equals(UserRole.Cashier)) code.Append("CS");
             else if (job == UserRole.Secretary) code.Append("SC");
 
-                code.Append(DateTime.Today.Year - startingDate.Year);
+            code.Append(DateTime.Today.Year - startingDate.Year);
 
             return code.ToString();
         }

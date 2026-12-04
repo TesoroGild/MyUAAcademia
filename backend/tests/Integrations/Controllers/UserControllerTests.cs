@@ -526,7 +526,7 @@ namespace integrations.Controllers
             _profileUpdate.Pwd.Should().BeNull();
             _authServiceMock.Verify(x => x.HashPassword(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
-    
+
 
         // ── Identité (spec « modification des profils », §1) ───────────────────
 
@@ -577,8 +577,14 @@ namespace integrations.Controllers
 
             var response = await PutProfile(new
             {
-                permanentCode = "STU-1", firstName = "Wei", lastName = "Chen ", birthDay = "2001-04-17", sexe = "M",
-                phoneNumber = "+33612345678", streetAddress = "2 rue B", personalEmail = "wei.chen@example.com"
+                permanentCode = "STU-1",
+                firstName = "Wei",
+                lastName = "Chen ",
+                birthDay = "2001-04-17",
+                sexe = "M",
+                phoneNumber = "+33612345678",
+                streetAddress = "2 rue B",
+                personalEmail = "wei.chen@example.com"
             });
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
@@ -669,7 +675,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             _createdUser!.ProfessionalEmail.Should().Be("marie.dupont2@myua.ca");
         }
-    
+
 
         // ── Création d'étudiant : tout ou rien ─────────────────────────────────
 

@@ -448,7 +448,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             _updated!.UserCode.Should().Be("PRO-1");
         }
-    
+
 
         // ── Accès des employés : suspension et contrat (§2), rôle du contrat (§7) ──
 
@@ -550,7 +550,7 @@ namespace integrations.Controllers
             SessionCookie(response).Should().NotBeNull()
                 .And.Subject.ToLowerInvariant().Should().Contain("expires=thu, 01 jan 1970");
         }
-    
+
 
         // ── Cookie de session de login et login2 (verrouillé avant le partage de SetSessionCookie) ──
 

@@ -53,7 +53,7 @@ namespace units.Helper
         {
             (EmploymentRules.CheckDates(Start, DateOnly.Parse(end)) is null).Should().Be(accepted);
         }
-    
+
 
         // ── Accès et rôle courant ───────────────────────────────────────────
 
@@ -61,8 +61,12 @@ namespace units.Helper
 
         private static EmployeesContracts A(string code, string start, string? end, UserRole role = UserRole.Professor) => new()
         {
-            EmpCode = "E", ContractCode = code, RealStartingDate = DateOnly.Parse(start),
-            RealEndDate = end is null ? null : DateOnly.Parse(end), RealSalary = "1", AssignedByCode = "A",
+            EmpCode = "E",
+            ContractCode = code,
+            RealStartingDate = DateOnly.Parse(start),
+            RealEndDate = end is null ? null : DateOnly.Parse(end),
+            RealSalary = "1",
+            AssignedByCode = "A",
             Contract = new Contracts { Code = code, GrantedRole = role }
         };
 
