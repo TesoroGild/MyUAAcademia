@@ -2,7 +2,8 @@ import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { HiCheck, HiExclamation, HiX, HiPlus, HiPencil, HiLockClosed } from "react-icons/hi";
+import { Link } from "react-router-dom";
+import { HiCheck, HiExclamation, HiX, HiPlus, HiPencil, HiLockClosed, HiCalendar } from "react-icons/hi";
 import { createClassroomS, getClassroomsS } from "../../../services/course.service";
 import { useTableControls } from "../../../hooks/useTableControls";
 import SortableHeader from "../../../components/SortableHeader";
@@ -222,6 +223,13 @@ const Classroom = ({ user }) => {
                         <td className="py-3 px-5"><CapacityBadge capacity={room.capacity} /></td>
                         <td className="py-3 px-5">
                           <div className="flex items-center gap-1 justify-end">
+                            {/* Planning de la salle, par session */}
+                            <Link to={`/adminplanning?room=${encodeURIComponent(room.classeName)}`} title="Planning de la salle"
+                              aria-label={`Planning de la salle ${room.classeName}`}
+                              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-500 text-xs font-medium transition-colors">
+                              <HiCalendar className="w-3.5 h-3.5" />
+                              Planning
+                            </Link>
                             <button
                               onClick={() => openEdit(room)}
                               className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-400 transition-colors"
