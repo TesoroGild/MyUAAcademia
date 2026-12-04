@@ -45,5 +45,6 @@ namespace MyUAAcademiaB.Dto
         [JsonConverter(typeof(CamelCaseEnumConverter<DossierStatus>))]
         public DossierStatus? DossierStatus { get; set; }
         public ApplicationCountsDto? Counts { get; set; }
+        public List<StudentProgramSummaryDto>? Programs { get; set; }
     }
 }

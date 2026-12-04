@@ -734,5 +734,56 @@ namespace integrations.Controllers
             _transactionMock.Verify(x => x.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
             _transactionMock.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
+
+        // ── Liste des étudiants : programmes de chaque étudiant ────────────────
+
+        private void GivenStudentsWithPrograms()
+        {
+            _userInterfaceMock.Setup(x => x.GetStudents()).Returns(new List<Users>
+            {
+                new() { PermanentCode = "A", LastName = "Chen", UserRole = UserRole.Student },
+                new() { PermanentCode = "B", LastName = "Martin", UserRole = UserRole.Student }
+            });
+            _userProgramInterfaceMock.Setup(x => x.GetApplicationCounts()).Returns(new Dictionary<string, ApplicationCountsDto>
+            {
+                ["A"] = new() { Total = 2, Pending = 1, Enrolled = 1 }
+            });
+            _userProgramInterfaceMock.Setup(x => x.GetStudentProgramSummaries()).Returns(new Dictionary<string, List<StudentProgramSummaryDto>>
+            {
+                ["A"] =
+                [
+                    new() { Title = "BAC-INF", Grade = Grade.Bachelor, Faculty = "Sciences", Department = "Informatique", Status = ApplicationStatus.Enrolled },
+                    new() { Title = "CERT-MATH", Grade = Grade.Certificate, Faculty = "Sciences", Department = "Mathematiques", Status = ApplicationStatus.Pending }
+                ]
+            });
+        }
+
+        [Fact]
+        public async Task GetStudents_IncludesEachStudentsPrograms_EmptyWhenNone()
+        {
+            GivenStudentsWithPrograms();
+
+            var response = await _client.SendAsync(Req(HttpMethod.Get, "/api/User/students", "Director"));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("\"title\":\"BAC-INF\"").And.Contain("\"grade\":\"Bachelor\"")
+                .And.Contain("\"status\":\"Enrolled\"").And.Contain("\"faculty\":\"Sciences\"");
+            body.Should().MatchRegex("\"permanentCode\":\"B\".*\"programs\":\\[\\]");
+            _userProgramInterfaceMock.Verify(x => x.GetStudentProgramSummaries(), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetStudents_FilteredByDossierStatus_KeepsPrograms()
+        {
+            GivenStudentsWithPrograms();
+
+            var response = await _client.SendAsync(Req(HttpMethod.Get, "/api/User/students?dossierStatus=toProcess", "Admin"));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("BAC-INF").And.Contain("CERT-MATH");
+            body.Should().NotContain("\"permanentCode\":\"B\"");
+        }
     }
 }

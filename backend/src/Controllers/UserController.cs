@@ -183,8 +183,9 @@ namespace MyUAAcademiaB.Controllers
 
             var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
             var counts = _userProgramInterface.GetApplicationCounts();
+            var programs = _userProgramInterface.GetStudentProgramSummaries();
 
-            return Ok(_userService.AttachDossierInfo(students, counts, dossierStatus));
+            return Ok(_userService.AttachDossierInfo(students, counts, dossierStatus, programs));
         }
 
         [HttpGet("studentsV2")]

@@ -62,6 +62,36 @@ namespace MyUAAcademiaB.Repository
 
         public int Save() => _context.SaveChanges();
 
+        public Dictionary<string, List<StudentProgramSummaryDto>> GetStudentProgramSummaries()
+        {
+            var rows = _context.UserProgramEnrollments
+                .Select(e => new
+                {
+                    e.PermanentCode,
+                    e.AppliedAt,
+                    Summary = new StudentProgramSummaryDto
+                    {
+                        Title = e.Title,
+                        ProgramName = e.Programs.ProgramName,
+                        Grade = e.Programs.Grade,
+                        Faculty = e.Programs.Faculty,
+                        Department = e.Programs.Department,
+                        Status = e.Status,
+                        HasFinished = e.HasFinished
+                    }
+                })
+                .ToList();
+
+            return rows
+                .GroupBy(r => r.PermanentCode)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderBy(r => r.Summary.Status == ApplicationStatus.Enrolled ? 0 : 1)
+                          .ThenBy(r => r.AppliedAt)
+                          .Select(r => r.Summary)
+                          .ToList());
+        }
+
         public Dictionary<string, ApplicationCountsDto> GetApplicationCounts()
         {
             var rows = _context.UserProgramEnrollments

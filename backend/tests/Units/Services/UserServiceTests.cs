@@ -1,4 +1,6 @@
 ﻿using FluentAssertions;
+using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Services;
 
@@ -155,6 +157,23 @@ namespace units.Services
             var result2 = _sut.GeneratePermanentCode("dupont", "marie", new DateOnly(1990, 6, 15), 'M', new Random(42));
 
             result1.Should().Be(result2);
+        }
+
+        // ── AttachDossierInfo : programmes de chaque étudiant ─────────────────
+
+        [Fact]
+        public void AttachDossierInfo_AttachesPrograms_EmptyListWhenNone()
+        {
+            var students = new List<UserTDDto> { new() { PermanentCode = "A", LastName = "A" }, new() { PermanentCode = "B", LastName = "B" } };
+            var programs = new Dictionary<string, List<StudentProgramSummaryDto>>
+            {
+                ["A"] = [new() { Title = "BAC-INF", Faculty = "Sciences", Status = ApplicationStatus.Enrolled }]
+            };
+
+            var result = _sut.AttachDossierInfo(students, new Dictionary<string, ApplicationCountsDto>(), null, programs);
+
+            result.Single(s => s.PermanentCode == "A").Programs.Should().ContainSingle(p => p.Faculty == "Sciences");
+            result.Single(s => s.PermanentCode == "B").Programs.Should().NotBeNull().And.BeEmpty();
         }
     }
 }

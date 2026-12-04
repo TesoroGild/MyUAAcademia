@@ -74,12 +74,14 @@ namespace MyUAAcademiaB.Services
         public List<UserTDDto> AttachDossierInfo(
             List<UserTDDto> students,
             IReadOnlyDictionary<string, ApplicationCountsDto> countsByStudent,
-            DossierStatus? filter)
+            DossierStatus? filter,
+            IReadOnlyDictionary<string, List<StudentProgramSummaryDto>>? programsByStudent = null)
         {
             foreach (var s in students)
             {
                 s.Counts = countsByStudent.TryGetValue(s.PermanentCode, out var c) ? c : new ApplicationCountsDto();
                 s.DossierStatus = DossierStatusCalculator.Compute(s.Counts);
+                s.Programs = programsByStudent != null && programsByStudent.TryGetValue(s.PermanentCode, out var p) ? p : [];
             }
 
             return students

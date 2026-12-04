@@ -17,6 +17,7 @@ namespace MyUAAcademiaB.Interfaces
         List<UserProgramEnrollment> GetEnrollments(string permanentCode, IEnumerable<string> titles);
         int Save();
         Dictionary<string, ApplicationCountsDto> GetApplicationCounts();
+        Dictionary<string, List<StudentProgramSummaryDto>> GetStudentProgramSummaries();
         bool IsDemoStudent(string permanentCode);
         void AddApplications(List<UserProgramEnrollment> applications);
 
