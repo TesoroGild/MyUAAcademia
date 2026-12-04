@@ -57,6 +57,8 @@ jobs:
       - name: Run Backend Integration Tests
         run: dotnet test ./tests/Integrations/ --configuration Release --logger "console;verbosity=detailed"
         working-directory: ./backend/
+        env:
+          DOTNET_hostBuilder__reloadConfigOnChange: "false"
 
       # 2. Preparing for the Pop-Up Staging (Playwright)
       - name: Build Backend for Local Run
