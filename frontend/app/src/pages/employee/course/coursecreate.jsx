@@ -82,11 +82,11 @@ const CourseCreate = ({ user }) => {
   
   const getClassesCourses = useCallback(async () => { 
     try { 
-      setClassCourses(await getClassesCoursesS(programTitle)); 
+      setClassCourses(await getClassesCoursesS());
     } catch (e) { 
       console.error(e); 
     } 
-  }, [programTitle]);
+  }, []);
   
   useEffect(() => { 
     const getPrograms       = async () => { try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); } };

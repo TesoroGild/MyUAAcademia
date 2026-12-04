@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
 import { getAvailableCoursesS, copySessionS } from "./course.service";
 import { getProgramSessionCoursesS } from "./course.service";
+import { getClassesCoursesByProgramS, getClassesCoursesS } from "./course.service";
 
 vi.mock("axios");
 
@@ -56,5 +57,15 @@ describe("getProgramSessionCoursesS", () => {
     axios.post.mockRejectedValue({ response: { status: 400, data: { code: "UNKNOWN_SESSION", message: "Session inconnue." } } });
     expect(await getProgramSessionCoursesS({ programTitle: "INF", sessionCourse: "Hiver", yearCourse: "2027" }))
       .toMatchObject({ success: false, status: 400, code: "UNKNOWN_SESSION" });
+  });
+});
+
+describe("séances : routes protégées", () => {
+  it("envoient le cookie de session", async () => {
+    axios.get.mockResolvedValue({ data: [] });
+    await getClassesCoursesS();
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course$/), { withCredentials: true });
+    await getClassesCoursesByProgramS("INF-BAC");
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course\/INF-BAC$/), { withCredentials: true });
   });
 });

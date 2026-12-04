@@ -37,7 +37,7 @@ const AdminPlanning = ({ user }) => {
 
   const loadData = async () => {
     try {
-      const [emps, rms, courses] = await Promise.all([getEmployeesS(), getClassroomsS(), getClassesCoursesS("")]);
+      const [emps, rms, courses] = await Promise.all([getEmployeesS(), getClassroomsS(), getClassesCoursesS()]);
       const empList = Array.isArray(emps) ? emps : [];
       setProfessors(empList.filter((e) => e.userRole?.toLowerCase() === "professor"));
       setRooms(Array.isArray(rms) ? rms : []);

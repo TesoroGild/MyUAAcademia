@@ -44,7 +44,7 @@ const sameSession = (c) => chosen && c.sessionCourse === chosen.session && Strin
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [rms, courses] = await Promise.all([getClassroomsS(), getClassesCoursesS("")]);
+      const [rms, courses] = await Promise.all([getClassroomsS(), getClassesCoursesS()]);
       setRooms(Array.isArray(rms) ? rms : []);
       setAllCourses(Array.isArray(courses) ? courses : courses?.courses ?? courses?.data ?? []);
     } catch (e) { console.error(e); }

@@ -187,7 +187,7 @@ export const assignProfessorToClasseCourseS = async (profCourseIds) => {
 //Read
 export const getClassesCoursesS = async () => {
     try {
-        const response = await axios.get(`${backend_url}/ClasseCourse/classe-course`);
+        const response = await axios.get(`${backend_url}/ClasseCourse/classe-course`, { withCredentials: true });
         return response.data;
     } catch (error) {
         if (error.response) {
@@ -203,7 +203,7 @@ export const getClassesCoursesS = async () => {
 
 export const getClassesCoursesByProgramS = async (title) => {
     try {
-        const response = await axios.get(`${backend_url}/ClasseCourse/classe-course/${title}`);
+        const response = await axios.get(`${backend_url}/ClasseCourse/classe-course/${title}`, { withCredentials: true });
         return response.data;
     } catch (error) {
         if (error.response) {
