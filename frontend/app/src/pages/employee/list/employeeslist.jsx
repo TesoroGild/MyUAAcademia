@@ -3,12 +3,13 @@ import adminPicture from "../../../assets/img/Admin.jpg";
 import { Switch, Popconfirm } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HiX, HiExternalLink } from "react-icons/hi";
+import { HiX, HiExternalLink, HiDocumentText } from "react-icons/hi";
 import { suspendEmployeeS, getEmployeesS } from "../../../services/employee.service";
 import { useTableControls } from "../../../hooks/useTableControls";
 import SortableHeader from "../../../components/SortableHeader";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
+import EmployeeContractPanel from "../../../components/EmployeeContractPanel";
 
 
 const ROLE_BADGE = {
@@ -45,6 +46,7 @@ const EmployeesList = ({ user }) => {
   const [deptFilter, setDeptFilter]               = useState("");
   const [loadingCode, setLoadingCode]             = useState(null);
   const [error, setError]                         = useState(null);
+  const [contractOf, setContractOf]               = useState(null);   // employé dont le panneau « Contrat » est ouvert
 
   useEffect(() => { getEmployees(); }, []);
 
@@ -213,11 +215,18 @@ const EmployeesList = ({ user }) => {
                             </div>
                           </td>
                           <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => navigate(`/employee/${emp.code}`)}
-                              className="flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900 transition-colors">
-                              <HiExternalLink className="w-3.5 h-3.5" />
-                              Ouvrir
-                            </button>
+                            <div className="flex items-center gap-3">
+                              <button onClick={() => setContractOf(emp)} aria-label={`Voir le contrat de ${emp.code}`}
+                                className="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap">
+                                <HiDocumentText className="w-3.5 h-3.5" />
+                                Contrat
+                              </button>
+                              <button onClick={() => navigate(`/employee/${emp.code}`)}
+                                className="flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900 transition-colors">
+                                <HiExternalLink className="w-3.5 h-3.5" />
+                                Ouvrir
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -231,6 +240,11 @@ const EmployeesList = ({ user }) => {
           </div>
         </div>
       </main>
+
+      {/* Après une fin de contrat, le statut de l'employé a pu changer : on recharge la liste */}
+      {contractOf && (
+        <EmployeeContractPanel employee={contractOf} onClose={() => setContractOf(null)} onChanged={getEmployees} />
+      )}
     </div>
   );
 };

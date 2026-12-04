@@ -5,7 +5,7 @@ import EmployeesList from "./employeeslist";
 import { getEmployeesS, suspendEmployeeS } from "../../../services/employee.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
-vi.mock("../../../services/employee.service", () => ({ getEmployeesS: vi.fn(), suspendEmployeeS: vi.fn() }));
+vi.mock("../../../services/employee.service", () => ({ getEmployeesS: vi.fn(), suspendEmployeeS: vi.fn(), getAssignmentsS: vi.fn().mockResolvedValue({ success: true, assignments: [] }) }));
 
 // isOnDuty et hasAccess sont calculés par le back à partir des contrats ; userStatus (statut légal) ne joue aucun rôle
 const EMPLOYEES = [
@@ -114,5 +114,14 @@ describe("Liste des employés — suspension", () => {
     fireEvent.click(await screen.findByLabelText("Suspendre E1"));
     fireEvent.click(await screen.findByRole("button", { name: "Suspendre" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Un compte admin ne peut pas être suspendu.");
+  });
+});
+
+describe("Liste des employés — panneau du contrat", () => {
+  it("« Contrat » ouvre le panneau de l'employé, sans quitter la liste", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByLabelText("Voir le contrat de E1"));
+    expect(await screen.findByRole("complementary", { name: "Contrat de Ana Alpha" })).toBeInTheDocument();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
   });
 });
