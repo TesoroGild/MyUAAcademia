@@ -1,10 +1,12 @@
 # MyUA Academia
 
-Plateforme de gestion académique multi-rôles (étudiant, professeur, administration), déployée en continu sur deux cibles : une infrastructure **AWS décrite en Terraform** et une version **gratuite Vercel + Render + Neon**.
+> *La version française de ce document est disponible ici : [README.fr.md](README.fr.md).*
+
+A multi-role academic management platform (students, professors, staff), continuously deployed to two targets: an **AWS infrastructure described in Terraform** and a **free tier on Vercel + Render + Neon**.
 
 <p align="center">
   <a href="https://my-ua-academia.vercel.app" target="_blank">
-    <img alt="Aperçu de MyUA Academia" src="./frontend/app/src/assets/img/apercu.png" width="800">
+    <img alt="MyUA Academia preview" src="./frontend/app/src/assets/img/apercu.png" width="800">
   </a>
 </p>
 
@@ -27,20 +29,23 @@ Plateforme de gestion académique multi-rôles (étudiant, professeur, administr
   <img src="https://img.shields.io/badge/Tailwind-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
 </p>
 
-## 🚀 Démo
+## 🚀 Demo
 
 **https://my-ua-academia.vercel.app**
 
-Aucun compte à créer : sur les pages de connexion, un clic suffit pour entrer avec un compte de démonstration (administrateur, directeur, secrétaire, professeur ou étudiant). Ces comptes sont en lecture seule.
+No account needed: on the login pages, one click signs you in with a demo account (administrator, director, secretary, professor or student). Demo accounts are read-only.
 
 > [!NOTE]
-> Le backend gratuit (Render) se met en veille après inactivité : le premier chargement peut prendre environ 60 secondes.
+> The free backend (Render) sleeps when idle: the first load can take about 60 seconds.
 
-## En bref
+> [!NOTE]
+> The user interface is in French, like the Québec universities it is modelled on.
 
-- **CI/CD multi-cibles** : GitHub Actions teste chaque push, lance les tests E2E sur chaque PR et déploie `main` à la fois sur AWS et sur Vercel/Render.
-- **Infrastructure AWS en code** : VPC public/privé, CloudFront, Elastic Beanstalk (Docker), RDS PostgreSQL privé, Secrets Manager, le tout décrit en Terraform.
-- **Application full-stack** : React + ASP.NET Core, cinq rôles, workflow de candidature basé sur une machine à états, session par cookie HttpOnly.
+## At a glance
+
+- **Multi-target CI/CD**: GitHub Actions tests every push, runs E2E tests on every PR and deploys `main` to both AWS and Vercel/Render.
+- **AWS infrastructure as code**: public/private VPC, CloudFront, Elastic Beanstalk (Docker), private RDS PostgreSQL, Secrets Manager, all described in Terraform.
+- **Full-stack application**: React + ASP.NET Core, five roles, an application workflow built on a state machine, Québec-style academic sessions, employee access derived from contracts, session in an HttpOnly cookie.
 
 ## 🏗️ Architecture
 
@@ -48,130 +53,136 @@ Aucun compte à créer : sur les pages de connexion, un clic suffit pour entrer 
 
 ```mermaid
 flowchart LR
-  V[Visiteur] --> CF[CloudFront]
+  V[Visitor] --> CF[CloudFront]
   CF -->|"/api/*, /swagger/*"| EB
-  CF -->|"le reste (OAC)"| S3F[("S3 front-static")]
+  CF -->|"everything else (OAC)"| S3F[("S3 front-static")]
   subgraph VPC
-    subgraph PUB[Subnet public]
+    subgraph PUB[Public subnet]
       EB["Elastic Beanstalk<br/>EC2 + Docker .NET"]
     end
-    subgraph PRIV[Subnet privé]
+    subgraph PRIV[Private subnet]
       RDS[("RDS PostgreSQL")]
     end
   end
-  EB -->|"5432, SG à SG"| RDS
+  EB -->|"5432, SG to SG"| RDS
   ECR[ECR] -. image .-> EB
-  SM[Secrets Manager] -. rôle IAM .-> EB
+  SM[Secrets Manager] -. IAM role .-> EB
 ```
 
-Une seule distribution CloudFront sert le front (S3 privé) et l'API (Elastic Beanstalk). Front et API partagent donc la même origine, ce qui simplifie le cookie de session. La base n'est pas exposée sur Internet.
+A single CloudFront distribution serves both the front end (private S3) and the API (Elastic Beanstalk). They share one origin, which keeps the session cookie simple. The database is not exposed to the Internet.
 
-Ce déploiement utilise l'offre gratuite AWS d'un an. L'infrastructure est reproductible avec `terraform apply` et sera détruite à la fin de cette période pour éviter les coûts.
+This deployment runs on the 12-month AWS free tier. The infrastructure is reproducible with `terraform apply` and will be destroyed at the end of that period to avoid costs.
 
-### Version gratuite
+### Free tier
 
 ```mermaid
 flowchart LR
-  V[Visiteur] --> VE["Vercel (front)"] --> RE["Render (API Docker)"] --> NE[("Neon PostgreSQL")]
+  V[Visitor] --> VE["Vercel (front)"] --> RE["Render (Docker API)"] --> NE[("Neon PostgreSQL")]
 ```
 
-Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## 🔄 CI/CD
 
-| Déclencheur | Workflow | Étapes |
+| Trigger | Workflow | Steps |
 |---|---|---|
-| Push sur `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → tests unitaires et composants (Vitest) |
-| Push sur `feature/**`, `fix/**` | `ci-backend.yml` | Vérification du format → build → tests unitaires (.NET) |
-| PR vers `develop` / `main` | `integration-e2e.yml` | Tests de contrôleurs (.NET) → tests E2E (Playwright) |
-| Push sur `main` | `deploy-actions.yml` | Déploiement sur AWS et sur Vercel/Render |
+| Push to `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → unit and component tests (Vitest) |
+| Push to `feature/**`, `fix/**` | `ci-backend.yml` | Format check → build → unit tests (.NET) |
+| PR to `develop` / `main` | `integration-e2e.yml` | Controller tests (.NET) → E2E tests (Playwright) |
+| Push to `main` | `deploy-actions.yml` | Deploy to AWS and to Vercel/Render |
 
-| Service | Cible | Méthode |
+| Service | Target | Method |
 |---|---|---|
-| Frontend | AWS | Build Vite → `s3 sync` → invalidation CloudFront |
+| Frontend | AWS | Vite build → `s3 sync` → CloudFront invalidation |
 | Frontend | Vercel | `amondnet/vercel-action` |
-| Backend | AWS | Image Docker → ECR → `Dockerrun.aws.json` sur S3 → nouvelle version Elastic Beanstalk |
-| Backend | Render | Deploy hook (build Docker côté Render) |
+| Backend | AWS | Docker image → ECR → `Dockerrun.aws.json` on S3 → new Elastic Beanstalk version |
+| Backend | Render | Deploy hook (Docker build on Render) |
 
-- Tests par niveau : unitaires à chaque push, E2E sur PR, déploiement uniquement depuis `main`.
-- Merge bloqué si les checks échouent.
-- Images Docker taguées avec le SHA du commit.
-- Secrets dans GitHub Secrets et AWS Secrets Manager, jamais dans le dépôt.
-- Workflow de déploiement réutilisable (`workflow_call`).
+- Tests by level: unit tests on every push, E2E on PRs, deployment only from `main`.
+- Merging is blocked when checks fail.
+- Docker images are tagged with the commit SHA.
+- Secrets live in GitHub Secrets and AWS Secrets Manager, never in the repository.
+- Reusable deployment workflow (`workflow_call`).
+- Conventional Commits (`type(scope): description`), one topic per commit.
 
-Détails : [docs/DEVOPS.md](docs/DEVOPS.md)
+Details: [docs/DEVOPS.md](docs/DEVOPS.md)
 
 ## ✅ Tests
 
-Couverture ciblée sur les règles métier critiques, sur les trois niveaux de la pyramide.
+Coverage focuses on critical business rules, across the three levels of the test pyramid.
 
-| Niveau | Front (React) | Back (.NET 9) |
+| Level | Front (React) | Back (.NET 9) |
 |---|---|---|
-| Unitaire | Vitest : règles de mot de passe, calcul de facture | xUnit, Moq, FluentAssertions : bulletin (moyenne, mentions), génération des codes, email et mot de passe initial, dates estimées |
-| Composant / API | Vitest + Testing Library : accueil, routes protégées, factures, formulaire d'admission | `WebApplicationFactory` : contrôleurs Contrat et Programme (codes HTTP, règles, validation), repositories mockés |
-| E2E | Playwright, côté front : parcours d'admission (avec et sans programme), connexion, démo, déconnexion (API simulée avec page.route()) | — |
+| Unit | Vitest: sessions and registration phases, planning and time-slot overlaps, search/sort/pagination hook, phone numbers, birth dates, passwords, fees, service error handling, cross-tab session sync | xUnit, Moq, FluentAssertions: session calendar, application state machine and rules, employment rules (contracts, grace period), password policy, report cards, codes and emails, JWT |
+| Component / API | Vitest + Testing Library: admission, login, applications, course registration, profiles, student and employee lists, contract assignment, planning, protected routes | `WebApplicationFactory`: controllers (auth, users, employees, contracts, programs, courses, applications), `ActiveStudent` and `NotDemo` policies, data-owner checks, secure file access |
+| E2E | Playwright, front side: admission (with and without a program), login, demo, logout (API mocked with `page.route()`) | — |
 
-> Les tests E2E actuels exécutent le front dans un vrai navigateur avec une API simulée : rapides et stables, ils tournent sur chaque PR. Des E2E sur la pile complète (front, back et PostgreSQL lancés en CI) sont prévus dans la roadmap.
+> The current E2E tests run the front end in a real browser against a mocked API: fast and stable, they run on every PR. Full-stack E2E tests (front, back and PostgreSQL started in CI) are on the roadmap.
 
 ```bash
 npm run test:run   # front, Vitest
 npm run test:e2e   # front, Playwright
 dotnet test        # back
-./runtests.sh      # lint, tests et builds, comme en CI
+./runtests.sh      # lint, tests and builds, as in CI
 ```
 
-## ✨ Fonctionnalités
+## ✨ Features
 
 **Public**
-- Accueil avec les filières par niveau.
-- Admission en plusieurs étapes, avec 0 à 3 programmes et 120 $ de frais de dossier par programme (paiement simulé).
-- Confirmation avec le code permanent, qui sert d'identifiant de connexion.
+- Home page with programs by level, how admission works, demo access.
+- Multi-step admission, with 0 to 3 programs and a $120 application fee per program (simulated payment).
+- Confirmation with the permanent code, which is the login ID.
 
-**Étudiant**
-- « Mes candidatures » : suivi de chaque programme (en attente, admis, refusé, inscrit, décliné), réponse aux admissions programme par programme, nouvelle candidature.
-- Accès à l'espace étudiant dès qu'un programme est accepté.
-- Inscription aux cours (conflits horaires, limite de 5 cours par session), abandon de cours.
-- Factures par session et paiement, bulletin, cheminement, emploi du temps.
+**Student**
+- "My applications": status of each program (pending, admitted, refused, enrolled, declined), answer each admission, apply again.
+- Access to the student portal as soon as a program is accepted.
+- Course registration by session and year, with a clear message for each refusal (schedule conflict, 5 courses per session, registration closed…); course drop.
+- Bills per session and payment, report card, progress, timetable.
+- Profile: contact details and password (identity fields are corrected by staff).
 
-**Professeur**
-- Cours de la session, liste des étudiants par cours, saisie des notes, emploi du temps, disponibilités des salles.
+**Professor**
+- Courses of the session, students per course, grade entry, timetable for the current session, room availability.
 
-**Administration** (administrateur, directeur, secrétaire)
-- Tableau de bord avec les dossiers à traiter.
-- Liste des étudiants filtrée par état de dossier, décision par candidature (accepter ou refuser, avec motif).
-- Inscription d'étudiants à un programme, création de dossiers.
-- Programmes, cours, séances, salles, planning de l'établissement.
-- Employés (liste, création, contrats, attribution des professeurs aux cours).
+**Staff** (administrator, director, secretary)
+- Dashboard with the applications to review.
+- Student list filtered by application status, faculty and department; one decision per application (accept or refuse, with a reason).
+- Student file: programs in progress, attached documents (secure preview), identity corrections.
+- Programs by level, courses, sections, rooms; staff and room planning, one session at a time.
+- Late course registration by staff, copying sections from one session to another.
+- Employees: list with status (on duty, end of contract, off duty, suspended), suspension, job postings whose contract grants the role, contract assignment, professor assignment to courses.
+- Search, natural sort and pagination on long lists.
 
-**Transversal**
-- Session JWT dans un cookie HttpOnly, revalidée au chargement de l'app.
-- Routes protégées par rôle et, pour les étudiants, par phase de candidature.
-- Intercepteur axios : session expirée et refus d'accès traités en un seul endroit.
-- Connexion démo sans aucun identifiant côté front.
+**Cross-cutting**
+- JWT session in an HttpOnly cookie, revalidated when the app loads and synchronised across browser tabs.
+- Routes protected by role and, for students, by application phase.
+- A single axios interceptor: expired session, access refusals and session end (suspension, end of contract) handled in one place. A 403 never logs the user out.
+- Demo login without any credentials on the front end.
+- IP-based rate limiting on login, demo and sign-up.
+- International phone input, stored as E.164.
 
-## ⚙️ Démarrage local
+## ⚙️ Running locally
 
-### Avec Docker (recommandé)
+### With Docker (recommended)
 
 ```bash
 git clone https://github.com/TesoroGild/MyUAAcademia
 cd MyUAAcademia
-cp .env.example .env   # puis remplir les valeurs
+cp .env.example .env   # then fill in the values
 docker-compose up --build
 ```
 
-- Frontend : http://localhost:3000
-- API : http://localhost:5000
-- Base de données : localhost:5432
+- Frontend: http://localhost:3000
+- API: http://localhost:5000
+- Database: localhost:5432
 
 ```bash
-docker-compose down      # arrête les conteneurs
-docker-compose down -v   # arrête et supprime les volumes (réinitialise la base)
+docker-compose down      # stop the containers
+docker-compose down -v   # stop and remove the volumes (resets the database)
 ```
 
-### Sans Docker
+### Without Docker
 
-Prérequis : [Node.js](https://nodejs.org/) 18+, [.NET 9 SDK](https://dotnet.microsoft.com/download), PostgreSQL ou SQL Server en local.
+Requirements: [Node.js](https://nodejs.org/) 18+, [.NET 9 SDK](https://dotnet.microsoft.com/download), PostgreSQL or SQL Server running locally.
 
 ```bash
 # Frontend
@@ -180,36 +191,41 @@ npm install
 npm run dev
 ```
 
-Backend : ouvrir le dossier backend dans Visual Studio, renseigner la chaîne de connexion, puis lancer le projet.
+Backend: open the backend folder in Visual Studio, set the connection string, then run the project.
 
-Variables d'environnement : [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
+Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 
-## ⚠️ Limites connues
+## ⚠️ Known limitations
 
-- Le paiement est simulé : aucune carte n'est débitée.
-- Le compte est créé avant le paiement, des candidatures non payées sont donc possibles.
-- Les emails ne sont pas encore envoyés.
-- Les comptes de démonstration ne peuvent pas modifier les données.
+- Payment is simulated: no card is charged.
+- The account is created before payment, so unpaid applications are possible.
+- Emails are not sent yet.
+- Demo accounts cannot change data.
+- Room double-booking is checked by the front end only, not yet by the API.
+- The secretary role currently has the director's rights; its own rules are not defined yet.
 
 ## 🧭 Roadmap
 
-**DevOps et cloud**
+**DevOps and cloud**
+- [ ] Prettier, commitlint and husky (pre-commit checks)
 - [ ] Kubernetes
-- [ ] Observabilité : logs centralisés et alertes
-- [ ] Tests d'intégration sur une vraie base PostgreSQL
-- [ ] Domaine personnalisé et certificat HTTPS dédié
-- [ ] Reprendre le workflow d'équipe (issues, PR revue par un pair)
+- [ ] Observability: centralised logs and alerts
+- [ ] Integration tests on a real PostgreSQL database
+- [ ] Custom domain and dedicated HTTPS certificate
+- [ ] Resume the team workflow (issues, peer-reviewed PRs)
 
 **Application**
-- [ ] Accès des employés dérivé de leur contrat
-- [ ] Emails (boîte de démo intégrée, puis fournisseur réel)
-- [ ] Mot de passe oublié par lien avec jeton
-- [ ] Suspension de compte avec motif et dates
-- [ ] Délai de réponse aux admissions, statut « Retiré »
+- [x] Employee access derived from their contract
+- [ ] Emails (built-in demo inbox, then a real provider)
+- [ ] Forgotten password through a link with a token
+- [ ] Suspension reason and dates (suspension itself is done)
+- [ ] Response deadline for admissions, "Withdrawn" status
+- [ ] Secretary role
+- [ ] Room double-booking check on the API
 
-## 📚 Pour aller plus loin
+## 📚 Further reading
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [DevOps](docs/DEVOPS.md)
-- [Défis techniques et décisions](docs/DECISIONS.md)
+- [Technical challenges and decisions](docs/DECISIONS.md)
 - [Configuration](docs/CONFIGURATION.md)
