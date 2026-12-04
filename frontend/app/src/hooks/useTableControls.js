@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 // Comparaison « naturelle » en français : accents, majuscules et nombres dans le texte (INF2 avant INF10)
 const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
@@ -22,10 +22,22 @@ export const compareValues = (a, b) => {
 //   sortValues  : { clé de tri : (ligne) => valeur } ; une clé absente lit ligne[clé]
 //   initialSort : { key, dir: "asc" | "desc" }
 export const useTableControls = (rows, { searchKeys = [], sortValues = {}, initialSort = null, pageSize: initialPageSize = 25 } = {}) => {
-  const [query, setQuery]       = useState("");
-  const [sort, setSort]         = useState(initialSort);
-  const [page, setPage]         = useState(1);
-  const [pageSize, setPageSize] = useState(initialPageSize);
+  const [query, setQueryState]       = useState("");
+  const [sort, setSortState]         = useState(initialSort);
+  const [page, setPage]              = useState(1);
+  const [pageSize, setPageSizeState] = useState(initialPageSize);
+  const [prevRows, setPrevRows]      = useState(rows);
+
+  // Une recherche, un tri, un filtre ou un changement de taille ramènent à la première page.
+  // Le retour à la page 1 se fait au moment du changement, pas dans un useEffect : un effet passe
+  // après l'affichage et pouvait annuler un clic sur « Page suivante » fait juste après le chargement.
+  if (rows !== prevRows) {
+    setPrevRows(rows);
+    setPage(1);
+  }
+  const setQuery    = (q) => { setQueryState(q); setPage(1); };
+  const setSort     = (s) => { setSortState(s); setPage(1); };
+  const setPageSize = (n) => { setPageSizeState(n); setPage(1); };
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
@@ -47,9 +59,6 @@ export const useTableControls = (rows, { searchKeys = [], sortValues = {}, initi
   }, [filtered, sort, sortValues]);
 
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
-
-  // Une recherche, un tri, un filtre ou un changement de taille ramènent à la première page
-  useEffect(() => { setPage(1); }, [query, sort, pageSize, rows]);
 
   const currentPage = Math.min(page, pageCount);
   const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);

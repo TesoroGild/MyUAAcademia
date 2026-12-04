@@ -31,6 +31,24 @@ describe("useTableControls", () => {
     expect(result.current.page).toBe(1);
   });
 
+  it("un tri ou une nouvelle liste ramènent à la page 1", () => {
+    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), { initialProps: { rows: ROWS } });
+    act(() => result.current.setPage(2));
+    act(() => result.current.toggleSort("code"));
+    expect(result.current.page).toBe(1);
+    act(() => result.current.setPage(2));
+    rerender({ rows: ROWS.slice(0, 40) });
+    expect(result.current.page).toBe(1);
+  });
+
+  it("garde la page choisie juste après l'arrivée des lignes", () => {
+    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), { initialProps: { rows: [] } });
+    rerender({ rows: ROWS });
+    act(() => result.current.setPage(2));
+    expect(result.current.page).toBe(2);
+    expect(result.current.pageRows[0].code).toBe("INF26");
+  });
+
   it("tri : croissant, décroissant, puis ordre d'origine", () => {
     const { result } = renderHook(() => useTableControls(ROWS, { searchKeys: KEYS }));
     act(() => result.current.toggleSort("code"));
