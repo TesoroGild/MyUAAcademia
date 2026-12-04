@@ -20,3 +20,15 @@ export const fmtIsoDate = (iso) =>
 
 export const periodLabel = (a) =>
   `${fmtIsoDate(a.realStartingDate) ?? "—"} → ${fmtIsoDate(a.realEndDate) ?? "sans date de fin"}`;
+
+// Contrat en cours (en poste, sinon en grâce) et prochain contrat (à venir, le plus proche) d'un employé
+export const currentAndNext = (assignments = []) => ({
+  current: assignments.find((a) => a.status === "Active") ?? assignments.find((a) => a.status === "Grace") ?? null,
+  next: assignments
+    .filter((a) => a.status === "Upcoming")
+    .sort((a, b) => (a.realStartingDate ?? "").localeCompare(b.realStartingDate ?? ""))[0] ?? null,
+});
+
+// Lien vers l'écran d'affectation, avec l'employé déjà choisi
+export const assignContractPath = (empCode) =>
+  empCode ? `/employee/contracts/assign?emp=${encodeURIComponent(empCode)}` : "/employee/contracts/assign";

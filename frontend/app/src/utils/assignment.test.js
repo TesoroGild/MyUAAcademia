@@ -19,3 +19,20 @@ describe("assignment — statut et période", () => {
     expect(periodLabel({ realStartingDate: "2027-01-05", realEndDate: null })).toMatch(/→ sans date de fin$/);
   });
 });
+
+describe("assignment — contrat en cours et prochain", () => {
+  it("en cours : en poste d'abord, sinon en grâce ; prochain : le plus proche à venir", async () => {
+    const { currentAndNext } = await import("./assignment.util");
+    const list = [
+      { contractCode: "OLD", status: "Grace" },
+      { contractCode: "NOW", status: "Active" },
+      { contractCode: "LATER", status: "Upcoming", realStartingDate: "2027-09-01" },
+      { contractCode: "SOON", status: "Upcoming", realStartingDate: "2027-01-05" },
+    ];
+    const { current, next } = currentAndNext(list);
+    expect(current.contractCode).toBe("NOW");
+    expect(next.contractCode).toBe("SOON");
+    expect(currentAndNext([{ contractCode: "OLD", status: "Grace" }]).current.contractCode).toBe("OLD");
+    expect(currentAndNext([])).toEqual({ current: null, next: null });
+  });
+});
