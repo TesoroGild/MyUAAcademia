@@ -121,7 +121,7 @@ const Home = () => {
               onClick={() => navigate("/admission")}
               className="hidden sm:block border border-slate-300 hover:border-blue-800 hover:text-blue-800 text-slate-700 text-sm font-medium px-4 py-2 rounded transition-colors"
             >
-              Postuler
+              Admission
             </button>
             <button
               onClick={handleLogin}
