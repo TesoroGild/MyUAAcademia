@@ -21,6 +21,8 @@ jobs:
       ResetKey: ${{ secrets.RESETKEY }}
       ResetIssuer: ${{ secrets.RESETISSUER }}
       ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=myuaacademia_test;Username=postgres;Password=postgres"
+      VITE_PORT: 5173
+      VITE_API_URL: http://localhost:8080/api
 
     services:
       postgres:
@@ -86,7 +88,7 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Testing
 
       - name: Start Frontend Service
-        run: npm run dev &
+        run: npm run dev > vite.log 2>&1 &
         working-directory: ./frontend/app/
 
       # 4. Wait for a response from the servers
@@ -99,7 +101,8 @@ jobs:
         run: |
           echo "=== AFFICHAGE DES LOGS DE L'API NET ==="
           ps aux | grep dotnet
-          # Looking for the process in background to see if they run.
+          echo "=== LOGS DU FRONT (VITE) ==="
+          cat ./frontend/app/vite.log || true
 
 
       # 5. End To End Test
