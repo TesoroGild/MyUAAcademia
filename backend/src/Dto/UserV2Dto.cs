@@ -18,12 +18,6 @@ namespace MyUAAcademiaB.Dto
 
         public UserRole UserRole { get; set; }
 
-        public string? Department { get; set; }
-
-        public string? Faculty { get; set; }
-
-        public string? LvlDegree { get; set; }
-
         [RegularExpression(@"^\+[1-9]\d{6,14}$", ErrorMessage = "Numéro de téléphone invalide (format international, ex. +15145550123).")]
         public string? PhoneNumber { get; set; }
 
