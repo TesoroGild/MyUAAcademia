@@ -1,9 +1,12 @@
 import Sidebar from "../sidebar/sidebar";
 import adminPicture from "../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { HiChevronLeft, HiChevronRight, HiSearch, HiX } from "react-icons/hi";
 import { getClassesCoursesS, getClassroomsS } from "../../services/course.service";
 import { getEmployeesS } from "../../services/employee.service";
+import { getPlanningSessions, sessionLabel } from "../../utils/sessions.util";
+import { addDays, getMondayOf, initialWeekOf, isInSession, weekBounds } from "../../utils/planning.util";
 
 const DAYS  = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8);
@@ -18,38 +21,60 @@ const COLORS  = [
 ];
 
 const parseTime = (t) => { if(!t) return 0; const [h,m]=t.replace("h",":").split(":").map(Number); return h+(m||0)/60; };
-const getMondayOf = (d) => { const r=new Date(d); const day=r.getDay(); r.setDate(r.getDate()+(day===0?-6:1-day)); r.setHours(0,0,0,0); return r; };
-const addDays = (d,n) => { const r=new Date(d); r.setDate(r.getDate()+n); return r; };
 const fmtDate = (d) => d.toLocaleDateString("fr-CA",{day:"numeric",month:"short"});
 
 const AdminPlanning = ({ user }) => {
-  const [mode, setMode]               = useState("prof");
+  // ?room=A-101 : on arrive depuis la page Salles, directement sur le planning de cette salle
+  const [searchParams] = useSearchParams();
+  const roomFromUrl = searchParams.get("room");
+
+  // Sessions consultables : précédente, en cours (ou prochaine), suivante ; on ne mélange jamais deux sessions
+  const sessions = useMemo(() => getPlanningSessions(new Date()), []);
+  const [sessionIdx, setSessionIdx]   = useState(1);
+  const session = sessions[sessionIdx];
+
+  const [mode, setMode]               = useState(roomFromUrl ? "room" : "prof");
   const [professors, setProfessors]   = useState([]);
   const [rooms, setRooms]             = useState([]);
   const [allCourses, setAllCourses]   = useState([]);
   const [search, setSearch]           = useState("");
   const [selected, setSelected]       = useState(null);
-  const [weekStart, setWeekStart]     = useState(getMondayOf(new Date()));
+  const [employeeNames, setEmployeeNames] = useState({});   // code → « Prénom Nom », pour afficher le professeur d'un cours
+  const [weekStart, setWeekStart]     = useState(() => initialWeekOf(sessions[1]));
   const [selectedBlock, setSelectedBlock] = useState(null);
   const today = new Date();
 
-  useEffect(() => { loadData(); }, []);
-
-  const loadData = async () => {
-    try {
-      const [emps, rms, courses] = await Promise.all([getEmployeesS(), getClassroomsS(), getClassesCoursesS()]);
-      const empList = Array.isArray(emps) ? emps : [];
-      setProfessors(empList.filter((e) => e.userRole?.toLowerCase() === "professor"));
-      setRooms(Array.isArray(rms) ? rms : []);
-      setAllCourses(Array.isArray(courses) ? courses : courses?.courses ?? courses?.data ?? []);
-    } catch (e) { console.error(e); }
-  };
+  // Chargement unique ; la salle passée dans l'adresse est sélectionnée dès que les salles sont là
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [emps, rms, courses] = await Promise.all([getEmployeesS(), getClassroomsS(), getClassesCoursesS()]);
+        const empList = Array.isArray(emps) ? emps : [];
+        const roomList = Array.isArray(rms) ? rms : [];
+        setProfessors(empList.filter((e) => e.userRole?.toLowerCase() === "professor"));
+        setEmployeeNames(Object.fromEntries(empList.map((e) => [e.code, `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim()])));
+        setRooms(roomList);
+        if (roomFromUrl) setSelected(roomList.find((r) => r.classeName === roomFromUrl) ?? null);
+        setAllCourses(Array.isArray(courses) ? courses : courses?.courses ?? courses?.data ?? []);
+      } catch (e) { console.error(e); }
+    };
+    loadData();
+  }, [roomFromUrl]);
 
   const courses = selected
-    ? mode === "prof"
-      ? allCourses.filter((c) => c.taughtBy === selected.code)
-      : allCourses.filter((c) => c.classeName   === selected.classeName)
+    ? allCourses
+        .filter((c) => isInSession(c, session))
+        .filter((c) => (mode === "prof" ? c.taughtBy === selected.code : c.classeName === selected.classeName))
     : [];
+
+  const profName = (code) => (code ? employeeNames[code] || code : "Sans professeur");
+
+  // Navigation bornée à la session choisie
+  const { first, last } = weekBounds(session);
+  const canPrev = weekStart > first;
+  const canNext = weekStart < last;
+  const todayInSession = today >= session.start && today <= session.end;
+  const chooseSession = (i) => { setSessionIdx(i); setWeekStart(initialWeekOf(sessions[i])); setSelectedBlock(null); };
 
   const colorMap = {};
   [...new Set(courses.map((c) => c.courseSigle))].forEach((s,i) => { colorMap[s] = COLORS[i%COLORS.length]; });
@@ -151,17 +176,30 @@ const AdminPlanning = ({ user }) => {
                   <p className="text-sm font-semibold text-slate-900">
                     {mode==="prof" ? `${selected.firstName} ${selected.lastName}` : selected.classeName}
                   </p>
-                  <p className="text-xs text-slate-400">{courses.length} cours planifié{courses.length>1?"s":""}</p>
+                  <p className="text-xs text-slate-400">{courses.length} cours planifié{courses.length>1?"s":""} · {sessionLabel(session)}</p>
                 </>
               ) : (
                 <p className="text-sm text-slate-400">Sélectionnez un{mode==="prof"?" professeur":"e salle"} pour voir son planning</p>
               )}
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={()=>setWeekStart(addDays(weekStart,-7))} className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 transition-colors"><HiChevronLeft className="w-4 h-4 text-slate-600"/></button>
+              {/* Choix de la session (avec son année) */}
+              <div role="group" aria-label="Session" className="flex bg-slate-100 rounded-lg p-1 gap-1 mr-2">
+                {sessions.map((s, i) => (
+                  <button key={sessionLabel(s)} onClick={() => chooseSession(i)} aria-pressed={i === sessionIdx}
+                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${i === sessionIdx ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                    {sessionLabel(s)}
+                  </button>
+                ))}
+              </div>
+              <button onClick={()=>canPrev && setWeekStart(addDays(weekStart,-7))} disabled={!canPrev} aria-label="Semaine précédente"
+                className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><HiChevronLeft className="w-4 h-4 text-slate-600"/></button>
               <span className="text-sm font-medium text-slate-700 min-w-[150px] text-center">{fmtDate(weekStart)} – {fmtDate(addDays(weekStart,4))}</span>
-              <button onClick={()=>setWeekStart(addDays(weekStart,7))} className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 transition-colors"><HiChevronRight className="w-4 h-4 text-slate-600"/></button>
-              <button onClick={()=>setWeekStart(getMondayOf(new Date()))} className="text-xs font-medium text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg transition-colors">Aujourd&apos;hui</button>
+              <button onClick={()=>canNext && setWeekStart(addDays(weekStart,7))} disabled={!canNext} aria-label="Semaine suivante"
+                className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><HiChevronRight className="w-4 h-4 text-slate-600"/></button>
+              {todayInSession && (
+                <button onClick={()=>setWeekStart(getMondayOf(new Date()))} className="text-xs font-medium text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg transition-colors">Aujourd&apos;hui</button>
+              )}
             </div>
           </div>
 
@@ -211,6 +249,7 @@ const AdminPlanning = ({ user }) => {
                             <p className="text-xs font-bold leading-tight truncate">{c.courseSigle}</p>
                             {block.height>40&&<p className="text-xs opacity-75 truncate">{c.classeName}</p>}
                             {block.height>60&&<p className="text-xs opacity-60">{c.startTime}–{c.endTime}</p>}
+                            {mode==="room"&&block.height>76&&<p className="text-xs opacity-75 truncate">{profName(c.taughtBy)}</p>}
                           </button>
                         );
                       })}
@@ -222,18 +261,19 @@ const AdminPlanning = ({ user }) => {
                     </div>
                   ))}
                 </div>
-                {courses.length===0&&<p className="text-sm text-slate-400 text-center mt-8">Aucun cours planifié pour cette période.</p>}
+                {courses.length===0&&<p className="text-sm text-slate-400 text-center mt-8">Aucun cours planifié en {sessionLabel(session)}.</p>}
               </div>
             </div>
           )}
 
           {selectedBlock&&(
             <div className="bg-white border-t border-slate-200 px-6 py-3 shrink-0 flex items-center gap-6">
-              <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="flex-1 grid grid-cols-2 sm:grid-cols-5 gap-4">
                 <div><p className="text-xs text-slate-400 uppercase tracking-wide">Cours</p><p className="text-sm font-semibold font-mono text-slate-900">{selectedBlock.courseSigle}</p></div>
                 <div><p className="text-xs text-slate-400 uppercase tracking-wide">Salle</p><p className="text-sm text-slate-700">{selectedBlock.classeName}</p></div>
                 <div><p className="text-xs text-slate-400 uppercase tracking-wide">Horaire</p><p className="text-sm text-slate-700">{selectedBlock.jours} · {selectedBlock.startTime}–{selectedBlock.endTime}</p></div>
                 <div><p className="text-xs text-slate-400 uppercase tracking-wide">Programme</p><p className="text-sm text-slate-700">{selectedBlock.programTitle}</p></div>
+                <div><p className="text-xs text-slate-400 uppercase tracking-wide">Professeur</p><p className="text-sm text-slate-700">{profName(selectedBlock.taughtBy)}</p></div>
               </div>
               <button onClick={()=>setSelectedBlock(null)} className="text-slate-400 hover:text-slate-700 shrink-0 text-lg">✕</button>
             </div>

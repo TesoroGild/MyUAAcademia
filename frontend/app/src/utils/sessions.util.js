@@ -139,3 +139,9 @@ export const getStaffRegistrationSessions = (date = new Date()) => {
     .flatMap((y) => SESSIONS.map((s) => getSessionCalendar(s.key, y)))
     .filter((cal) => getSessionPhase(cal, date) !== "finished");
 };
+// Sessions consultables dans le planning du personnel : la précédente, la session en cours (ou la prochaine
+// pendant les vacances) et la suivante, dans l'ordre chronologique
+export const getPlanningSessions = (date = new Date()) => {
+  const current = getCurrentOrNextSession(date);
+  return [getPreviousSession(current), current, getUpcomingSessions(current.start, 1)[0]];
+};
