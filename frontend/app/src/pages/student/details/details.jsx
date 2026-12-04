@@ -15,6 +15,7 @@ import StatusBadge from "../../../components/statusBadge";
 import { PROGRAM_STATUS } from "../../../utils/programStatus.util";
 import { ADMIN_ROLES } from "../../../utils/roles.util";
 import { gradeLabel } from "../../../utils/grades.utill";
+import { currentPrograms } from "../../../utils/studentPrograms.util";
 import FilePreviewModal from "../../../components/FilePreviewModal";
 import { displayPhone } from "../../../utils/phone.util";
 import ProfileEditModal from "../../../components/ProfileEditModal";
@@ -174,7 +175,8 @@ const StudentDetails = ({ user }) => {
     );
   }
 
-  const pending = programs.filter((p) => p.status === PROGRAM_STATUS.Pending);
+  const pending  = programs.filter((p) => p.status === PROGRAM_STATUS.Pending);
+  const enrolled = currentPrograms(programs);
 
   const decide = (title, status) =>
     setDecisions((d) => ({ ...d, [title]: status }));   // plus de mutation de l'objet
@@ -285,9 +287,24 @@ const StudentDetails = ({ user }) => {
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
                 <InfoRow label="Email personnel" value={student.personalEmail} />
                 <InfoRow label="Email scolaire" value={student.professionalEmail} />
-                <InfoRow label="Faculté" value={student.faculty} />
-                <InfoRow label="Département" value={student.department} />
-                <InfoRow label="Niveau" value={student.lvlDegree} />
+              </div>
+              {/* Un étudiant peut suivre plusieurs programmes : une ligne par programme en cours */}
+              <div className="px-6 pb-6">
+                <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">Programme(s) en cours</span>
+                {enrolled.length === 0 ? (
+                  <p className="text-sm text-slate-500 mt-1">Aucun programme en cours</p>
+                ) : (
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {enrolled.map((p) => (
+                      <li key={p.title} className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-1 border border-slate-100 rounded-lg px-4 py-2.5">
+                        <InfoRow label="Programme"   value={p.programName ? `${p.title} · ${p.programName}` : p.title} />
+                        <InfoRow label="Niveau"      value={gradeLabel(p.grade)} />
+                        <InfoRow label="Faculté"     value={p.faculty} />
+                        <InfoRow label="Département" value={p.department} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <div className="border-t border-slate-100 px-6 py-3 bg-slate-50 flex justify-between items-center">
                 <span className="text-xs text-slate-400">Session en cours</span>
@@ -339,6 +356,7 @@ const StudentDetails = ({ user }) => {
                         <div className="grid grid-cols-2 gap-2 mb-3">
                           <InfoRow label="Niveau"  value={gradeLabel(p.grade)} />
                           <InfoRow label="Faculté" value={p.faculty} />
+                          <InfoRow label="Département" value={p.department} />
                         </div>
 
                         {p.status === PROGRAM_STATUS.Refused && p.refusalReason && (

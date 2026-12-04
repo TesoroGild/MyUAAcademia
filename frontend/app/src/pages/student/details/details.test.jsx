@@ -1,9 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { vi } from "vitest";
 import StudentDetails from "./details";
 import { getStudentS } from "../../../services/user.service";
 import { update } from "../../../services/profile.service";
+import { getStudentProgramsS } from "../../../services/program.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/user.service", () => ({ getStudentS: vi.fn() }));
@@ -96,5 +97,32 @@ describe("Profil étudiant — enregistrement", () => {
     fireEvent.click(screen.getByText("Enregistrer les modifications"));
     expect(await screen.findByRole("alert")).toHaveTextContent("registrariat");
     expect(screen.getByText("Enregistrer les modifications")).toBeInTheDocument();
+  });
+});
+
+describe("Carte étudiante — programmes", () => {
+  const INF  = { title: "BAC-INF", programName: "Baccalauréat en informatique", grade: "Bachelor", faculty: "Sciences", department: "Informatique", status: "Enrolled", hasFinished: false };
+  const MATH = { title: "CERT-MAT", programName: "Certificat en mathématiques", grade: "Certificate", faculty: "Sciences", department: "Mathématiques", status: "Pending", hasFinished: false };
+  const DRT  = { title: "BAC-DRT", programName: "Baccalauréat en droit", grade: "Bachelor", faculty: "Droit", department: "Droit civil", status: "Enrolled", hasFinished: true };
+
+  it("affiche une ligne par programme en cours, sans les candidatures ni les diplômes", async () => {
+    getStudentProgramsS.mockResolvedValueOnce({ success: true, programs: [INF, MATH, DRT] });
+    renderAs({ userRole: "Admin", code: "ADM001" });
+    const card = (await screen.findByText("Programme(s) en cours")).parentElement;
+    expect(await within(card).findByText("BAC-INF · Baccalauréat en informatique")).toBeInTheDocument();
+    expect(within(card).getByText("Informatique")).toBeInTheDocument();
+    expect(within(card).queryByText(/CERT-MAT/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/BAC-DRT/)).not.toBeInTheDocument();
+  });
+
+  it("indique l'absence de programme en cours", async () => {
+    renderAs({ userRole: "Admin", code: "ADM001" });
+    expect(await screen.findByText("Aucun programme en cours")).toBeInTheDocument();
+  });
+
+  it("montre le département dans les candidatures", async () => {
+    getStudentProgramsS.mockResolvedValueOnce({ success: true, programs: [MATH] });
+    renderAs({ userRole: "Admin", code: "ADM001" });
+    expect(await screen.findByText("Mathématiques")).toBeInTheDocument();
   });
 });
