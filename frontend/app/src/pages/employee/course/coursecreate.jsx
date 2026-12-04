@@ -7,6 +7,7 @@ import { createClasseCourseS, getClassesCoursesS, getClassroomsS, getProgramCour
 import { getProgramsS } from "../../../services/program.service";
 import { SESSIONS } from "../../../utils/sessions.util";
 import SessionCopyPanel from "./sessioncopypanel";
+import { overlaps } from "../../../utils/planning.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
@@ -123,17 +124,18 @@ const CourseCreate = ({ user }) => {
       employeeCode:  user?.code,
     };
 
-    // Doublon
-    const exists = classCourses.find((c) =>
+    // Salle déjà occupée : même salle, même session (nom et année), plages qui se chevauchent le même jour
+    const conflict = classCourses.find((c) =>
       c.classeName    === payload.classeName    &&
       c.sessionCourse === payload.sessionCourse &&
-      c.yearCourse    === payload.yearCourse    &&
-      c.jours         === payload.jours         &&
-      c.startTime     === payload.startTime     &&
-      c.endTime       === payload.endTime
+      String(c.yearCourse) === String(payload.yearCourse) &&
+      overlaps(c, payload)
     );
-    
-    if (exists) { showAlert("error", "Cette salle est déjà occupée à cette plage horaire."); return; }
+
+    if (conflict) {
+      showAlert("error", `Cette salle est déjà occupée : ${conflict.courseSigle} le ${conflict.jours} de ${conflict.startTime} à ${conflict.endTime}.`);
+      return;
+    }
 
     setIsLoading(true);
     try {
