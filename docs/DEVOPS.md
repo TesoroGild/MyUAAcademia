@@ -4,60 +4,64 @@
 
 ```mermaid
 flowchart LR
-  F["Push feature/** ou fix/**"] --> CI["CI front + CI back<br/>lint, format, build, tests unitaires"]
-  PR["PR vers develop / main"] --> E2E["Tests de contrôleurs<br/>+ E2E Playwright"]
-  M["Push sur main"] --> D["Déploiement"]
+  F["Push feature/** or fix/**"] --> CI["Front CI + back CI<br/>lint, format, build, unit tests"]
+  PR["PR to develop / main"] --> E2E["Controller tests<br/>+ Playwright E2E"]
+  M["Push to main"] --> D["Deployment"]
   D --> AWS["AWS"]
   D --> FREE["Vercel + Render"]
 ```
 
-| Déclencheur | Workflow | Étapes |
+| Trigger | Workflow | Steps |
 |---|---|---|
-| Push sur `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → tests unitaires et composants (Vitest) |
-| Push sur `feature/**`, `fix/**` | `ci-backend.yml` | Vérification du format → build → tests unitaires (.NET) |
-| PR vers `develop` / `main` | `integration-e2e.yml` | Tests de contrôleurs (.NET, repositories mockés) → tests E2E (Playwright, API mockée) |
-| Push sur `main` | `deploy-actions.yml` | Déploiement sur les deux cibles |
+| Push to `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → unit and component tests (Vitest) |
+| Push to `feature/**`, `fix/**` | `ci-backend.yml` | Format check → build → unit tests (.NET) |
+| PR to `develop` / `main` | `integration-e2e.yml` | Controller tests (.NET, mocked repositories) → E2E tests (Playwright, mocked API) |
+| Push to `main` | `deploy-actions.yml` | Deployment to both targets |
 
-## Déploiement
+## Deployment
 
 ### Frontend
-- **AWS** : build Vite → `aws s3 sync` vers `front-static` → invalidation du cache CloudFront.
-- **Vercel** : `amondnet/vercel-action`.
+- **AWS**: Vite build → `aws s3 sync` to `front-static` → CloudFront cache invalidation.
+- **Vercel**: `amondnet/vercel-action`.
 
 ### Backend
-- **AWS** :
-  1. Build de l'image Docker, taguée avec le SHA du commit.
-  2. Push vers ECR.
-  3. Génération du `Dockerrun.aws.json` pointant vers cette image, zippé et envoyé sur le bucket `eb-deploy`.
-  4. Création d'une nouvelle version Elastic Beanstalk et mise à jour de l'environnement.
-- **Render** : deploy hook, Render construit l'image lui-même.
+- **AWS**:
+  1. Build the Docker image, tagged with the commit SHA.
+  2. Push it to ECR.
+  3. Generate a `Dockerrun.aws.json` pointing to that image, zip it and upload it to the `eb-deploy` bucket.
+  4. Create a new Elastic Beanstalk version and update the environment.
+- **Render**: deploy hook, Render builds the image itself.
 
-## Bonnes pratiques
+## Good practices
 
-- Tests séparés par niveau : rapides à chaque push, plus lourds sur PR, déploiement uniquement depuis `main`.
-- Merge bloqué si les checks échouent (branch protection).
-- Traçabilité : chaque image Docker porte le SHA de son commit.
-- Secrets dans GitHub Secrets (pipeline) et AWS Secrets Manager (runtime), jamais dans le dépôt.
-- Workflow de déploiement réutilisable (`workflow_call`).
-- Même enchaînement en local qu'en CI avec `runtests.sh` (lint, tests, builds front et back).
+- Tests split by level: fast ones on every push, heavier ones on PRs, deployment only from `main`.
+- Merging blocked when checks fail (branch protection).
+- Traceability: every Docker image carries its commit SHA.
+- Secrets in GitHub Secrets (pipeline) and AWS Secrets Manager (runtime), never in the repository.
+- Reusable deployment workflow (`workflow_call`).
+- Same sequence locally as in CI with `runtests.sh` (lint, tests, front and back builds).
+- Front-end lint with zero warnings allowed (`--max-warnings 0`).
 
-## Infrastructure en code
+## Infrastructure as code
 
-- Terraform décrit tout l'environnement AWS (VPC, subnets, security groups, IAM, CloudFront, S3, Elastic Beanstalk, RDS, ECR).
-- State distant sur S3 avec verrouillage, pour éviter deux `apply` simultanés.
-- `terraform destroy` en fin d'offre gratuite, `terraform apply` pour recréer.
+- Terraform describes the whole AWS environment (VPC, subnets, security groups, IAM, CloudFront, S3, Elastic Beanstalk, RDS, ECR).
+- Remote state on S3 with locking, to prevent two concurrent `apply` runs.
+- `terraform destroy` at the end of the free tier, `terraform apply` to recreate.
 
-## Méthode de travail
+## Way of working
 
-Le projet a été mené un temps à deux, avec la méthode d'une équipe en entreprise : issues, petites PR, revue par l'autre développeur avant merge. Cette méthode est en pause pendant une phase de corrections, et reprendra avec la suite de la roadmap DevOps.
+The project was run for a while by two people, with the method of a company team: issues, small PRs, review by the other developer before merging. That method is paused during a phase of fixes and will resume with the rest of the DevOps roadmap.
 
-## Difficultés rencontrées
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, in the imperative, with scopes such as `web/students` or `api/employees` and a `!` for breaking changes. Each commit covers one topic and builds and passes the tests on its own. When the front end and the back end change together, the contract between them (routes, payloads, error codes) is written down first in a short spec shared by both sides.
 
-Les problèmes rencontrés sur AWS, Terraform et le pipeline, avec leurs solutions : [DECISIONS.md](DECISIONS.md#cloud-et-cicd).
+## Challenges
 
-## Prochaines étapes
+Problems met on AWS, Terraform and the pipeline, with their solutions: [DECISIONS.md](DECISIONS.md#cloud-and-cicd).
 
+## Next steps
+
+- Prettier, commitlint and husky (formatting and commit-message checks before each commit).
 - Kubernetes.
-- Observabilité : logs centralisés et alertes.
-- Tests d'intégration sur une vraie base PostgreSQL dans le pipeline.
-- Domaine personnalisé et certificat ACM.
+- Observability: centralised logs and alerts.
+- Integration tests on a real PostgreSQL database in the pipeline.
+- Custom domain and ACM certificate.

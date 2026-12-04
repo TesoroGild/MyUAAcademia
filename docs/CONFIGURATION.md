@@ -1,33 +1,47 @@
 # Configuration
 
-Les valeurs sensibles ne sont jamais commitées. En local, elles vont dans un fichier `.env` à la racine (modèle : `.env.example`). Sur AWS, elles sont dans Secrets Manager. Dans le pipeline, elles sont dans GitHub Secrets.
+Sensitive values are never committed. Locally, they go into a `.env` file at the repository root (template: `.env.example`). On AWS, they live in Secrets Manager. In the pipeline, they live in GitHub Secrets.
 
 ## Frontend (`frontend/app/.env`)
 
 | Variable | Description |
 |---|---|
-| `VITE_API_URL` | URL de base de l'API, par exemple `http://localhost:5000/api` |
-| `VITE_PORT` | Port du serveur de développement, par exemple `8080` |
+| `VITE_API_URL` | API base URL, for example `http://localhost:5000/api` |
+| `VITE_PORT` | Development server port, for example `8080` |
 
-## Backend (`appsettings.json` ou variables d'environnement)
+## Backend (`appsettings.json` or environment variables)
 
 | Variable | Description |
 |---|---|
-| `ASPNETCORE_ENVIRONMENT` | `Development` (SQL Server) ou `Production` (PostgreSQL) |
-| `DefaultConnection` | Chaîne de connexion en local |
-| `DATABASE_URL` | URL de la base au format URI : Neon (version gratuite) ou RDS (injectée dans Elastic Beanstalk) |
-| `FRONTEND_URL` | URL du front, pour le CORS |
-| `Key` | Clé secrète de signature JWT |
-| `Issuer` | Émetteur JWT |
-| `ResetKey` | Clé secrète pour la réinitialisation du mot de passe |
-| `ResetIssuer` | Émetteur pour la réinitialisation du mot de passe |
-| `Demo:Enabled` | Active ou désactive la connexion démo |
-| `Demo:Accounts` | Identifiants des comptes démo par rôle (secrets uniquement) |
+| `ASPNETCORE_ENVIRONMENT` | `Development` (SQL Server) or `Production` (PostgreSQL) |
+| `PORT` | Port the API listens on in the container |
+| `DefaultConnection` | Local connection string |
+| `DATABASE_URL` | Database URL in URI format: Neon (free version) or RDS (injected into Elastic Beanstalk) |
+| `FRONTEND_URL` | Front-end URL, for CORS |
+| `Key` | JWT signing secret |
+| `Issuer` | JWT issuer |
+| `ResetKey` | Password reset signing secret |
+| `ResetIssuer` | Password reset issuer |
+| `AWS_SECRETS_ENABLED` | `true` to load application secrets from AWS Secrets Manager at startup |
+| `Demo:Enabled` | Turns demo login on or off |
+| `Demo:Accounts` | Demo account credentials per role (secrets only) |
+
+### Academic sessions (`Sessions`)
+
+Non-sensitive, set in `appsettings.json`. Changing them moves every session date without touching the code.
+
+| Key | Default | Description |
+|---|---|---|
+| `Sessions:TimeZone` | `America/Toronto` | Time zone used to decide the current date and phase |
+| `Sessions:RegistrationOpensMonthsBefore` | `4` | Registration opens this many months before a session starts |
+| `Sessions:ModificationDeadlineDays` | `14` | Days after the start during which courses can be added or dropped freely |
+| `Sessions:WithdrawalDeadlineRatio` | `0.6` | Share of the session after which a course can no longer be withdrawn |
+| `Sessions:Definitions` | Winter, Summer, Fall | Name, start and end (month and day) of each session |
 
 ## AWS
 
-| Élément | Emplacement |
+| Item | Location |
 |---|---|
-| Identifiants RDS | Secrets Manager, `rds-credentials` (lu par Terraform) |
-| Secrets applicatifs | Secrets Manager, `myapp/prod/*` (lus par le backend via le rôle IAM) |
-| Chaîne de connexion | Variable d'environnement Elastic Beanstalk `DATABASE_URL` |
+| RDS credentials | Secrets Manager, `rds-credentials` (read by Terraform) |
+| Application secrets | Secrets Manager, `myapp/prod/*` (read by the backend through the IAM role) |
+| Connection string | Elastic Beanstalk environment variable `DATABASE_URL` |
