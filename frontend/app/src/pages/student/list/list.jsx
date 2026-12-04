@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { HiSearch, HiX, HiExternalLink, HiExclamation } from "react-icons/hi";
 import { getStudentsS } from "../../../services/user.service";
+import { currentPrograms, facultyOptions, departmentOptions, matchesOrg } from "../../../utils/studentPrograms.util";
 
 // Ordre d'affichage : les dossiers à traiter d'abord
 const PRIORITY = { toProcess: 0, admitted: 1, refused: 2, none: 3 };
@@ -26,6 +27,8 @@ const StudentsList = ({ user }) => {
   // Le dashboard peut ouvrir la liste directement sur "À traiter" via navigate(..., { state: { filter: "toProcess" } })
   const [filter, setFilter]     = useState(location.state?.filter ?? "all");
   const [isLoading, setIsLoading] = useState(true);
+  const [faculty, setFaculty]       = useState("");
+  const [department, setDepartment] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -41,17 +44,31 @@ const StudentsList = ({ user }) => {
     load();
   }, []);
 
-  // Compteurs par statut de dossier
+  // Filtre faculté / département : un étudiant correspond s'il a au moins un programme lié (candidature comprise)
+  const faculties   = useMemo(() => facultyOptions(students), [students]);
+  const departments = useMemo(() => departmentOptions(students, faculty), [students, faculty]);
+  const inOrg = useMemo(
+    () => students.filter((s) => matchesOrg(s, { faculty, department })),
+    [students, faculty, department]
+  );
+
+  const changeFaculty = (value) => {
+    setFaculty(value);
+    // Le département choisi n'appartient peut-être pas à la nouvelle faculté
+    if (value && department && !departmentOptions(students, value).includes(department)) setDepartment("");
+  };
+
+  // Compteurs des onglets : calculés dans la faculté / le département choisis
   const counts = useMemo(() => {
-    const c = { all: students.length, toProcess: 0, admitted: 0, refused: 0, none: 0 };
-    students.forEach((s) => { if (c[s.dossierStatus] !== undefined) c[s.dossierStatus]++; });
+    const c = { all: inOrg.length, toProcess: 0, admitted: 0, refused: 0, none: 0 };
+    inOrg.forEach((s) => { if (c[s.dossierStatus] !== undefined) c[s.dossierStatus]++; });
     return c;
-  }, [students]);
+  }, [inOrg]);
 
   // Filtre + recherche + tri (à traiter d'abord, les plus anciennes candidatures en premier)
   const displayed = useMemo(() => {
     const term = search.trim().toUpperCase();
-    return students
+    return inOrg
       .filter((s) => filter === "all" || s.dossierStatus === filter)
       .filter((s) =>
         !term ||
@@ -67,7 +84,7 @@ const StudentsList = ({ user }) => {
         }
         return (a.lastName ?? "").localeCompare(b.lastName ?? "");
       });
-  }, [students, filter, search]);
+  }, [inOrg, filter, search]);
 
   const openStudent = (code) => navigate(`/admin/student/${code}`);
 
@@ -151,7 +168,20 @@ const StudentsList = ({ user }) => {
               ))}
             </div>
 
-            {(search || filter !== "all") && (
+            <div className="flex gap-2">
+              <select aria-label="Faculté" value={faculty} onChange={(e) => changeFaculty(e.target.value)}
+                className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-700">
+                <option value="">Toutes les facultés</option>
+                {faculties.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+              <select aria-label="Département" value={department} onChange={(e) => setDepartment(e.target.value)}
+                className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-700">
+                <option value="">Tous les départements</option>
+                {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+
+            {(search || filter !== "all" || faculty || department) && (
               <p className="text-xs text-slate-400 ml-auto">
                 {displayed.length} résultat{displayed.length > 1 ? "s" : ""}
               </p>
@@ -171,7 +201,7 @@ const StudentsList = ({ user }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100">
-                      {["Code permanent", "Nom", "Prénom", "Email", "Dossier", ""].map((h) => (
+                      {["Code permanent", "Nom", "Prénom", "Programme(s)", "Email", "Dossier", ""].map((h) => (
                         <th key={h} className="text-left py-3 px-4 text-xs text-slate-400 font-medium uppercase tracking-wide whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -191,6 +221,12 @@ const StudentsList = ({ user }) => {
                           <td className="py-3 px-4 font-mono text-xs font-bold text-slate-800">{s.permanentCode}</td>
                           <td className="py-3 px-4 font-medium text-slate-900">{s.lastName}</td>
                           <td className="py-3 px-4 text-slate-700">{s.firstName}</td>
+                          <td className="py-3 px-4 text-xs text-slate-600">
+                            {currentPrograms(s.programs).map((p) => (
+                              <p key={p.title} title={`${p.faculty} · ${p.department}`}>{p.title}</p>
+                            ))}
+                            {currentPrograms(s.programs).length === 0 && <span className="text-slate-300">—</span>}
+                          </td>
                           <td className="py-3 px-4 text-slate-500 text-xs">{s.professionalEmail ?? s.personalEmail}</td>
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2">
