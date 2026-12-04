@@ -12,7 +12,7 @@ namespace integrations.Helpers
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
-
+            builder.UseSetting("hostBuilder:reloadConfigOnChange", "false");
             builder.UseSetting("FRONTEND_URL", "http://localhost:5173");
             builder.UseSetting("Key", "test-secret-key-for-testing-only-not-used-in-prod");
 
