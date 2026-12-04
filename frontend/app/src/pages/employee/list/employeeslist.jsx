@@ -43,6 +43,7 @@ const EMPLOYEE_SORT_VALUES = {
 const EmployeesList = ({ user }) => {
   const navigate = useNavigate();
   const [employees, setEmployees]                 = useState([]);
+  const [facultyFilter, setFacultyFilter]         = useState("");
   const [deptFilter, setDeptFilter]               = useState("");
   const [loadingCode, setLoadingCode]             = useState(null);
   const [error, setError]                         = useState(null);
@@ -50,10 +51,14 @@ const EmployeesList = ({ user }) => {
 
   useEffect(() => { getEmployees(); }, []);
 
-  // Filtre par département, puis recherche, tri et pagination
+  // Filtre par faculté et département, puis recherche, tri et pagination
+  const byFaculty = useMemo(
+    () => (facultyFilter ? employees.filter((e) => e.faculty === facultyFilter) : employees),
+    [employees, facultyFilter]
+  );
   const byDepartment = useMemo(
-    () => (deptFilter ? employees.filter((e) => e.department === deptFilter) : employees),
-    [employees, deptFilter]
+    () => (deptFilter ? byFaculty.filter((e) => e.department === deptFilter) : byFaculty),
+    [byFaculty, deptFilter]
   );
   const table = useTableControls(byDepartment, {
     searchKeys: EMPLOYEE_SEARCH_KEYS, sortValues: EMPLOYEE_SORT_VALUES, initialSort: { key: "lastName", dir: "asc" },
@@ -76,7 +81,14 @@ const EmployeesList = ({ user }) => {
     else setError(res.message);
   };
 
-  const departments    = [...new Set(employees.map((e) => e.department).filter(Boolean))].sort();
+  const faculties      = [...new Set(employees.map((e) => e.faculty).filter(Boolean))].sort();
+  // Les départements proposés se limitent à la faculté choisie
+  const departments    = [...new Set(byFaculty.map((e) => e.department).filter(Boolean))].sort();
+
+  const changeFaculty = (value) => {
+    setFacultyFilter(value);
+    if (value && deptFilter && !employees.some((e) => e.faculty === value && e.department === deptFilter)) setDeptFilter("");
+  };
   const onDutyCount    = employees.filter((e) => e.isOnDuty && !e.isSuspended && !isAdminAccount(e)).length;
   const suspendedCount = employees.filter((e) => e.isSuspended).length;
 
@@ -122,13 +134,18 @@ const EmployeesList = ({ user }) => {
           {/* ── Filtres ── */}
           <div className="px-8 py-4 shrink-0 flex flex-wrap items-center gap-3">
             <SearchInput value={table.query} onChange={table.setQuery} placeholder="Rechercher par code, nom ou courriel" />
+            <select aria-label="Faculté" value={facultyFilter} onChange={(e) => changeFaculty(e.target.value)}
+              className="text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-700">
+              <option value="">Toutes les facultés</option>
+              {faculties.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
             <div className="flex gap-2 flex-wrap">
               <button onClick={() => setDeptFilter("")}
                 className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${!deptFilter ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
                 Tous
               </button>
               {departments.map((d) => {
-                const count = employees.filter((e) => e.department === d).length;
+                const count = byFaculty.filter((e) => e.department === d).length;
                 return (
                   <button key={d} onClick={() => setDeptFilter(deptFilter === d ? "" : d)}
                     className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${deptFilter === d ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
@@ -137,7 +154,7 @@ const EmployeesList = ({ user }) => {
                 );
               })}
             </div>
-            {(table.query || deptFilter) && (
+            {(table.query || facultyFilter || deptFilter) && (
               <p className="text-xs text-slate-400 ml-auto">{table.total} résultat{table.total > 1 ? "s" : ""}</p>
             )}
           </div>

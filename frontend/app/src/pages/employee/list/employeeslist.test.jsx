@@ -9,10 +9,10 @@ vi.mock("../../../services/employee.service", () => ({ getEmployeesS: vi.fn(), s
 
 // isOnDuty et hasAccess sont calculés par le back à partir des contrats ; userStatus (statut légal) ne joue aucun rôle
 const EMPLOYEES = [
-  { code: "E1", firstName: "Ana",  lastName: "Alpha", userRole: "Professor", department: "Informatique", isOnDuty: true,  hasAccess: true,  isSuspended: false, userStatus: "WorkPermit" },
-  { code: "E2", firstName: "Ben",  lastName: "Beta",  userRole: "Professor", department: "Informatique", isOnDuty: false, hasAccess: true,  isSuspended: false, userStatus: "Citizen" },
-  { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director",  department: "Gestion",      isOnDuty: true,  hasAccess: false, isSuspended: true,  userStatus: "Citizen" },
-  { code: "E4", firstName: "Dan",  lastName: "Delta", userRole: "Professor", department: "Physique",     isOnDuty: false, hasAccess: false, isSuspended: false, userStatus: "Citizen" },
+  { code: "E1", firstName: "Ana",  lastName: "Alpha", userRole: "Professor", faculty: "Sciences", department: "Informatique", isOnDuty: true,  hasAccess: true,  isSuspended: false, userStatus: "WorkPermit" },
+  { code: "E2", firstName: "Ben",  lastName: "Beta",  userRole: "Professor", faculty: "Sciences", department: "Informatique", isOnDuty: false, hasAccess: true,  isSuspended: false, userStatus: "Citizen" },
+  { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director",  faculty: "Administration", department: "Gestion",      isOnDuty: true,  hasAccess: false, isSuspended: true,  userStatus: "Citizen" },
+  { code: "E4", firstName: "Dan",  lastName: "Delta", userRole: "Professor", faculty: "Sciences", department: "Physique",     isOnDuty: false, hasAccess: false, isSuspended: false, userStatus: "Citizen" },
   { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin",   department: null,           isOnDuty: true, hasAccess: true,  isSuspended: false },
 ];
 
@@ -123,5 +123,26 @@ describe("Liste des employés — panneau du contrat", () => {
     fireEvent.click(await screen.findByLabelText("Voir le contrat de E1"));
     expect(await screen.findByRole("complementary", { name: "Contrat de Ana Alpha" })).toBeInTheDocument();
     expect(screen.getByText("Alpha")).toBeInTheDocument();
+  });
+});
+
+describe("Liste des employés — filtre par faculté", () => {
+  it("garde les employés de la faculté et limite les départements proposés", async () => {
+    renderPage();
+    await screen.findByText("Alpha");
+    fireEvent.change(screen.getByLabelText("Faculté"), { target: { value: "Sciences" } });
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Delta")).toBeInTheDocument();
+    expect(screen.queryByText("Gamma")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Gestion/ })).not.toBeInTheDocument();
+    expect(screen.getByText("3 résultats")).toBeInTheDocument();
+  });
+
+  it("oublie un département qui n'appartient pas à la nouvelle faculté", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Gestion (1)" }));
+    fireEvent.change(screen.getByLabelText("Faculté"), { target: { value: "Sciences" } });
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText("Gamma")).not.toBeInTheDocument();
   });
 });
