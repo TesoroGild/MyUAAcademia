@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { HiPlus, HiX, HiPencil, HiCheck, HiExclamation, HiBriefcase, HiClock, HiCurrencyDollar } from "react-icons/hi";
 import { Link } from "react-router-dom";
-import { createContractS, getContractsS } from "../../../services/employee.service";
+import { createContractS, getContractsS, getAssignmentsS } from "../../../services/employee.service";
+import { assignmentStatus, periodLabel } from "../../../utils/assignment.util";
 import { GRANTED_ROLE_OPTIONS, grantedRoleLabel } from "../../../utils/roles.util";
 import { fromIsoDate } from "../../../utils/birthDate.util";
+import { EMPLOYMENT_TYPE_OPTIONS, OFFER_TYPE_OPTIONS, WORK_SHIFT_OPTIONS, labelOf, offerState } from "../../../utils/contract.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
@@ -28,38 +30,8 @@ const Alert = ({ type, message }) => {
   return <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}><Icon className="w-4 h-4 shrink-0"/>{message}</div>;
 };
 
-// Valeurs des enums du back (EmploymentType, OfferType, WorkShift) ; le libellé est en français
-const EMPLOYMENT_TYPE_OPTIONS = [
-  { value: "FullTime", label: "Temps plein" },
-  { value: "PartTime", label: "Temps partiel" },
-];
-const OFFER_TYPE_OPTIONS = [
-  { value: "Permanent",   label: "Permanent" },
-  { value: "FixedTerm",   label: "Durée déterminée" },
-  { value: "Temporary",   label: "Temporaire" },
-  { value: "Replacement", label: "Remplacement" },
-  { value: "Seasonal",    label: "Saisonnier" },
-  { value: "Internship",  label: "Stage" },
-];
-const WORK_SHIFT_OPTIONS = [
-  { value: "Day",     label: "Jour" },
-  { value: "Evening", label: "Soir" },
-  { value: "Night",   label: "Nuit" },
-];
-const labelOf = (options, value) => options.find((o) => o.value === value)?.label ?? value;
-
 const DEPARTMENTS     = ["Danse", "Chimie", "Communication sociale et publique", "Éducation et pédagogie", "Enseignement", "Finance", "Géographie", "Histoire", "Informatique", "Mathématiques", "Psychologie", "Relations humaines",  "Science politique"];
 const FACULTIES       = ["Arts", "Communication", "Science politique et droit", "Sciences", "Sciences de l’éducation", "Sciences de la gestion", "Sciences humaines"];
-
-// Un poste est une offre : ouverte entre sa date d'ouverture et sa date de fermeture
-const offerState = (c) => {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const start = c.startingDate ? fromIsoDate(c.startingDate.slice(0, 10)) : null;
-  const end   = c.endingDate   ? fromIsoDate(c.endingDate.slice(0, 10))   : null;
-  if (end && end < today)     return { label: "Fermé",   cls: "bg-slate-100 text-slate-500 border-slate-200" };
-  if (start && start > today) return { label: "À venir", cls: "bg-amber-50 text-amber-700 border-amber-100" };
-  return { label: "Ouvert", cls: "bg-green-50 text-green-700 border-green-100" };
-};
 
 const fmtDate = (d) => d ? fromIsoDate(d.slice(0, 10)).toLocaleDateString("fr-CA", { day:"numeric", month:"short", year:"numeric" }) : "—";
 const fmtSalary = (v) => v ? `${Number(v).toLocaleString("fr-CA")} $` : "—";
@@ -71,6 +43,7 @@ const ContractCreate = ({ user }) => {
   const [alert, setAlert]           = useState(null);
   const [isLoading, setIsLoading]   = useState(false);
   const [filterType, setFilterType] = useState("");
+  const [assignments, setAssignments] = useState([]);   // pour les titulaires de chaque poste
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm({
     defaultValues: {
@@ -81,7 +54,10 @@ const ContractCreate = ({ user }) => {
     },
   });
 
-  useEffect(() => { loadContracts(); }, []);
+  useEffect(() => {
+    loadContracts();
+    getAssignmentsS().then((res) => setAssignments(res.success ? res.assignments : []));
+  }, []);
 
   const showAlert = (type, message) => { setAlert({ type, message }); setTimeout(() => setAlert(null), 5000); };
 
@@ -252,9 +228,36 @@ const ContractCreate = ({ user }) => {
                     ))}
                   </div>
 
+                  {/* Titulaires : les employés qui ont (ou ont eu) ce poste */}
+                  <section>
+                    <h3 className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-2">Titulaires</h3>
+                    {(() => {
+                      const holders = assignments.filter((a) => a.contractCode === selected.code);
+                      if (holders.length === 0) return <p className="text-sm text-slate-400">Aucun employé n&apos;a ce poste.</p>;
+                      return (
+                        <ul className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                          {holders.map((a) => {
+                            const st = assignmentStatus(a.status);
+                            return (
+                              <li key={a.empCode} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <Link to={`/employee/${a.empCode}`} className="text-sm font-medium text-slate-800 hover:underline">
+                                    {a.firstName} {a.lastName}
+                                  </Link>
+                                  <p className="text-xs text-slate-400">{periodLabel(a)}</p>
+                                </div>
+                                <span className={`text-xs font-medium border px-2 py-0.5 rounded-full whitespace-nowrap ${st.cls}`}>{st.label}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
+                  </section>
+
                   <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3 text-xs text-blue-700">
                     Pour lier un employé à ce poste : <strong>Créer un employé</strong> (nouvel employé) ou{" "}
-                    <Link to="/employee/contracts/assignments" className="underline font-medium">Attributions</Link> (employé existant).
+                    <Link to="/employee/contracts/assign" className="underline font-medium">Attribuer un contrat</Link> (employé existant).
                   </div>
                 </div>
               )}

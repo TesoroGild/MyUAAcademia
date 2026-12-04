@@ -97,7 +97,7 @@ describe("Profil employé — contrats", () => {
     expect(await screen.findByText("Professeure · Professeur")).toBeInTheDocument();
     expect(screen.getByText("En poste")).toBeInTheDocument();
     expect(screen.getByText("Terminé")).toBeInTheDocument();
-    expect(screen.getByText("+ Attribuer un contrat")).toHaveAttribute("href", "/employee/contracts/assignments?emp=DUPM123");
+    expect(screen.getByText("+ Attribuer un contrat")).toHaveAttribute("href", "/employee/contracts/assign?emp=DUPM123");
     expect(getAssignmentsS).toHaveBeenCalledWith("DUPM123");
   });
 

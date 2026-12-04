@@ -18,7 +18,7 @@ import { buildProfilePayload } from "../../../utils/profileForm.util";
 import { validateBirthDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
-import { assignmentStatus, periodLabel } from "../../../utils/assignment.util";
+import { assignmentStatus, periodLabel, assignContractPath } from "../../../utils/assignment.util";
 
 // Le NAS n'est jamais renvoyé par le back (donnée sensible) : vide dans le formulaire = inchangé
 const NAS_HINT = "Jamais affiché. Laisser vide pour ne pas le modifier";
@@ -247,7 +247,7 @@ const EmployeeDetails = ({ user }) => {
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Contrats</h2>
                 {!isAdminTarget && (
-                  <Link to={`/employee/contracts/assignments?emp=${targetCode}`} className="text-xs font-medium text-blue-700 hover:text-blue-900">
+                  <Link to={assignContractPath(targetCode)} className="text-xs font-medium text-blue-700 hover:text-blue-900">
                     + Attribuer un contrat
                   </Link>
                 )}

@@ -2,10 +2,10 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import ContractCreate from "./contract";
-import { createContractS, getContractsS } from "../../../services/employee.service";
+import { createContractS, getContractsS, getAssignmentsS } from "../../../services/employee.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
-vi.mock("../../../services/employee.service", () => ({ createContractS: vi.fn(), getContractsS: vi.fn() }));
+vi.mock("../../../services/employee.service", () => ({ createContractS: vi.fn(), getContractsS: vi.fn(), getAssignmentsS: vi.fn() }));
 
 const POSTE = {
   code: "C1", jobTitle: "Professeure — Informatique", grantedRole: "Professor", typeOfEmployment: "FullTime",
@@ -21,6 +21,10 @@ const renderPage = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   getContractsS.mockResolvedValue({ success: true, contracts: [POSTE] });
+  getAssignmentsS.mockResolvedValue({ success: true, assignments: [
+    { empCode: "E1", firstName: "Ana", lastName: "Alpha", contractCode: "C1", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
+    { empCode: "E9", firstName: "Zed", lastName: "Other", contractCode: "C2", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
+  ] });
 });
 
 describe("Postes — affichage", () => {
@@ -36,6 +40,17 @@ describe("Postes — affichage", () => {
     fireEvent.click(await screen.findByText("Nouveau poste"));
     const options = [...field("GrantedRole").options].map((o) => o.value).filter(Boolean);
     expect(options).toEqual(["Professor", "Director", "Secretary", "Cashier"]);
+  });
+});
+
+describe("Postes — titulaires", () => {
+  it("le détail d'un poste liste les employés qui l'occupent, avec leur statut", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("Professeure — Informatique"));
+    expect(await screen.findByText("Titulaires")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ana Alpha" })).toHaveAttribute("href", "/employee/E1");
+    expect(screen.queryByText("Zed Other")).not.toBeInTheDocument();
+    expect(screen.getByText("En poste")).toBeInTheDocument();
   });
 });
 
