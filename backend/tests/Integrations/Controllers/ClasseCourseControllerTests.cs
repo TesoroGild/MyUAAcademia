@@ -211,5 +211,43 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
+
+        // ── Lecture des séances : plus anonyme (les séances exposent des codes employés) ──
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/ClasseCourse/classe-course")]
+        [InlineData("/api/ClasseCourse/classe-course/Informatique")]
+        public async Task ReadSections_Anonymous_Returns401(string url)
+        {
+            var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, url));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("/api/ClasseCourse/classe-course")]
+        [InlineData("/api/ClasseCourse/classe-course/Informatique")]
+        public async Task ReadSections_Student_Returns403(string url)
+        {
+            var response = await _client.SendAsync(TestRequests.Create(HttpMethod.Get, url, "Student"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Theory]
+        [InlineData("Professor")]
+        [InlineData("Secretary")]
+        public async Task ReadSections_StaffOrProfessor_Returns200(string role)
+        {
+            _repoMock.Setup(x => x.GetClasseCourse()).Returns(new List<ClassesCourses>());
+            _repoMock.Setup(x => x.GetClasseCoursesByProgram("Informatique")).Returns(new List<ClassesCourses>());
+
+            (await _client.SendAsync(TestRequests.Create(HttpMethod.Get, "/api/ClasseCourse/classe-course", role)))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await _client.SendAsync(TestRequests.Create(HttpMethod.Get, "/api/ClasseCourse/classe-course/Informatique", role)))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+        }
     }
 }

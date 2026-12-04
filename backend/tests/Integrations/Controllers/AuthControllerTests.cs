@@ -602,5 +602,28 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             SessionCookie(response).Should().BeNull();
         }
+
+        // ── reset : seul le jeton peut donner « Token invalide » ──
+
+        [Fact]
+        public async Task ResetPassword_DatabaseFails_Returns500_NotInvalidToken()
+        {
+            _employeeInterfaceMock.Setup(x => x.UpdatePasswordAsync(It.IsAny<ResetPasswordCredentials>()))
+                .ThrowsAsync(new InvalidOperationException("base indisponible"));
+
+            var response = await PutReset(CreateClient(), "/api/Auth/reset/password", "RESET_TOKEN=" + ResetToken("EMP-1", UserRole.Professor));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            (await response.Content.ReadAsStringAsync()).Should().NotContain("Token invalide");
+        }
+
+        [Fact]
+        public async Task ResetPassword_MalformedToken_StillReturns401()
+        {
+            var response = await PutReset(CreateClient(), "/api/Auth/reset/password", "RESET_TOKEN=pas-un-jwt");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            VerifyNothingUpdated();
+        }
     }
 }

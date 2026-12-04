@@ -325,47 +325,51 @@ namespace MyUAAcademiaB.Controllers
             if (string.IsNullOrEmpty(token))
                 return Unauthorized(new { message = "Action non autorisée." });
 
+            ClaimsPrincipal principal;
             try
             {
-                var principal = ValidateResetToken(token);
-                var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
-                    ?? principal.FindFirstValue("sub");
-
-                if (string.IsNullOrEmpty(userCodeFromToken))
-                    return Unauthorized(new { message = "Token invalide." });
-
-                var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
-                if (studentToken != forStudent)
-                    return Unauthorized(new { message = "Token invalide." });
-
-                var isDemo = forStudent
-                    ? _userInterface.GetUser(userCodeFromToken) is { IsDemo: true }
-                    : _employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true };
-                if (isDemo)
-                    return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
-
-                resetPasswordCredentials.UserCode = userCodeFromToken;
-                resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
-
-                var res = forStudent
-                    ? await _userInterface.UpdatePasswordAsync(resetPasswordCredentials)
-                    : await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
-
-                if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
-
-                DeleteResetCookie();
-
-                return Ok(new { message = "Mot de passe mis à jour avec succès." });
+                principal = ValidateResetToken(token);
             }
             catch (SecurityTokenExpiredException)
             {
                 return Unauthorized(new { message = "Token expiré." });
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
             {
+                // Jeton mal formé, mauvaise signature, mauvais émetteur
                 return Unauthorized(new { message = "Token invalide." });
             }
+
+            var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? principal.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                ?? principal.FindFirstValue("sub");
+
+            if (string.IsNullOrEmpty(userCodeFromToken))
+                return Unauthorized(new { message = "Token invalide." });
+
+            var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
+            if (studentToken != forStudent)
+                return Unauthorized(new { message = "Token invalide." });
+
+            var isDemo = forStudent
+                ? _userInterface.GetUser(userCodeFromToken) is { IsDemo: true }
+                : _employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true };
+            if (isDemo)
+                return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            resetPasswordCredentials.UserCode = userCodeFromToken;
+            resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
+
+            // Hors du try : une panne de base remonte au gestionnaire global (500), ce n'est pas un jeton invalide
+            var res = forStudent
+                ? await _userInterface.UpdatePasswordAsync(resetPasswordCredentials)
+                : await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
+
+            if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
+
+            DeleteResetCookie();
+
+            return Ok(new { message = "Mot de passe mis à jour avec succès." });
         }
     }
 }

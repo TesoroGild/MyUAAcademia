@@ -90,6 +90,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("classe-course")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetClasseCourse()
         {
             var classesCourses = _mapper.Map<List<ClasseCourseDto>>(_classeCourseInterface.GetClasseCourse());
@@ -101,6 +102,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("classe-course/{title}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetClasseCourseByProgram(string title)
         {
             var classesCourses = _mapper.Map<List<ClasseCourseDto>>(_classeCourseInterface.GetClasseCoursesByProgram(title));
