@@ -1,24 +1,14 @@
 import axios from 'axios';
+import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 
 export const addNotesS = async (studentsNotesGrades) => {
-    try {
-        await axios.put(`${backend_url}/Bulletin/bulletins`, studentsNotesGrades, {withCredentials: true});
-        return { 
-            success: true
-        }
-    } catch (error) {
-        if (error.response) {
-            return {
-                success: false,
-                message: error.response.data[""]?.[0] || error.response.data.title
-            };
-        }
-
-        return { success: false, message: "Impossible de contacter le serveur." };
-    }
-}
+  try {
+    await axios.put(`${backend_url}/Bulletin/bulletins`, studentsNotesGrades, { withCredentials: true });
+    return { success: true };
+  } catch (error) { return fail(error); }
+};
 
 
 //READ

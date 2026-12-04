@@ -22,6 +22,8 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<BillCoursePrice> GetCoursesToDropOnBill(string permanentCode, string yearCourse, string sessionCourse, ICollection<int> coursesToDrop);
         ICollection<Bills> GetStudentBills(string permanentCode);
         Bills GetStudentSessionYearProgramBill(string permanentCode, string yearCourse, string sessionCourse, string programTitle);
+        Bills? FindBill(string sessionStudy, string yearStudy, string permanentCode);
+        void DeleteBill(Bills bill);
 
         /*UPDATE*/
         int UpdateBill(Bills bill);

@@ -2,9 +2,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
+using System.Security.Claims;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -13,21 +15,24 @@ namespace MyUAAcademiaB.Controllers
     public class ProgramController : ControllerBase
     {
         private readonly IProgramInterface _programInterface;
-        private readonly IUserProgramInterface _userProgramInterface;
         private readonly IMapper _mapper;
+        private readonly IUserProgramService _userProgramService;
+        private readonly IUserInterface _userInterface;
 
-        public ProgramController(IProgramInterface programInterface, IMapper mapper, IUserProgramInterface userProgramInterface)
+        public ProgramController(IProgramInterface programInterface, IMapper mapper, IUserProgramService userProgramService,
+            IUserInterface userInterface)
         {
             _programInterface = programInterface;
             _mapper = mapper;
-            _userProgramInterface = userProgramInterface;
+            _userProgramService = userProgramService;
+            _userInterface = userInterface;
         }
 
         /*CREATE*/
         [HttpPost("program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Programs>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateProgram([FromBody] ProgramDto programTocreate)
         {
             if (programTocreate == null) return BadRequest(ModelState);
@@ -57,21 +62,21 @@ namespace MyUAAcademiaB.Controllers
         /*READ*/
         [HttpGet("{permanentcode}")]
         [ProducesResponseType(200)]
-        [Authorize(Roles = "admin, director, professor, student")]
-        public IActionResult GetStudentPrograms(string permanentcode)
+        [ProducesResponseType(403)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Cashier)}")]
+        [Authorize(Policy = "ActiveStudent")]
+        public IActionResult GetStudentPrograms(string permanentCode)
         {
-            var programs1 = _userProgramInterface.GetStudentPrograms(permanentcode);
-            var programs2 = _programInterface.GetPrograms(programs1.Select(p => p.Title).ToList());
-            var programsMap = _mapper.Map<List<ProgramDto>>(programs2);
-            for (int i = 0; i < programsMap.Count; i++)
-            {
-                programsMap[i].IsEnrolled = programs1.FirstOrDefault(p => p.Title == programsMap[i].Title).IsEnrolled;
-                programsMap[i].HasFinished = programs1.FirstOrDefault(p => p.Title == programsMap[i].Title).HasFinished;
-            }
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
+            if (!_userInterface.StudentExists(permanentCode)) return NotFound();
+            //if (User.IsInRole(nameof(UserRole.Student)) &&
+            //    !string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), permanentcode,
+            //                   StringComparison.OrdinalIgnoreCase))
+            //    return Forbid();
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(programsMap);
+            return Ok(_userProgramService.BuildStudentPrograms(permanentCode));
         }
 
         [HttpGet("programs")]
@@ -88,7 +93,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("programs/{grade}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ProgramDto>))]
-        public IActionResult GetProgramsByGrade(string grade)
+        public IActionResult GetProgramsByGrade(Grade grade)
         {
             var programs = _programInterface.GetProgramsByGrade(grade);
             var programsMap = _mapper.Map<List<ProgramDto>>(programs);
@@ -97,6 +102,7 @@ namespace MyUAAcademiaB.Controllers
 
             return Ok(programsMap);
         }
+
 
         /*UPDATE*/
 

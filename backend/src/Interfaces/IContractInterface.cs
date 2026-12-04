@@ -6,8 +6,9 @@ namespace MyUAAcademiaB.Interfaces
 {
     public interface IContractInterface
     {
-        /*BOOL*/
+        int? NextContractSequence(string prefix);
 
+        /*BOOL*/
 
 
         //CREATE
@@ -17,6 +18,7 @@ namespace MyUAAcademiaB.Interfaces
 
         //READ
         ICollection<Contracts> GetContracts();
+        Contracts? GetContract(string code);
 
 
         //UPDATE

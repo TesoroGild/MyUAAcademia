@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
         cert: fs.readFileSync(path.resolve(__dirname, env.VITE_SSL_CERT_FILE)),
         key: fs.readFileSync(path.resolve(__dirname, env.VITE_SSL_KEY_FILE)),
       } : false,
-      port: parseInt(env.VITE_PORT),
+      port: Number(env.VITE_PORT) || 5173,
       host: true,
       proxy: {
         '/api': {

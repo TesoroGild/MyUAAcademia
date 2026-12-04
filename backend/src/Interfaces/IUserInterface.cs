@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Dto;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -8,12 +9,15 @@ namespace MyUAAcademiaB.Interfaces
         //bool
         bool StudentExists(string permanentCode);
         bool UserExistsV1(string permanentCode, string email);
+        // Courriel professionnel déjà attribué, chez les étudiants comme chez les employés
+        bool ProfessionalEmailExists(string email);
+        // Transaction de la requête : compte, candidatures et fichiers partagent le même DataContext
+        Task<IDbContextTransaction> BeginTransactionAsync();
 
         /*CREATE*/
         Users CreateStudent(Users student);
 
         /*READ*/
-        ICollection<Users> GetProfessors();
         ICollection<Users> GetStudents();
         ICollection<UserV3Dto> GetStudentsByCodes(ICollection<string> permanentCodes);
         ICollection<Users> GetStudentsV2();
@@ -24,8 +28,6 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Users> GetUsersByName(string userName);
 
         /*UPDATE*/
-        bool ActivateStudentAccount(ActivationRequest activationRequest);
-        bool ValidateUserAccount(ValidationRequest validationRequest);
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
         Users UpdateStudentProfile(SStudentEltToUpdate eltToUpdate);
 

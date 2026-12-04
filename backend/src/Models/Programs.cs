@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using MyUAAcademiaB.Enums;
+using System.Globalization;
 
 namespace MyUAAcademiaB.Models
 {
@@ -10,7 +11,7 @@ namespace MyUAAcademiaB.Models
 
         public string Descriptions { get; set; }
 
-        public string Grade { get; set; }
+        public Grade Grade { get; set; }
 
         public string Department { get; set; }
 

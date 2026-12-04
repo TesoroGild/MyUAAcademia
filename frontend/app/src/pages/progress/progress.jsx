@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { HiChevronDown, HiCheck, HiClock, HiAcademicCap } from "react-icons/hi";
 import { getProgramCoursesS, getStudentCoursesS } from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
+import { PROGRAM_STATUS } from "../../utils/programStatus.util";
 
 // ── Statut d'un cours ────────────────────────────────────────────────────────
 // "done"    = réussi (mention != E et != null)
@@ -99,7 +100,7 @@ const Progress = ({ user }) => {
         ]);
   
         if (progRes.success) {
-          const enrolled = progRes.programs.filter((p) => p.isEnrolled);
+          const enrolled = progRes.programs.filter((p) => p.status === PROGRAM_STATUS.Enrolled);
           setPrograms(enrolled);
           if (enrolled.length > 0) setSelectedProgram(enrolled[0]);
         }

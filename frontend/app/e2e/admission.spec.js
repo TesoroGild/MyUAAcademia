@@ -1,189 +1,137 @@
 import { test, expect } from '@playwright/test';
-import dotenv from 'dotenv'
 
-dotenv.config()
+// Tous les appels au back sont simulés : rien n'est créé en base, le test est stable en CI.
+const PROGRAM = {
+  title: 'Création littéraire',
+  programName: 'Création littéraire',
+  grade: 'Certificate', // enum envoyé par le back
+  descriptions: '',
+  department: '',
+  faculty: 'Arts',
+};
 
-let createdPermanentCode = null
+const REGISTERED = {
+  permanentCode: 'TEST15069501',
+  firstName: 'E2E',
+  lastName: 'Testeur',
+  personalEmail: 'e2e.testeur@test.com',
+};
 
-// test.describe('Flow Admission complet', () => {
+// Simule le back. Renvoie un objet qui garde le corps de la requête d'admission pour les vérifications.
+const mockBackend = async (page) => {
+  const captured = { admissionBody: null };
 
-//   const API_URL = window.APP_CONFIG?.API_URL || process.env.VITE_API_URL;
-//   // Cleanup après chaque test — supprime l'étudiant créé en BD
-//   test.afterEach(async ({ request }) => {
-//     if (createdPermanentCode) {
-//       await request.delete(`${API_URL}/User/delete/${createdPermanentCode}`)
-//       createdPermanentCode = null
-//     }
-//   })
+  await page.route('**/*', async (route) => {
+    const req = route.request();
+    const url = req.url();
 
-//   test('Accueil → programme → formulaire → vérification → paiement → confirmation', async ({ page }) => {
+    // Pas de session au chargement de l'app
+    if (url.includes('/Auth/reconnect')) {
+      return route.fulfill({ status: 401, contentType: 'application/json', body: '{}' });
+    }
+    // Programmes d'un niveau (page /programs/Certificate)
+    if (/\/Program\/programs\/Certificate$/.test(url)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([PROGRAM]) });
+    }
+    // Liste complète (sélecteur du formulaire)
+    if (/\/Program\/programs$/.test(url)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([PROGRAM]) });
+    }
+    // Création du compte (admission publique)
+    if (/\/User\/student$/.test(url) && req.method() === 'POST') {
+      captured.admissionBody = req.postData() ?? '';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(REGISTERED) });
+    }
+    return route.continue();
+  });
 
-//     // ── 1. Accueil → choisir Certificat ──────────────────────────────────────
-//     await page.goto('/')
-//     await page.click('text=Certificat')
-//     await expect(page).toHaveURL(/\/programs\/Certificat/)
+  return captured;
+};
 
-//     // ── 2. Programmes → cliquer Admission sur Création littéraire ────────────
-//     await page.click('text=Admission')
-//     await expect(page).toHaveURL(/\/admission/)
+const fillForm = async (page) => {
+  await page.fill('input[name="lastname"]', 'Testeur');
+  await page.fill('input[name="firstname"]', 'E2E');
+  await page.selectOption('select[name="sexe"]', 'F');
 
-//     // ── 3. Remplir le formulaire ──────────────────────────────────────────────
-//     await page.fill('input[name="lastname"]', 'Testeur')
-//     await page.fill('input[name="firstname"]', 'E2E')
-//     await page.selectOption('select[name="sexe"]', 'F')
-//     await page.click('#birthDay')
-//     await page.type('#birthDay', '15/06/1995')
-//     await page.keyboard.press('Escape')
-//     await expect(page.locator('#birthDay')).toHaveValue('15/06/1995')
-//     await page.fill('input[name="nationality"]', 'Japonnaise')
-//     await page.fill('input[name="personalEmail"]', 'e2e.testeur@test.com')
-//     await page.fill('input[name="phoneNumber"]', '5140202020')
-//     await page.fill('input[name="streetAddress"]', '1234 rue des Tests, Montréal, QC')
-//     await page.fill('#pwd', 'Secure1!')
-//     await page.fill('#confirmPwd', 'Secure1!')
+  // react-datepicker : on tape la date, puis Échap ferme le calendrier
+  const birthDay = page.getByPlaceholder('jj/mm/aaaa');
+  await birthDay.click();
+  await birthDay.fill('15/06/1995');
+  await page.keyboard.press('Escape');
 
-//     // ── 4. Soumettre le formulaire ────────────────────────────────────────────
-//     await page.click('button[type="submit"]:has-text("Continuer")')
-//     await expect(page).toHaveURL(/\/admission\/verify/)
+  await page.fill('input[name="nationality"]', 'Japonaise');
+  await page.fill('input[name="personalEmail"]', 'e2e.testeur@test.com');
+  // react-phone-number-input : champ de type tel, pays par défaut Canada
+  await page.locator('input[type="tel"]').fill('5145550123');
+  await page.fill('input[name="streetAddress"]', '1234 rue des Tests, Montréal, QC');
 
-//     // ── 5. Vérification → intercepter la réponse API pour récupérer le permanentCode
-//     const responsePromise = page.waitForResponse(
-//       res => res.url().includes('/api/User/students') && res.request().method() === 'POST'
-//     )
-
-//     await page.click('text=Confirmer et passer au paiement')
-//     const response = await responsePromise
-//     const body = await response.json()
-//     createdPermanentCode = body.permanentCode
-//     expect(createdPermanentCode).toBeTruthy()
-
-//     await expect(page).toHaveURL(/\/admission\/payment/)
-
-//     // ── 6. Paiement → autofill + soumettre ───────────────────────────────────
-//     await page.click('text=Remplissage auto')
-
-//     // On attend que les champs soient remplis
-//     await expect(page.locator('input[name="fullName"]')).not.toHaveValue('')
-
-//     await page.click('button[type="submit"]')
-
-//     // ── 7. Confirmation ───────────────────────────────────────────────────────
-//     await expect(page).toHaveURL(/\/admission\/bill/, { timeout: 15000 })
-//   })
-
-// })
-
+  await page.getByPlaceholder('Au moins 10 caractères').fill('Secure123!');
+  await page.getByPlaceholder('Répétez votre mot de passe').fill('Secure123!');
+};
 
 test.describe('Flow Admission complet', () => {
 
-  test.beforeEach(async ({ page }) => {
-    // Dans beforeEach — mock tous les appels backend
-    await page.route('**', route => {
-      const url = route.request().url()
-
-      // Programmes de la home
-      if (url.includes('/Program/programs') && !url.includes('/Certificat')) {
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([])  // liste vide suffit pour la home
-        })
-        return
-      }
-
-      // Programmes par grade
-      if (url.includes('/Program/programs/Certificat')) {
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([{
-            title: 'Création littéraire',
-            programName: 'Création littéraire',
-            grade: 'Certificat',
-            descriptions: '',
-            department: '',
-            faculty: '',
-            employeeCode: '',
-            isEnrolled: false,
-            hasFinished: false
-          }])
-        })
-        return
-      }
-
-      // Création étudiant
-      if (url.includes('/User/students')) {
-        createdPermanentCode = 'TEST' + Date.now()
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            permanentCode: createdPermanentCode,
-            firstName: 'E2E',
-            lastName: 'Testeur',
-            personalEmail: 'e2e.testeur@test.com',
-          })
-        })
-        return
-      }
-
-      // Paiement
-      // if (url.includes('/Payment')) {
-      //   route.fulfill({
-      //     status: 200,
-      //     contentType: 'application/json',
-      //     body: JSON.stringify({ success: true })
-      //   })
-      //   return
-      // }
-
-      // Tout autre appel backend — laisser passer
-      route.continue()
-    })
-  })
-
-  // Plus besoin de afterEach cleanup — rien n'est créé en BD
   test('Accueil → programme → formulaire → vérification → paiement → confirmation', async ({ page }) => {
-    // ── 1. Accueil → Certificat ───────────────────────────────────────────
-    await page.goto('/')
-    await page.click('text=Certificat')
-    await expect(page).toHaveURL(/\/programs\/Certificat/)
+    const captured = await mockBackend(page);
 
-    // ── 2. Cliquer Admission ──────────────────────────────────────────────
-    await page.click('text=Admission')
-    await expect(page).toHaveURL(/\/admission/)
+    // 1. Accueil → Certificat (l'URL contient l'enum, pas le libellé)
+    await page.goto('/');
+    await page.getByText('Certificat').first().click();
+    await expect(page).toHaveURL(/\/programs\/Certificate/);
 
-    // ── 3. Remplir le formulaire ──────────────────────────────────────────
-    await page.waitForLoadState('networkidle'); 
-    await page.fill('input[name="lastname"]', 'Testeur')
-    await page.fill('input[name="firstname"]', 'E2E')
-    await page.selectOption('select[name="sexe"]', 'F')
-    await page.click('#birthDay')
-    await page.type('#birthDay', '15/06/1995')
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#birthDay')).toHaveValue('15/06/1995')
-    await page.fill('input[name="nationality"]', 'Japonnaise')
-    await page.fill('input[name="personalEmail"]', 'e2e.testeur@test.com')
-    await page.fill('input[name="phoneNumber"]', '5140202020')
-    await page.fill('input[name="streetAddress"]', '1234 rue des Tests, Montréal, QC')
-    await page.fill('#pwd', 'Secure1!')
-    await page.fill('#confirmPwd', 'Secure1!')
+    // 2. Admission depuis la page du niveau
+    await page.getByText('Admission').first().click();
+    await expect(page).toHaveURL(/\/admission/);
 
-    // ── 4. Soumettre ──────────────────────────────────────────────────────
-    await page.click('button[type="submit"]:has-text("Continuer")')
-    await expect(page).toHaveURL(/\/admission\/verify/)
+    // 3. Formulaire
+    await fillForm(page);
+    await page.getByRole('button', { name: /continuer/i }).click();
+    await expect(page).toHaveURL(/\/admission\/verify/);
 
-    // ── 5. Vérification ───────────────────────────────────────────────────
-    await page.click('text=Confirmer et passer au paiement')
-    await expect(page).toHaveURL(/\/admission\/payment/)
+    // 4. Vérification : un programme → frais de 120 $
+    await expect(page.getByText('Frais de dossier : 120 $ (1 × 120 $)')).toBeVisible();
+    await page.getByRole('button', { name: /confirmer et passer au paiement/i }).click();
+    await expect(page).toHaveURL(/\/admission\/payment/);
 
-    // ── 6. Paiement ───────────────────────────────────────────────────────
-    await page.click('text=Remplissage auto')
-    await expect(page.locator('input[name="fullName"]')).not.toHaveValue('')
-    await page.click('button[type="submit"]')
+    // Contrat avec le back : le mot de passe part dans le champ « password »
+    expect(captured.admissionBody).toContain('name="password"');
+    expect(captured.admissionBody).toContain('name="programTitle"');
+    expect(captured.admissionBody).toContain('+15145550123');
 
-    // ── 7. Confirmation ───────────────────────────────────────────────────
-    await expect(page).toHaveURL(/\/admission\/bill/, { timeout: 15000 })
-  })
+    // 5. Paiement simulé
+    await page.getByText('Remplissage auto').click();
+    await page.getByRole('button', { name: /payer/i }).click();
 
-})
+    // 6. Confirmation : code permanent et reçu
+    await expect(page).toHaveURL(/\/admission\/bill/, { timeout: 15000 });
+    await expect(page.getByText(REGISTERED.permanentCode)).toBeVisible();
+    await expect(page.getByText('Reçu de paiement')).toBeVisible();
+  });
+
+  test('Sans programme : compte créé gratuitement, sans étape de paiement', async ({ page }) => {
+    const captured = await mockBackend(page);
+
+    await page.goto('/admission');
+    await fillForm(page);
+    await page.getByRole('button', { name: /continuer/i }).click();
+    await expect(page).toHaveURL(/\/admission\/verify/);
+
+    await expect(page.getByText('Frais de dossier : 0 $')).toBeVisible();
+    await page.getByRole('button', { name: /créer mon compte/i }).click();
+
+    // On saute directement à la confirmation
+    await expect(page).toHaveURL(/\/admission\/bill/);
+    await expect(page.getByText('Compte créé avec succès')).toBeVisible();
+    await expect(page.getByText(REGISTERED.permanentCode)).toBeVisible();
+    await expect(page.getByText('Reçu de paiement')).toHaveCount(0);
+
+    // Aucun programme envoyé au back
+    expect(captured.admissionBody).not.toContain('name="programTitle"');
+
+    // « Me connecter » pré-remplit le code permanent
+    await page.getByRole('button', { name: /me connecter/i }).click();
+    await expect(page).toHaveURL(/\/login\/user/);
+    await expect(page.locator('#code')).toHaveValue(REGISTERED.permanentCode);
+  });
+
+});

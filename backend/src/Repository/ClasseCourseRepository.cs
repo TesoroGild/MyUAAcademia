@@ -30,6 +30,12 @@ namespace MyUAAcademiaB.Repository
             return classesCourses;
         }
 
+        public int AddClassesCourses(IEnumerable<ClassesCourses> classesCourses)
+        {
+            _context.ClassesCourses.AddRange(classesCourses);
+            return _context.SaveChanges();
+        }
+
 
         /*READ*/
         public ICollection<ClassesCourses> GetClasseCourse()
@@ -40,8 +46,8 @@ namespace MyUAAcademiaB.Repository
         public ICollection<ClassesCourses> GetClasseCoursesByProgram(string title)
         {
             return _context.ClassesCourses
-                .Include(cc => cc.Course) // On charge les données de la table Course
-                .Where(cc => cc.Course.ProgramTitle == title) // On filtre sur la propriété du cours
+                .Include(cc => cc.Course)
+                .Where(cc => cc.Course.ProgramTitle == title)
                 .OrderBy(cc => cc.YearCourse)
                 .ToList();
         }
@@ -59,24 +65,10 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session)
+        public ICollection<ClassesCourses> GetClasseCourseByProgramSession(ICollection<string> coursesSigle, string session, string year)
         {
-            return _context.ClassesCourses.Where(cc => coursesSigle.Contains(cc.CourseSigle) && cc.SessionCourse == session)
+            return _context.ClassesCourses.Where(cc => coursesSigle.Contains(cc.CourseSigle) && cc.SessionCourse == session && cc.YearCourse == year)
                 .OrderBy(cc => cc.CourseSigle).ToList();
-        }
-
-        public ICollection<ClassesCourses> GetClasseCourseBySessions(SessionsAvailables sessionsAvailables)
-        {
-            var query = _context.ClassesCourses.AsQueryable();
-
-            if (!sessionsAvailables.Winter)
-                query = query.Where(cc => cc.SessionCourse != "Hiver");
-            if (!sessionsAvailables.Summer)
-                query = query.Where(cc => cc.SessionCourse != "Été");
-            if (!sessionsAvailables.Autumn)
-                query = query.Where(cc => cc.SessionCourse != "Automne");
-
-            return query.OrderBy(cc => cc.SessionCourse).ToList();
         }
 
         public async Task<ICollection<ClasseCoursesProgramDto>> GetProfessorCourses(string profCode)
@@ -99,15 +91,6 @@ namespace MyUAAcademiaB.Repository
                     Grade = cc.Course.Program.Grade
                 })
                 .ToListAsync();
-        }
-
-        public ICollection<ClassesCourses> GetProgramsSessionCourses(ICollection<ClassesCourses> classesCourses, IEnumerable<string> titles)
-        {
-            return classesCourses
-                .Where(cc => _context.Courses
-                    .Any(c => c.Sigle == cc.CourseSigle && titles.Contains(c.ProgramTitle))
-                )
-                .ToList();
         }
 
         public ICollection<Courses> GetSessionCourses(string sessionStudy, string yearStudy, IEnumerable<string> classeCourseId)
@@ -137,6 +120,43 @@ namespace MyUAAcademiaB.Repository
                 .Select(cc => cc.CourseSigle)
                 .ToList();
         }
+
+        public ICollection<ClassesCourses> GetClassesCourses(IEnumerable<int> ids)
+        {
+            var list = ids.Distinct().ToList();
+            return _context.ClassesCourses.Include(cc => cc.Course).Where(cc => list.Contains(cc.Id)).ToList();
+        }
+
+        public ICollection<ClasseCoursesName> GetAvailableClassesCourses(string sessionCourse, string yearCourse, IEnumerable<string> programTitles)
+        {
+            var titles = programTitles.ToList();
+            return _context.ClassesCourses
+                .Where(cc => cc.SessionCourse == sessionCourse
+                    && cc.YearCourse == yearCourse
+                    && titles.Contains(cc.Course.ProgramTitle))
+                .OrderBy(cc => cc.CourseSigle)
+                .Select(cc => new ClasseCoursesName
+                {
+                    Id = cc.Id,
+                    Sigle = cc.CourseSigle,
+                    FullName = cc.Course.FullName,
+                    Credits = cc.Course.Credits,
+                    ClasseName = cc.ClasseName,
+                    ProgramTitle = cc.Course.ProgramTitle,
+                    Jours = cc.Jours,
+                    StartTime = cc.StartTime,
+                    EndTime = cc.EndTime,
+                    SessionCourse = cc.SessionCourse,
+                    YearCourse = cc.YearCourse
+                })
+                .ToList();
+        }
+
+        public ICollection<ClassesCourses> GetSessionClassesCourses(string sessionCourse, string yearCourse) =>
+            _context.ClassesCourses.AsNoTracking()
+                .Where(cc => cc.SessionCourse == sessionCourse && cc.YearCourse == yearCourse)
+                .OrderBy(cc => cc.Id)
+                .ToList();
 
 
         /*UPDATE*/

@@ -2,9 +2,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using MyUAAcademiaB.Services;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -25,7 +25,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("courses")]
         [ProducesResponseType(200, Type = typeof(Courses))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateCourse([FromBody] CourseDto courseTocreate)
         {
             if (courseTocreate == null) return BadRequest(ModelState);
@@ -91,6 +91,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("courses/program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<CourseDto>))]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetProgramCourses([FromBody] ProgramSelectionDto programsTitlesJson)
         {
             var programsTitles = programsTitlesJson.ProgramsTitles;
@@ -157,6 +158,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("student-session-courses")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<CoursePriceDto>))]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetSessionCoursePrice(UserSessionInfos userSessionInfos)
         {
             if (userSessionInfos == null) return BadRequest(ModelState);

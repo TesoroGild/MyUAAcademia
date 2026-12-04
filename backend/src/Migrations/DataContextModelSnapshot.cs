@@ -17,7 +17,7 @@ namespace MyUAAcademiaB.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.14")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -256,6 +256,11 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("faculty");
 
+                    b.Property<string>("GrantedRole")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("granted_role");
+
                     b.Property<string>("JobTitle")
                         .IsRequired()
                         .HasColumnType("text")
@@ -362,32 +367,36 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("date")
                         .HasColumnName("birth_day");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
                     b.Property<string>("CreatedByCode")
                         .HasColumnType("text")
                         .HasColumnName("created_by_code");
-
-                    b.Property<string>("EmpStatus")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("emp_status");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("first_name");
 
-                    b.Property<int>("IsActivated")
-                        .HasColumnType("integer")
-                        .HasColumnName("is_activated");
-
-                    b.Property<bool>("IsValidated")
+                    b.Property<bool>("IsDemo")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_validated");
+                        .HasColumnName("is_demo");
+
+                    b.Property<bool>("IsSuspended")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_suspended");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("last_name");
+
+                    b.Property<string>("LegalStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("legal_status");
 
                     b.Property<int?>("Nas")
                         .HasColumnType("integer")
@@ -432,10 +441,6 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("user_role");
 
-                    b.Property<string>("UserStatus")
-                        .HasColumnType("text")
-                        .HasColumnName("user_status");
-
                     b.HasKey("Code")
                         .HasName("pk_employees");
 
@@ -455,9 +460,14 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("contract_code");
 
-                    b.Property<bool>("IsContractOver")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_contract_over");
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<string>("AssignedByCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("assigned_by_code");
 
                     b.Property<DateOnly?>("RealEndDate")
                         .HasColumnType("date")
@@ -475,13 +485,11 @@ namespace MyUAAcademiaB.Migrations
                     b.HasKey("EmpCode", "ContractCode")
                         .HasName("pk_employees_contracts");
 
+                    b.HasIndex("AssignedByCode")
+                        .HasDatabaseName("ix_employees_contracts_assigned_by_code");
+
                     b.HasIndex("ContractCode")
                         .HasDatabaseName("ix_employees_contracts_contract_code");
-
-                    b.HasIndex("EmpCode")
-                        .IsUnique()
-                        .HasDatabaseName("ix_employees_contracts_emp_code")
-                        .HasFilter("\"is_contract_over\" = false");
 
                     b.ToTable("employees_contracts", (string)null);
                 });
@@ -580,6 +588,18 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("c_course_id");
 
+                    b.Property<DateTime?>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at");
+
+                    b.Property<string>("EnrolledByCode")
+                        .HasColumnType("text")
+                        .HasColumnName("enrolled_by_code");
+
+                    b.Property<bool>("IsLateRegistration")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_late_registration");
+
                     b.Property<string>("PermanentCode")
                         .IsRequired()
                         .HasColumnType("text")
@@ -607,8 +627,16 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("title");
 
-                    b.Property<DateTime?>("EndDateEstimate")
+                    b.Property<DateTime>("AppliedAt")
                         .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<string>("AppliedByCode")
+                        .HasColumnType("text")
+                        .HasColumnName("applied_by_code");
+
+                    b.Property<DateOnly?>("EndDateEstimate")
+                        .HasColumnType("date")
                         .HasColumnName("end_date_estimate");
 
                     b.Property<DateTime?>("EnrollmentDate")
@@ -619,13 +647,30 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("has_finished");
 
-                    b.Property<bool>("IsEnrolled")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_enrolled");
-
-                    b.Property<DateTime?>("RealEndDate")
-                        .HasColumnType("timestamp with time zone")
+                    b.Property<DateOnly?>("RealEndDate")
+                        .HasColumnType("date")
                         .HasColumnName("real_end_date");
+
+                    b.Property<string>("RefusalReason")
+                        .HasColumnType("text")
+                        .HasColumnName("refusal_reason");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("ReviewedByCode")
+                        .HasColumnType("text")
+                        .HasColumnName("reviewed_by_code");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
 
                     b.HasKey("PermanentCode", "Title")
                         .HasName("pk_user_program_enrollments");
@@ -633,7 +678,12 @@ namespace MyUAAcademiaB.Migrations
                     b.HasIndex("Title")
                         .HasDatabaseName("ix_user_program_enrollments_title");
 
-                    b.ToTable("user_program_enrollments", (string)null);
+                    b.ToTable("user_program_enrollments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_enrollment_response_after_review", "responded_at IS NULL OR reviewed_at IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_enrollment_review_pair", "(reviewed_at IS NULL) = (reviewed_by_code IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("MyUAAcademiaB.Models.Users", b =>
@@ -655,18 +705,19 @@ namespace MyUAAcademiaB.Migrations
                         .HasColumnType("text")
                         .HasColumnName("first_name");
 
-                    b.Property<int>("IsActivated")
-                        .HasColumnType("integer")
-                        .HasColumnName("is_activated");
-
-                    b.Property<bool>("IsValidated")
+                    b.Property<bool>("IsDemo")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_validated");
+                        .HasColumnName("is_demo");
 
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("last_name");
+
+                    b.Property<string>("LegalStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("legal_status");
 
                     b.Property<int?>("Nas")
                         .HasColumnType("integer")
@@ -710,10 +761,6 @@ namespace MyUAAcademiaB.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("user_role");
-
-                    b.Property<string>("UserStatus")
-                        .HasColumnType("text")
-                        .HasColumnName("user_status");
 
                     b.HasKey("PermanentCode")
                         .HasName("pk_users");
@@ -848,6 +895,13 @@ namespace MyUAAcademiaB.Migrations
 
             modelBuilder.Entity("MyUAAcademiaB.Models.EmployeesContracts", b =>
                 {
+                    b.HasOne("MyUAAcademiaB.Models.Employees", "AssignedBy")
+                        .WithMany()
+                        .HasForeignKey("AssignedByCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employees_contracts_employees_assigned_by_code");
+
                     b.HasOne("MyUAAcademiaB.Models.Contracts", "Contract")
                         .WithMany("EmployeesContracts")
                         .HasForeignKey("ContractCode")
@@ -861,6 +915,8 @@ namespace MyUAAcademiaB.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employees_contracts_employees_emp_code");
+
+                    b.Navigation("AssignedBy");
 
                     b.Navigation("Contract");
 

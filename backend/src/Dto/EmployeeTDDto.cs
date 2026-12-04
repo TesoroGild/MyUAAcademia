@@ -1,4 +1,7 @@
-﻿namespace MyUAAcademiaB.Dto
+﻿using MyUAAcademiaB.Enums;
+using System.ComponentModel.DataAnnotations;
+
+namespace MyUAAcademiaB.Dto
 {
     public class EmployeeTDDto
     {
@@ -7,15 +10,23 @@
         public string Contracts { get; set; }
         public string DateOfTakingOffice { get; set; }
         public string Department { get; set; }
-        public string IsActivated { get; set; }
+        [RegularExpression(@"^\+[1-9]\d{6,14}$", ErrorMessage = "Numéro de téléphone invalide (format international, ex. +15145550123).")]
         public string? PhoneNumber { get; set; }
         public string ProfessionalEmail { get; set; }
         public string Faculty { get; set; }
         public string FirstName { get; set; }
         public string Job { get; set; }
         public string LastName { get; set; }
-        public string UserRole { get; set; }
+        public UserRole UserRole { get; set; }
         public char Sexe { get; set; }
-        public string UserStatus { get; set; }
+        public LegalStatus UserStatus { get; set; }
+        public string? Nationality { get; set; }
+        public string? PersonalEmail { get; set; }
+        public string? StreetAddress { get; set; }
+
+        // État (spec « accès des employés », §4)
+        public bool IsSuspended { get; set; }
+        public bool IsOnDuty { get; set; }    // en poste : un contrat en cours, sans la grâce (l'admin : toujours)
+        public bool HasAccess { get; set; }   // règle complète de connexion : pas suspendu, et admin ou contrat en cours (grâce comprise)
     }
 }

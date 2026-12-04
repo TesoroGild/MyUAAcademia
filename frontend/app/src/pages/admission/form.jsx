@@ -1,20 +1,25 @@
 import logo2 from "../../assets/img/UA_Logo2.jpg";
 import { HiOutlineArrowLeft, HiOutlineArrowRight, HiEye, HiEyeOff, HiCheck, HiExclamation } from "react-icons/hi";
-import { FileInput, Label } from "flowbite-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
+import Select from "react-select";
 import { getProgramsS } from "../../services/program.service";
-import SelectModule from "react-select";
+import { PASSWORD_RULES, MIN_PASSWORD_LENGTH, allPasswordRulesPassed, getPasswordStrength } from "../../utils/password.util";
+import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
+import { gradeLabel } from "../../utils/grades.utill";
+import { FileInput, Label } from "flowbite-react";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
-import { RULES, getStrength } from "../../utils/password.util";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
+import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../utils/birthDate.util";
 
-const Select = SelectModule.default || SelectModule;
 const DatePicker = DatePickerModule.default || DatePickerModule;
-
+const MAX_PROGRAMS = 3;
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
+const ALLOWED = ["application/pdf", "image/jpeg", "image/png"];
 
 const Field = ({ label, error, hint, required, children }) => (
   <div className="flex flex-col gap-1.5">
@@ -49,7 +54,7 @@ const AdmissionForm = () => {
   const [showConfirm, setShowConfirm] = useState(false);
   const [fileAlert, setFileAlert]   = useState(null);
 
-  const { register, control, handleSubmit, formState: { errors } } = useForm({
+  const { register, control, handleSubmit, watch, formState: { errors } } = useForm({
     defaultValues: {
       birthDay: "", firstname: "", identityProof: null,
       lastname: "", nas: "", nationality: "",
@@ -60,24 +65,31 @@ const AdmissionForm = () => {
   });
 
   useEffect(() => {
-    getProgramsS().then(setPrograms).catch(console.error);
+    getProgramsS().then((res) => setPrograms(Array.isArray(res) ? res : []));
   }, []);
 
   const programOptions = programs.map((p) => ({
     value: p.title,
-    label: `${p.title} | ${p.grade} : ${p.programName}`,
+    label: `${p.title} | ${gradeLabel(p.grade)} : ${p.programName}`,
   }));
 
+  const selectedCount = (watch("programTitle") ?? []).length;
   const pwdMatch   = pwd !== "" && pwd === confirmPwd;
-  const allRules   = RULES.every((r) => r.test(pwd));
-  const strength   = pwd ? getStrength(pwd) : null;
+  const allRules   = allPasswordRulesPassed(pwd);
+  const strength   = pwd ? getPasswordStrength(pwd) : null;
 
   const validateFile = (e) => {
     const file = e.target.files?.[0];
-    if (file && file.size > 2 * 1024 * 1024) {
-      setFileAlert(`"${file.name}" dépasse 2 Mo. Veuillez choisir un fichier plus petit.`);
+    if (file && file.size > 5* 1024 * 1024) {
+      setFileAlert(`"${file.name}" dépasse 5 Mo. Veuillez choisir un fichier plus petit.`);
       e.target.value = "";
       setTimeout(() => setFileAlert(null), 5000);
+    }
+    if (file && !ALLOWED.includes(file.type)) {
+      setFileAlert(`"${file.name}" : seuls les PDF, JPG et PNG sont acceptés.`);
+      e.target.value = "";
+      setTimeout(() => setFileAlert(null), 5000);
+      return;
     }
   };
 
@@ -113,91 +125,110 @@ const AdmissionForm = () => {
 
         {/* ── Identité ── */}
         <Section title="Identité">
-          <Field label="Nom" name="lastname" required error={errors.lastname?.message}>
-            <input id="lastname" type="text" placeholder="Dupont" className={inputCls}
+          <Field label="Nom" required error={errors.lastname?.message}>
+            <input type="text" placeholder="Dupont" className={inputCls}
               {...register("lastname", { required: "Le nom est requis." })}/>
           </Field>
-          <Field label="Prénom" name="firstname" required error={errors.firstname?.message}>
-            <input id="firstname" type="text" placeholder="Marie" className={inputCls}
+          <Field label="Prénom" required error={errors.firstname?.message}>
+            <input type="text" placeholder="Marie" className={inputCls}
               {...register("firstname", { required: "Le prénom est requis." })}/>
           </Field>
-          <Field label="Sexe" name="sexe" required error={errors.sexe?.message}>
-            <select id="sexe" className={inputCls} {...register("sexe", { required: "Le sexe est requis." })}>
+          <Field label="Sexe" required error={errors.sexe?.message}>
+            <select className={inputCls} {...register("sexe", { required: "Le sexe est requis." })}>
               <option value="" disabled>Sélectionner</option>
               <option value="M">Masculin</option>
               <option value="F">Féminin</option>
               <option value="O">Autre</option>
             </select>
           </Field>
-          <Field label="Date de naissance" name="birthDay" required error={errors.birthDay?.message}>
+          <Field label="Date de naissance" required error={errors.birthDay?.message}>
             <Controller name="birthDay" control={control}
-              rules={{ required: "La date de naissance est requise." }}
+              rules={{ required: "La date de naissance est requise.", validate: (v) => validateBirthDate(v, "student") }}
               render={({ field }) => (
                 <DatePicker
-                    locale={fr}
-                    dateFormat="dd/MM/yyyy"
-                    selected={field.value ? new Date(field.value) : null}
-                    onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
-                    placeholderText="jj/mm/aaaa"
-                    showYearDropdown
-                    scrollableYearDropdown
-                    yearDropdownItemNumber={80}
-                    maxDate={new Date()}
-                    className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
-                    popperPlacement="bottom-start"
-                    popperProps={{ strategy: "fixed" }} id="birthDay"
+                  locale={fr}
+                  dateFormat="dd/MM/yyyy"
+                  selected={fromIsoDate(field.value)}
+                  onChange={(date) => field.onChange(toIsoDate(date))}
+                  placeholderText="jj/mm/aaaa"
+                  showYearDropdown
+                  scrollableYearDropdown
+                  yearDropdownItemNumber={100}
+                  {...birthDateBounds("student")}
+                  className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
+                  popperPlacement="bottom-start"
+                  popperProps={{ strategy: "fixed" }}
                 />
               )}
             />
           </Field>
-          <Field label="Nationalité" name="nationality" required error={errors.nationality?.message}>
-            <input type="text" id="nationality" placeholder="Canadienne" className={inputCls}
+          <Field label="Nationalité" required error={errors.nationality?.message}>
+            <input type="text" placeholder="Canadienne" className={inputCls}
               {...register("nationality", { required: "La nationalité est requise." })}/>
           </Field>
-          <Field label="NAS" name="nas" hint="Optionnel — 9 chiffres">
-            <input type="text" id="nas" maxLength={9} placeholder="123456789" className={inputCls}
+          <Field label="NAS" hint="Optionnel — 9 chiffres">
+            <input type="text" maxLength={9} placeholder="123456789" className={inputCls}
               {...register("nas")}/>
           </Field>
         </Section>
 
         {/* ── Coordonnées ── */}
         <Section title="Coordonnées">
-          <Field label="Email" name="personalEmail" required error={errors.personalEmail?.message}>
-            <input type="email" id="personalEmail" placeholder="marie.dupont@email.com" className={inputCls}
+          <Field label="Email" required error={errors.personalEmail?.message}>
+            <input type="email" placeholder="marie.dupont@email.com" className={inputCls}
               {...register("personalEmail", { required: "L'email est requis." })}/>
           </Field>
-          <Field label="Téléphone" name="phoneNumber" required error={errors.phoneNumber?.message}>
-            <input type="text" id="phoneNumber" placeholder="(514) 000-0000" className={inputCls}
-              {...register("phoneNumber", { required: "Le téléphone est requis." })}/>
+          <Field label="Téléphone" required error={errors.phoneNumber?.message}>
+            <Controller name="phoneNumber" control={control}
+              rules={{
+                required: "Le téléphone est requis.",
+                validate: (v) => isValidPhoneNumber(v ?? "") || "Numéro invalide.",
+              }}
+              render={({ field }) => (
+                <PhoneInput defaultCountry="CA" international={false}
+                  value={field.value || undefined} onChange={field.onChange}
+                  numberInputProps={{ className: inputCls }} />
+              )}
+            />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Adresse" name="streetAddress" required error={errors.streetAddress?.message}>
-              <input type="text" id="streetAddress" placeholder="1234 rue des Érables, Montréal, QC" className={inputCls}
+            <Field label="Adresse" required error={errors.streetAddress?.message}>
+              <input type="text" placeholder="1234 rue des Érables, Montréal, QC" className={inputCls}
                 {...register("streetAddress", { required: "L'adresse est requise." })}/>
             </Field>
           </div>
         </Section>
 
         {/* ── Programme ── */}
-        <div className="bg-white border border-slate-200 rounded-xl">
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <p className="text-sm font-semibold text-slate-900">Programme</p>
-            <p className="text-xs text-slate-400 mt-0.5">Maximum 2 programmes sélectionnables</p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Facultatif — maximum {MAX_PROGRAMS} programmes · {APPLICATION_FEE} $ de frais de dossier par programme
+            </p>
           </div>
           <div className="p-6">
             <Controller name="programTitle" control={control}
               render={({ field }) => (
                 <Select {...field} options={programOptions} isMulti
                   placeholder="Rechercher et sélectionner un programme..."
-                  onChange={(selected) => { if (selected.length <= 2) field.onChange(selected); }}
+                  onChange={(selected) => { if (selected.length <= MAX_PROGRAMS) field.onChange(selected); }}
                   classNamePrefix="select"
+                  menuPortalTarget={document.body}
+                  menuPosition="fixed"
                   styles={{
                     control: (base) => ({ ...base, borderColor: "#cbd5e1", borderRadius: "0.5rem", fontSize: "0.875rem", minHeight: "42px" }),
-                    menu:    (base) => ({ ...base, fontSize: "0.875rem", zIndex: 9999 }),
+                    menu:    (base) => ({ ...base, fontSize: "0.875rem" }),
+                    menuPortal: (base) => ({ ...base, zIndex: 60 }),
                   }}
                 />
               )}
             />
+            <p className="text-xs text-slate-500 mt-3">
+              {selectedCount === 0
+                ? "Aucun programme : créer le compte est gratuit, vous pourrez postuler plus tard."
+                : `Total des frais de dossier : ${applicationTotal(selectedCount)} $ (${selectedCount} × ${APPLICATION_FEE} $)`}
+            </p>
           </div>
         </div>
 
@@ -205,7 +236,7 @@ const AdmissionForm = () => {
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <p className="text-sm font-semibold text-slate-900">Accès au compte</p>
-            <p className="text-xs text-slate-400 mt-0.5">Ce mot de passe vous servira à vous connecter une fois votre dossier validé</p>
+            <p className="text-xs text-slate-400 mt-0.5">Vous vous connecterez avec votre code permanent (donné à la fin) et ce mot de passe</p>
           </div>
           <div className="p-6 grid sm:grid-cols-2 gap-5">
             {/* Nouveau mdp */}
@@ -214,10 +245,9 @@ const AdmissionForm = () => {
                 Mot de passe <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input type={showPwd ? "text" : "password"}
-                  id="pwd" value={pwd}
+                <input type={showPwd ? "text" : "password"} value={pwd}
                   onChange={(e) => setPwd(e.target.value)}
-                  placeholder="Choisissez un mot de passe sécurisé"
+                  placeholder={`Au moins ${MIN_PASSWORD_LENGTH} caractères`}
                   className={`${inputCls} pr-10`} required/>
                 <button type="button" onClick={() => setShowPwd(!showPwd)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
@@ -234,7 +264,7 @@ const AdmissionForm = () => {
                     <div className={`h-1.5 rounded-full transition-all ${strength.color} ${strength.width}`}/>
                   </div>
                   <div className="flex flex-col gap-1">
-                    {RULES.map((r) => {
+                    {PASSWORD_RULES.map((r) => {
                       const ok = r.test(pwd);
                       return (
                         <div key={r.id} className={`flex items-center gap-1.5 text-xs ${ok ? "text-green-700" : "text-slate-400"}`}>
@@ -255,7 +285,6 @@ const AdmissionForm = () => {
               </label>
               <div className="relative">
                 <input type={showConfirm ? "text" : "password"} value={confirmPwd}
-                  id="confirmPwd"
                   onChange={(e) => setConfirmPwd(e.target.value)}
                   placeholder="Répétez votre mot de passe"
                   className={`${inputCls} pr-10 ${
@@ -277,7 +306,7 @@ const AdmissionForm = () => {
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <p className="text-sm font-semibold text-slate-900">Documents</p>
-            <p className="text-xs text-slate-400 mt-0.5">Fichiers acceptés — max 2 Mo chacun</p>
+            <p className="text-xs text-slate-400 mt-0.5">Fichiers acceptés — max 5 Mo chacun</p>
           </div>
           <div className="p-6 flex flex-col gap-4">
             {[
@@ -287,7 +316,7 @@ const AdmissionForm = () => {
             ].map(({ id, label, name, multiple }) => (
               <div key={id} className="flex flex-col gap-1.5">
                 <Label htmlFor={id} className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</Label>
-                <FileInput id={id} multiple={multiple}
+                <FileInput id={id} multiple={multiple} accept=".pdf,.jpg,.jpeg,.png"
                   {...register(name, { onChange: validateFile })}
                 />
               </div>

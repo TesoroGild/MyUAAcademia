@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Dto
 {
@@ -7,7 +8,7 @@ namespace MyUAAcademiaB.Dto
         public string PermanentCode { get; set; }
 
         public double Grade { get; set; }
-        public string? Mention { get; set; }
+        public Mention? Mention { get; set; }
 
         public string Sigle { get; set; }
     }

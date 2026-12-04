@@ -5,6 +5,7 @@ import { useLocation } from "react-router-dom";
 import { HiChevronDown, HiAcademicCap, HiInformationCircle, HiX } from "react-icons/hi";
 import { getStudentBulletinS } from "../../services/bulletin.service";
 import { getStudentProgramsS } from "../../services/program.service";
+import { PROGRAM_STATUS } from "../../utils/programStatus.util";
 
 // ── Table des mentions ────────────────────────────────────────────────────────
 const MENTIONS = [
@@ -170,7 +171,7 @@ const Bulletin = ({ user }) => {
         // Récupère les programmes inscrits
         const progRes = await getStudentProgramsS(userCode);
         if (progRes.success) {
-          const enrolled = progRes.programs.filter((p) => p.isEnrolled).map((p) => p.title);
+          const enrolled = progRes.programs.filter((p) => p.status === PROGRAM_STATUS.Enrolled).map((p) => p.title);
           setPrograms(enrolled);
           if (enrolled.length > 0) {
             setSelectedProgram(enrolled[0]);

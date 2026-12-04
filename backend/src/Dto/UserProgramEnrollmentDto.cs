@@ -8,10 +8,6 @@ namespace MyUAAcademiaB.Dto
 
         public string Title { get; set; }
 
-        public DateOnly? EnrollmentDate { get; set; }
-
         public DateOnly? EndDateEstimate { get; set; }
-
-        public DateOnly? RealEndDate { get; set; }
     }
 }

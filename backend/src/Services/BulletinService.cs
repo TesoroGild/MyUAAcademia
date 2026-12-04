@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -38,21 +39,21 @@ namespace MyUAAcademiaB.Services
 
         }
 
-        public string SetMention(double grade)
+        public Mention SetMention(double grade)
         {
-            if (grade >= 95) return "A+";
-            if (grade >= 90) return "A";
-            if (grade >= 85) return "A-";
-            if (grade >= 82) return "B+";
-            if (grade >= 78) return "B";
-            if (grade >= 75) return "B-";
-            if (grade >= 72) return "C+";
-            if (grade >= 68) return "C";
-            if (grade >= 65) return "C-";
-            if (grade >= 62) return "D+";
-            if (grade >= 60) return "D";
-            if (grade >= 50) return "D-";
-            return "E";
+            if (grade >= 95) return Mention.APlus;
+            if (grade >= 90) return Mention.A;
+            if (grade >= 85) return Mention.AMinus;
+            if (grade >= 82) return Mention.BPlus;
+            if (grade >= 78) return Mention.B;
+            if (grade >= 75) return Mention.BMinus;
+            if (grade >= 72) return Mention.CPlus;
+            if (grade >= 68) return Mention.C;
+            if (grade >= 65) return Mention.CMinus;
+            if (grade >= 62) return Mention.DPlus;
+            if (grade >= 60) return Mention.D;
+            if (grade >= 50) return Mention.DMinus;
+            return Mention.E;
         }
     }
 }

@@ -116,3 +116,44 @@ describe('ProtectedRoute — Utilisateur connecté bon rôle', () => {
   })
 
 })
+// ─────────────────────────────────────────────
+describe('ProtectedRoute — Garde de phase (étudiant)', () => {
+
+  const renderAt = (path) => render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<ProtectedRoute allowedRoles={['student', 'admin']} />}>
+          <Route path="/studentspace" element={<div>Espace étudiant</div>} />
+          <Route path="/applications" element={<div>Mes candidatures</div>} />
+          <Route path="/applications/apply" element={<div>Postuler</div>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  )
+
+  it('Redirects a student whose phase is not active to /applications', () => {
+    localStorage.setItem('user', JSON.stringify({ userRole: 'Student', phase: 'waiting' }))
+    renderAt('/studentspace')
+    expect(screen.getByText('Mes candidatures')).toBeInTheDocument()
+    expect(screen.queryByText('Espace étudiant')).not.toBeInTheDocument()
+  })
+
+  it('Lets a non-active student reach the /applications pages', () => {
+    localStorage.setItem('user', JSON.stringify({ userRole: 'Student', phase: 'none' }))
+    renderAt('/applications/apply')
+    expect(screen.getByText('Postuler')).toBeInTheDocument()
+  })
+
+  it('Lets an active student reach the student space', () => {
+    localStorage.setItem('user', JSON.stringify({ userRole: 'Student', phase: 'active' }))
+    renderAt('/studentspace')
+    expect(screen.getByText('Espace étudiant')).toBeInTheDocument()
+  })
+
+  it('Does not apply the phase guard to employees', () => {
+    localStorage.setItem('user', JSON.stringify({ userRole: 'Admin', phase: 'waiting' }))
+    renderAt('/studentspace')
+    expect(screen.getByText('Espace étudiant')).toBeInTheDocument()
+  })
+
+})

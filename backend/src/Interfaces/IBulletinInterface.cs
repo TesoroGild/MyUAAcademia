@@ -1,4 +1,5 @@
 ﻿using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 using static System.Net.Mime.MediaTypeNames;
 
@@ -17,7 +18,7 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Bulletins> GetBulletins();
         ICollection<Bulletins> GetStudentBulletin(string permanentCode);
         ICollection<Bulletins> GetStudentsCourseBulletin(ICollection<string> test, ICollection<string> permanentCodes);
-        string? GetCourseMention(SchoolReportKeysDto schoolReportKeys);
+        Mention? GetCourseMention(SchoolReportKeysDto schoolReportKeys);
 
         /*UPDATE*/
         Task<int> UpdateBulletin(Bulletins bulletinToUpdate);

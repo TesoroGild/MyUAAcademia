@@ -8,6 +8,11 @@ import { createEmployee, getContractsS } from "../../../services/employee.servic
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
+import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
+import { grantedRoleLabel } from "../../../utils/roles.util";
+import { buildEmployeePayload } from "../../../utils/employeePayload.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -60,11 +65,10 @@ const EmployeeCreate = ({ user }) => {
 
   const { register, control, handleSubmit, reset, setValue, formState: { errors } } = useForm({
     defaultValues: {
-      birthday: "", createdByCode: user?.code ?? "",
+      birthday: "", realStartingDate: "", realEndDate: "",
       email: "", empStatus: "", firstname: "", lastname: "",
       nas: "", phoneNumber: "", sexe: "", streetAddress: "",
-      jobTitle: "", nationality: "",
-      realStartingDate: "", realEndDate: "", realSalary: "",
+      jobTitle: "", nationality: "", realSalary: ""
     },
   });
 
@@ -91,13 +95,7 @@ const EmployeeCreate = ({ user }) => {
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
-      const payload = {
-        ...data,
-        jobTitle: selectedContract.jobTitle,
-        contractCode: selectedContract?.code ?? null,
-        realEndDate: data.RealEndDate === "" ? null : data.RealEndDate
-      };
-      const result = await createEmployee(payload);
+      const result = await createEmployee(buildEmployeePayload(data, selectedContract));
       if (result.success) {
         showAlert("success", "Employé créé avec succès.", {
           label: "Voir le dossier",
@@ -148,13 +146,14 @@ const EmployeeCreate = ({ user }) => {
               </select>
             </Field>
             <Field label="Date de naissance" required error={errors.birthday?.message}>
-              <Controller name="birthday" control={control} rules={{ required: "Requis." }}
+              <Controller name="birthday" control={control} rules={{ required: "Requis.", validate: (v) => validateBirthDate(v, "employee") }}
                 render={({ field }) => (
                   <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                    selected={field.value ? new Date(field.value) : null}
-                    onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                    selected={fromIsoDate(field.value)}
+                    onChange={(date) => field.onChange(toIsoDate(date))}
                     placeholderText="jj/mm/aaaa" showYearDropdown scrollableYearDropdown
-                    yearDropdownItemNumber={80} maxDate={new Date()}
+                    yearDropdownItemNumber={100} 
+                    {...birthDateBounds("employee")}
                     className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                     popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}
                   />
@@ -184,7 +183,13 @@ const EmployeeCreate = ({ user }) => {
               <input type="email" placeholder="marie.dupont@academia.edu" className={inputCls} {...register("email", { required: "Requis." })}/>
             </Field>
             <Field label="Téléphone" required error={errors.phoneNumber?.message}>
-              <input type="text" placeholder="(514) 000-0000" className={inputCls} {...register("phoneNumber", { required: "Requis." })}/>
+              <Controller name="phoneNumber" control={control}
+                rules={{ required: "Requis.", validate: (v) => isValidPhoneNumber(v ?? "") || "Numéro invalide." }}
+                render={({ field }) => (
+                  <PhoneInput defaultCountry="CA" value={field.value || undefined} onChange={field.onChange}
+                    numberInputProps={{ className: inputCls }} />
+                )}
+              />
             </Field>
             <div className="sm:col-span-2">
               <Field label="Adresse" required error={errors.streetAddress?.message}>
@@ -225,6 +230,7 @@ const EmployeeCreate = ({ user }) => {
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-slate-900 truncate">{c.jobTitle}</p>
                           <div className="flex items-center gap-3 flex-wrap mt-0.5">
+                            <span className="text-xs font-medium text-purple-700">{grantedRoleLabel(c.grantedRole)}</span>
                             <span className="text-xs text-slate-400">{c.typeOfEmployment}</span>
                             {c.numberOfHours && <span className="text-xs text-slate-400 flex items-center gap-0.5"><HiClock className="w-3 h-3"/>{c.numberOfHours}h/sem.</span>}
                             {c.minimumWage   && <span className="text-xs text-slate-400 flex items-center gap-0.5"><HiCurrencyDollar className="w-3 h-3"/>{fmtSalary(c.minimumWage)} – {fmtSalary(c.maximumWage)}</span>}
@@ -253,6 +259,7 @@ const EmployeeCreate = ({ user }) => {
                     <div className="p-4 grid sm:grid-cols-2 gap-4">
                       {[
                         { label: "Intitulé du poste",   value: selectedContract.jobTitle },
+                        { label: "Rôle dans MyUA",       value: grantedRoleLabel(selectedContract.grantedRole) },
                         { label: "Type d'emploi",        value: selectedContract.typeOfEmployment },
                         { label: "Type d'offre",         value: selectedContract.typeOfOffer },
                         { label: "Département",          value: selectedContract.department },
@@ -283,8 +290,8 @@ const EmployeeCreate = ({ user }) => {
                         <Controller name="realStartingDate" control={control} rules={{ required: "Requis." }}
                           render={({ field }) => (
                             <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                              selected={field.value ? new Date(field.value) : null}
-                              onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                              selected={fromIsoDate(field.value)}
+                              onChange={(date) => field.onChange(toIsoDate(date))}
                               placeholderText="jj/mm/aaaa"
                               className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                               popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}
@@ -296,8 +303,8 @@ const EmployeeCreate = ({ user }) => {
                         <Controller name="realEndDate" control={control}
                           render={({ field }) => (
                             <DatePicker locale={fr} dateFormat="dd/MM/yyyy"
-                              selected={field.value ? new Date(field.value) : null}
-                              onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                              selected={fromIsoDate(field.value)}
+                              onChange={(date) => field.onChange(toIsoDate(date))}
                               placeholderText="jj/mm/aaaa"
                               className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                               popperPlacement="bottom-start" popperProps={{ strategy: "fixed" }}

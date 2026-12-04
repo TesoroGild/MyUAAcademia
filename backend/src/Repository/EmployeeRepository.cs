@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -42,6 +42,38 @@ namespace MyUAAcademiaB.Repository
 
 
         /*READ*/
+        public ICollection<EmployeesContracts> GetAssignments(string? empCode)
+        {
+            return _context.EmployeesContracts
+                .Include(ec => ec.Employee)
+                .Include(ec => ec.Contract)
+                .Where(ec => empCode == null || ec.EmpCode == empCode)
+                .OrderBy(ec => ec.EmpCode).ThenByDescending(ec => ec.RealStartingDate)
+                .ToList();
+        }
+
+        public EmployeesContracts? GetAssignment(string empCode, string contractCode)
+        {
+            return _context.EmployeesContracts
+                .Include(ec => ec.Employee)
+                .Include(ec => ec.Contract)
+                .FirstOrDefault(ec => ec.EmpCode == empCode && ec.ContractCode == contractCode);
+        }
+
+        public void UpdateRole(string code, UserRole role)
+        {
+            var employee = _context.Employees.FirstOrDefault(e => e.Code == code);
+            if (employee == null) return;
+            employee.UserRole = role;
+            _context.SaveChanges();
+        }
+
+        public EmployeesContracts UpdateAssignment(EmployeesContracts assignment)
+        {
+            _context.SaveChanges();
+            return assignment;
+        }
+
         public Employees GetEmployee(string code)
         {
             return _context.Employees.Where(e => e.Code.ToUpper() == code.ToUpper())
@@ -55,10 +87,11 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public Employees GetUserForReset(ResetCredentialsDto resetCredentials)
+        public Employees GetEmployeeForReset(ResetCredentialsDto resetCredentials)
         {
             return _context.Employees.SingleOrDefault(e => e.Code == resetCredentials.Code && e.PersonalEmail == resetCredentials.Email);
         }
+
 
 
         /*UPDATE*/
@@ -76,41 +109,6 @@ namespace MyUAAcademiaB.Repository
             return await _context.SaveChangesAsync();
         }
 
-        public bool ActivateEmployeeAccount(ActivationRequest activationRequest)
-        {
-            var employee = GetEmployee(activationRequest.Code);
-            var activeAccount = 0;
-
-            if (activationRequest.IsActivate) activeAccount = 1;
-            else activeAccount = 0;
-
-            if (employee != null)
-            {
-                employee.IsActivated = activeAccount;
-                _context.Employees.Update(employee);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
-        public bool ValidateEmployeeAccount(ValidationRequest validationRequest)
-        {
-            var employee = GetEmployee(validationRequest.Code);
-            int validateAccount;
-            if (validationRequest.IsValidated) validateAccount = 1;
-            else validateAccount = 0;
-
-            if (employee != null)
-            {
-                employee.UserStatus = validateAccount + "";
-                _context.Employees.Update(employee);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
         public Employees UpdateEmployee(EmployeeTU eltsToUpdate)
         {
             var employee = GetEmployee(eltsToUpdate.Code);
@@ -121,10 +119,6 @@ namespace MyUAAcademiaB.Repository
                 {
                     employee.PhoneNumber = eltsToUpdate.PhoneNumber;
                 }
-                if (!string.IsNullOrWhiteSpace(eltsToUpdate.Pwd))
-                {
-                    employee.Pwd = eltsToUpdate.Pwd;
-                }
                 if (!string.IsNullOrWhiteSpace(eltsToUpdate.FirstName))
                 {
                     employee.FirstName = eltsToUpdate.FirstName;
@@ -133,11 +127,27 @@ namespace MyUAAcademiaB.Repository
                 {
                     employee.LastName = eltsToUpdate.LastName;
                 }
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.StreetAddress)) employee.StreetAddress = eltsToUpdate.StreetAddress.Trim();
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.PersonalEmail)) employee.PersonalEmail = eltsToUpdate.PersonalEmail.Trim();
+                if (!string.IsNullOrWhiteSpace(eltsToUpdate.Nationality)) employee.Nationality = eltsToUpdate.Nationality.Trim();
+                if (eltsToUpdate.Nas.HasValue) employee.Nas = eltsToUpdate.Nas.Value;
+                if (eltsToUpdate.BirthDay.HasValue) employee.BirthDay = eltsToUpdate.BirthDay.Value;
+                if (eltsToUpdate.Sexe.HasValue) employee.Sexe = eltsToUpdate.Sexe.Value;
+                if (eltsToUpdate.LegalStatus.HasValue) employee.LegalStatus = eltsToUpdate.LegalStatus.Value;
+                if (eltsToUpdate.NewProfessionalEmail != null) employee.ProfessionalEmail = eltsToUpdate.NewProfessionalEmail;
 
                 _context.Employees.Update(employee);
                 _context.SaveChanges();
             }
             return employee;
+        }
+
+        public void SetSuspended(string code, bool isSuspended)
+        {
+            var employee = _context.Employees.FirstOrDefault(e => e.Code == code);
+            if (employee == null) return;
+            employee.IsSuspended = isSuspended;
+            _context.SaveChanges();
         }
 
         /*DELETE*/

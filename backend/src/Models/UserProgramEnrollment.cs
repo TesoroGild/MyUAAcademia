@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Models
 {
@@ -12,11 +13,18 @@ namespace MyUAAcademiaB.Models
 
         public DateTime? EnrollmentDate { get; set; }
 
-        public DateTime? EndDateEstimate { get; set; }
+        public DateOnly? EndDateEstimate { get; set; }
 
-        public DateTime? RealEndDate { get; set; }
+        public DateOnly? RealEndDate { get; set; }
 
-        public bool IsEnrolled { get; set; } = false;
         public bool HasFinished { get; set; } = false;
+
+        public ApplicationStatus Status { get; set; } = ApplicationStatus.Pending;
+        public DateTime AppliedAt { get; set; }
+        public string? ReviewedByCode { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public string? RefusalReason { get; set; }
+        public DateTime? RespondedAt { get; set; }
+        public string? AppliedByCode { get; set; }
     }
 }
