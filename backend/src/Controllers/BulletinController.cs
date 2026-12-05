@@ -1,8 +1,9 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -39,44 +40,11 @@ namespace MyUAAcademiaB.Controllers
         }
 
         /*CREATE*/
-        [HttpPost("bulletins")]
-        [ProducesResponseType(200, Type = typeof(Bulletins))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, professor")]
-        public IActionResult CreateBulletin([FromBody] BulletinDto bulletinTocreate)
-        {
-            if (bulletinTocreate == null) return BadRequest(ModelState);
-
-            if (!_userInterface.StudentExists(bulletinTocreate.PermanentCode))
-            {
-                ModelState.AddModelError("", "Cet utilisateur n'existe pas.");
-                return StatusCode(404, ModelState);
-            }
-
-            if (_bulletinInterface.CourseExists(bulletinTocreate.PermanentCode, bulletinTocreate.Sigle))
-            {
-                ModelState.AddModelError("", "Ce cours existe déjà sur ce bullettin.");
-                return StatusCode(409, ModelState);
-            }
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            var bulletinMap = _mapper.Map<Bulletins>(bulletinTocreate);
-            var bulletinCreated = _bulletinInterface.CreateBulletin(bulletinMap);
-
-            if (bulletinCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création d'un bullettin.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(bulletinCreated);
-        }
 
         /*READ*/
         [HttpGet("bulletins")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Bulletins>))]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetBulletins()
         {
             var bulletins = _bulletinInterface.GetBulletins();
@@ -89,13 +57,17 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("course-mention")]
         [ProducesResponseType(200, Type = typeof(string))]
         [ProducesResponseType(400)]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetCourseMention(SchoolReportKeysDto schoolReportKeys)
         {
             if (schoolReportKeys == null) return BadRequest(ModelState);
 
+            if (!this.IsOwnerOrStaff(schoolReportKeys.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+
             var courseGrade = _bulletinInterface.GetCourseMention(schoolReportKeys);
 
-            if (!string.IsNullOrEmpty(courseGrade))
+            if (courseGrade is null)
             {
                 return NotFound(new { message = "Aucun élement trouvé." });
             }
@@ -106,9 +78,12 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("bulletin/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<BulletinResponse>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
+        [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentBulletin(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);
             if (!_bulletinInterface.BulletinExists(permanentCode)) return NotFound();
 
@@ -146,7 +121,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(207)]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public async Task<IActionResult> UpdateBulletin([FromBody] List<BulletinDto> bulletinsToUpdate)
         {
             if (bulletinsToUpdate == null) return BadRequest(ModelState);
@@ -165,9 +140,10 @@ namespace MyUAAcademiaB.Controllers
                 }
                 else
                 {
-                    if (bulletinToUpdate.Grade != null && bulletinToUpdate.Grade.ToString().Trim() != "")
-                        if (bulletinToUpdate.Mention == null || bulletinToUpdate.Mention == "")
-                            bulletinToUpdate.Mention = _bulletinService.SetMention(bulletinToUpdate.Grade);
+                    if (bulletinToUpdate.Grade > 0 && bulletinToUpdate.Mention == null)
+                    {
+                        bulletinToUpdate.Mention = _bulletinService.SetMention(bulletinToUpdate.Grade);
+                    }
 
                     var bulletinMap = _mapper.Map<Bulletins>(bulletinToUpdate);
                     var res = await _bulletinInterface.UpdateBulletin(bulletinMap);

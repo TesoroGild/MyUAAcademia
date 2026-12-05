@@ -1,12 +1,16 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { HiCheck, HiPencil, HiTrash, HiPlus, HiX, HiExclamation } from "react-icons/hi";
+import { Link } from "react-router-dom";
+import { HiCheck, HiPencil, HiTrash, HiPlus, HiX, HiExclamation, HiChevronRight, HiAcademicCap } from "react-icons/hi";
 import { createProgramS, getProgramsS } from "../../../services/program.service";
+import { GRADE_KEYS, GRADE_BADGE, gradeLabel, gradesOf } from "../../../utils/grades.utill";
+import { useTableControls } from "../../../hooks/useTableControls";
+import TablePagination from "../../../components/TablePagination";
+import SearchInput from "../../../components/SearchInput";
 
 // ── Options formulaire ────────────────────────────────────────────────────────
-const GRADES = ["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"];
 const DEPARTMENTS = [
   "Art visuel et médiatique", "Enseignement", "Informatique",
   "Mathématiques", "Ressources Humaines",
@@ -44,6 +48,64 @@ const Alert = ({ type, message }) => {
   );
 };
 
+const PROGRAM_SEARCH_KEYS = ["title", "programName", "department", "faculty"];
+const NO_BADGE = "bg-slate-100 text-slate-600 border-slate-200";
+
+const SORT_OPTIONS = [
+  { value: "title|asc",       label: "Nom (A → Z)" },
+  { value: "title|desc",      label: "Nom (Z → A)" },
+  { value: "department|asc",  label: "Département" },
+];
+
+// ── Tuile d'un niveau (page d'accueil des programmes) ─────────────────────────
+const LevelTile = ({ grade, count, onOpen }) => (
+  <button type="button" onClick={() => onOpen(grade)} aria-label={`${gradeLabel(grade)} : ${count} programme(s)`}
+    className={`group flex flex-col items-start justify-between gap-6 border rounded-2xl p-5 min-h-[150px] text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${GRADE_BADGE[grade] ?? NO_BADGE}`}>
+    <HiAcademicCap className="w-8 h-8 opacity-70" aria-hidden="true" />
+    <div className="w-full">
+      <p className="text-lg font-semibold">{gradeLabel(grade)}</p>
+      <p className="text-xs opacity-80 flex items-center justify-between">
+        {count} programme{count > 1 ? "s" : ""}
+        <HiChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+      </p>
+    </div>
+  </button>
+);
+
+// Lien vers la page « Cours du programme », déjà filtrée sur ce programme
+const programCoursesPath = (title) => `/employee/program/class?program=${encodeURIComponent(title)}`;
+
+// ── Carte d'un programme : un clic mène à ses cours ; les boutons modifient ou suppriment ─
+const ProgramCard = ({ program: p, isSelected, onEdit, onDelete }) => (
+  <div className={`group bg-white border rounded-xl px-5 py-4 flex items-center justify-between gap-4 transition-colors ${
+    isSelected ? "border-blue-300 bg-blue-50/30" : "border-slate-200 hover:border-slate-300"
+  }`}>
+    <Link to={programCoursesPath(p.title)} aria-label={`Voir les cours de ${p.title}`} className="min-w-0 flex-1">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? NO_BADGE}`}>
+          {gradeLabel(p.grade)}
+        </span>
+        <p className="text-sm font-semibold text-slate-900 truncate">{p.title}</p>
+      </div>
+      <p className="text-xs text-slate-500 mt-1 truncate">{p.programName}</p>
+      <p className="text-xs text-slate-400 mt-0.5">{p.faculty} · {p.department}</p>
+      <p className="text-xs font-medium text-blue-700 mt-1.5 flex items-center gap-0.5 opacity-70 group-hover:opacity-100">
+        Voir les cours <HiChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+      </p>
+    </Link>
+    <div className="flex items-center gap-1 shrink-0">
+      <button onClick={() => onEdit(p)} title="Modifier" aria-label={`Modifier ${p.title}`}
+        className="p-2 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-500 transition-colors">
+        <HiPencil className="w-4 h-4" />
+      </button>
+      <button onClick={() => onDelete(p)} title="Supprimer" aria-label={`Supprimer ${p.title}`}
+        className="p-2 rounded-lg border border-slate-200 hover:border-red-300 hover:text-red-600 text-slate-500 transition-colors">
+        <HiTrash className="w-4 h-4" />
+      </button>
+    </div>
+  </div>
+);
+
 // ── Page principale ───────────────────────────────────────────────────────────
 const ProgramCreate = ({ user }) => {
   const [programs, setPrograms]   = useState([]);
@@ -51,6 +113,8 @@ const ProgramCreate = ({ user }) => {
   const [selected, setSelected]   = useState(null);   // programme sélectionné pour edit/delete
   const [alert, setAlert]         = useState(null);   // { type, message }
   const [isLoading, setIsLoading] = useState(false);
+  const [level, setLevel]         = useState(null);   // null = tuiles des niveaux ; sinon le niveau ouvert
+  const [deptFilter, setDeptFilter] = useState("");
 
   const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm({
     defaultValues: {
@@ -69,13 +133,15 @@ const ProgramCreate = ({ user }) => {
 
   const getPrograms = async () => {
     try {
+      // getProgramsS renvoie la liste, ou { success: false, message } en cas d'échec
       const list = await getProgramsS();
-      setPrograms(list);
+      setPrograms(Array.isArray(list) ? list : []);
     } catch (e) { console.error(e); }
   };
 
+  // Depuis un niveau ouvert, le nouveau programme est pré-rempli avec ce niveau
   const openCreate = () => {
-    reset({ title: "", programName: "", descriptions: "", grade: "", department: "", faculty: "", employeeCode: user?.code ?? "" });
+    reset({ title: "", programName: "", descriptions: "", grade: level ?? "", department: "", faculty: "", employeeCode: user?.code ?? "" });
     setSelected(null);
     setPanel("create");
   };
@@ -118,13 +184,22 @@ const ProgramCreate = ({ user }) => {
     }
   };
 
-  const GRADE_BADGE = {
-    "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-    "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-    "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-    "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-    "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-  };
+  // Tuiles : un compte par niveau. Liste : le niveau ouvert (ou tous, pour la recherche globale sur les tuiles)
+  const grades = useMemo(() => gradesOf(programs), [programs]);
+  const countOf = (g) => programs.filter((p) => p.grade === g).length;
+
+  const levelPrograms = useMemo(
+    () => programs.filter((p) => (!level || p.grade === level) && (!deptFilter || p.department === deptFilter)),
+    [programs, level, deptFilter]
+  );
+  const table = useTableControls(levelPrograms, { searchKeys: PROGRAM_SEARCH_KEYS, initialSort: { key: "title", dir: "asc" } });
+  const departments = [...new Set(programs.filter((p) => !level || p.grade === level).map((p) => p.department).filter(Boolean))].sort();
+
+  const openLevel = (g) => { setLevel(g); setDeptFilter(""); table.setQuery(""); };
+  const backToLevels = () => { setLevel(null); setDeptFilter(""); table.setQuery(""); };
+
+  // Sur les tuiles, taper une recherche affiche les résultats de tous les niveaux à la place des tuiles
+  const showTiles = !level && !table.query.trim();
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -138,7 +213,7 @@ const ProgramCreate = ({ user }) => {
           {/* Top bar */}
           <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
             <div>
-              <p className="text-sm font-semibold text-slate-900">Gestion des programmes</p>
+              <p className="text-sm font-semibold text-slate-900">Programmes</p>
               <p className="text-xs text-slate-400">{programs.length} programme{programs.length > 1 ? "s" : ""}</p>
             </div>
             <button
@@ -157,49 +232,54 @@ const ProgramCreate = ({ user }) => {
             </div>
           )}
 
-          {/* Liste */}
-          <div className="flex-1 overflow-y-auto px-8 py-6">
-            {programs.length === 0 ? (
+          <div className="flex-1 overflow-y-auto px-8 py-6 flex flex-col gap-5">
+            {/* Fil d'Ariane : Niveaux › Master */}
+            {level && (
+              <nav aria-label="Fil d'Ariane" className="flex items-center gap-1.5 text-sm">
+                <button onClick={backToLevels} className="text-blue-700 hover:text-blue-900 font-medium">Niveaux</button>
+                <HiChevronRight className="w-4 h-4 text-slate-300" aria-hidden="true" />
+                <span className="text-slate-900 font-semibold">{gradeLabel(level)}</span>
+              </nav>
+            )}
+
+            {/* Recherche (globale sur les tuiles, limitée au niveau ouvert), filtre et tri */}
+            <div className="flex flex-wrap items-center gap-3">
+              <SearchInput value={table.query} onChange={table.setQuery}
+                placeholder={level ? `Rechercher dans ${gradeLabel(level)}` : "Rechercher un programme"} />
+              {level && (
+                <>
+                  <select aria-label="Département" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}
+                    className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-700">
+                    <option value="">Tous les départements</option>
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select aria-label="Trier par" value={table.sort ? `${table.sort.key}|${table.sort.dir}` : ""}
+                    onChange={(e) => { const [key, dir] = e.target.value.split("|"); table.setSort({ key, dir }); }}
+                    className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-700">
+                    {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </>
+              )}
+            </div>
+
+            {showTiles ? (
+              // Autant de colonnes que la largeur le permet : un nouveau niveau passe à la ligne tout seul
+              <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
+                {grades.map((g) => <LevelTile key={g} grade={g} count={countOf(g)} onOpen={openLevel} />)}
+              </div>
+            ) : table.total === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-slate-400 text-sm">
-                Aucun programme enregistré.
+                {level ? `Aucun programme en ${gradeLabel(level)}.` : "Aucun programme trouvé."}
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                {programs.map((p) => (
-                  <div
-                    key={p.title}
-                    className={`bg-white border rounded-xl px-5 py-4 flex items-center justify-between gap-4 transition-colors ${
-                      selected?.title === p.title ? "border-blue-300 bg-blue-50/30" : "border-slate-200 hover:border-slate-300"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                          {p.grade}
-                        </span>
-                        <p className="text-sm font-semibold text-slate-900 truncate">{p.title}</p>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1 truncate">{p.programName}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{p.faculty} · {p.department}</p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => openEdit(p)}
-                        className="p-2 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-500 transition-colors"
-                        title="Modifier"
-                      >
-                        <HiPencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => openDelete(p)}
-                        className="p-2 rounded-lg border border-slate-200 hover:border-red-300 hover:text-red-600 text-slate-500 transition-colors"
-                        title="Supprimer"
-                      >
-                        <HiTrash className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
+                {table.pageRows.map((p) => (
+                  <ProgramCard key={p.title} program={p} isSelected={selected?.title === p.title} onEdit={openEdit} onDelete={openDelete} />
                 ))}
+                <div className="bg-white border border-slate-200 rounded-xl">
+                  <TablePagination page={table.page} pageCount={table.pageCount} pageSize={table.pageSize} total={table.total}
+                    onPage={table.setPage} onPageSize={table.setPageSize} label="programme(s)" />
+                </div>
               </div>
             )}
           </div>
@@ -258,7 +338,7 @@ const ProgramCreate = ({ user }) => {
                     <Field label="Niveau d'étude" error={errors.grade?.message}>
                       <select className={inputCls} {...register("grade", { required: "Le niveau est requis." })}>
                         <option value="" disabled>Sélectionner</option>
-                        {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+                        {GRADE_KEYS.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
                       </select>
                     </Field>
 

@@ -1,4 +1,5 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
 {
@@ -11,10 +12,10 @@ namespace MyUAAcademiaB.Interfaces
         Programs CreateProgram(Programs programToCreate);
 
         //READ
-        string GetGrade(string title);
+        Grade GetGrade(string title);
         ICollection<Programs> GetPrograms();
         ICollection<Programs> GetPrograms(List<string> titles);
-        ICollection<Programs> GetProgramsByGrade(string grade);
+        ICollection<Programs> GetProgramsByGrade(Grade grade);
 
 
         //UPDATE

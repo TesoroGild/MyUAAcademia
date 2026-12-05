@@ -31,40 +31,6 @@ namespace MyUAAcademiaB.Services
             return courses.Sum(c => c.Price);
         }
 
-        public async Task<int> CreateBill(BillDto billToCreate)
-        {
-            if (!_userInterface.StudentExists(billToCreate.PermanentCode))
-            {
-                return 404;
-            }
-
-            if (_billInterface.BillExists(billToCreate.SessionStudy, billToCreate.YearStudy, billToCreate.PermanentCode))
-            {
-                return 409;
-            }
-
-            var allUserCourses = _billInterface.GetSessionBill(billToCreate.PermanentCode, billToCreate.YearStudy, billToCreate.SessionStudy);
-            var courseName = allUserCourses.Select(auc => auc.CourseName).ToList();
-            var courses = _classeCourseInterface.GetSessionCourses(billToCreate.SessionStudy, billToCreate.YearStudy, courseName);
-
-            if (courses.Count == 0)
-            {
-                return 409;
-            }
-
-            var amount = CalculateAmount(courses);
-            billToCreate.Amount = amount;
-            var billMap = _mapper.Map<Bills>(billToCreate);
-            var billCreated = _billInterface.CreateBill(billMap);
-
-            if (billCreated == null)
-            {
-                return 500;
-            }
-
-            return 200;
-        }
-
         public double CalculateAmount(IEnumerable<BillCoursePrice> coursesAPrices)
         {
             if (coursesAPrices == null || !coursesAPrices.Any())

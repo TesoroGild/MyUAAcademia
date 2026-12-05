@@ -1,43 +1,29 @@
 import axios from 'axios';
+import { fail } from '../utils/serviceError.util';
 
 const backend_url = import.meta.env.VITE_API_URL;
 
 export const getFilesS = async (studentCode) => {
   try {
-    const response = await axios.get(`${backend_url}/User/files/${studentCode}`);
-    return {
-      succes: true,
-      files: response.data
-    } // tableau de fichiers avec FileName et Url
-  } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
-  }
+    const response = await axios.get(`${backend_url}/User/files/${studentCode}`, { withCredentials: true });
+    return { success: true, files: response.data };
+  } catch (error) { return fail(error); }
 };
 
-export const downloadStudentFileS = async (code, fileName) => {
+export const viewStudentFileS = async (code, fileName) => {
   try {
-    const response = await axios.get(`${backend_url}/User/test/StudentsAdmission/${code}/${fileName}`,
-        { responseType: 'blob' }
+    const response = await axios.get(
+      `${backend_url}/User/files/${code}/${encodeURIComponent(fileName)}/view`,
+      { responseType: 'blob', withCredentials: true }
     );
-    return {
-        success: true,
-        studentFile: response.data
-    }
+    return { success: true, file: response.data };
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message
-      };
+    if (error.response?.data instanceof Blob) {
+      try {
+        const body = JSON.parse(await error.response.data.text());
+        return { success: false, status: error.response.status, code: body.code, message: body.message ?? "Impossible d'afficher ce document." };
+      } catch { /* corps non JSON : on retombe sur fail() */ }
     }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error, "Impossible d'afficher ce document.");
   }
 };

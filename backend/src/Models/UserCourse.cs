@@ -9,5 +9,8 @@
 
         public string PermanentCode { get; set; }
         public Users Student { get; set; }
+        public string? EnrolledByCode { get; set; }
+        public bool IsLateRegistration { get; set; }
+        public DateTime? EnrolledAt { get; set; }
     }
 }

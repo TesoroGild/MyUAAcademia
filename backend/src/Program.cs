@@ -2,11 +2,18 @@
 using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using MyUAAcademiaB;
+using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Middlewares;
@@ -16,7 +23,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.HttpOverrides;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -74,8 +81,29 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 // 2. Controllers + JSON
-builder.Services.AddControllers().AddJsonOptions(x =>
-    x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Toute erreur de validation automatique devient { success, message, errors }
+        options.InvalidModelStateResponseFactory = ctx =>
+        {
+            var errors = ctx.ModelState
+                .Where(e => e.Value is { Errors.Count: > 0 })
+                .ToDictionary(
+                    e => e.Key,
+                    e => e.Value!.Errors
+                        .Select(x => string.IsNullOrWhiteSpace(x.ErrorMessage) ? "Valeur invalide." : x.ErrorMessage)
+                        .ToArray());
+
+            var message = errors.Values.SelectMany(x => x).FirstOrDefault() ?? "Requête invalide.";
+            return new BadRequestObjectResult(new { success = false, message, errors });
+        };
+    })
+    .AddJsonOptions(x =>
+    {
+        x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+        x.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    });
 
 // 3. Register custom exception handler for dependency injection
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -108,6 +136,13 @@ builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IUserProgramService, UserProgramService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<JwtService>();
+builder.Services.Configure<SessionsOptions>(builder.Configuration.GetSection(SessionsOptions.SectionName));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ISessionCalendar, SessionCalendar>();
+builder.Services.AddScoped<IUserCourseService, UserCourseService>();
+
+// Helpers
+builder.Services.AddScoped<IAuthorizationHandler, ActiveStudentHandler>();
 
 // 7. Auth JWT
 builder.Services.AddAuthentication("Bearer")
@@ -147,7 +182,15 @@ builder.Services.AddAuthentication("Bearer")
             }
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("NotDemo", p => p.RequireAuthenticatedUser().AddRequirements(new NotDemoRequirement()));
+    options.AddPolicy("ActiveStudent", policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ActiveStudentRequirement()));
+});
+builder.Services.AddSingleton<IAuthorizationHandler, NotDemoHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenCodeResultHandler>();
 
 
 // 8. Swagger
@@ -173,6 +216,38 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod()
               .AllowCredentials();
     });
+});
+
+// 9b. Rate limiting (10 requêtes/minute par IP sur les routes d'auth)
+static string ClientIp(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+static bool IsStaff(HttpContext ctx) =>
+    ctx.User.IsInRole(nameof(UserRole.Admin)) ||
+    ctx.User.IsInRole(nameof(UserRole.Director)) ||
+    ctx.User.IsInRole(nameof(UserRole.Secretary));
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            success = false,
+            code = "RATE_LIMITED",
+            message = "Trop de tentatives. Réessayez dans quelques instants."
+        }, ct);
+    };
+
+    o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
+    o.AddPolicy("demo", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+
+    o.AddPolicy("signup", ctx => IsStaff(ctx)
+        ? RateLimitPartition.GetNoLimiter("staff")
+        : RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
 });
 
 // 10. Base de données
@@ -214,6 +289,8 @@ builder.Services.AddDbContext<DataContext>(options =>
     }).UseSnakeCaseNamingConvention();
 });
 
+builder.Services.AddScoped<Seed>();
+
 // 11. Logging
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
@@ -236,6 +313,8 @@ app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "MYUAA API v1");
+    if (!app.Environment.IsDevelopment())
+        c.SupportedSubmitMethods();
 });
 
 // 14. Uploads (statique, avant les controllers)
@@ -244,6 +323,16 @@ if (!Directory.Exists(uploadsPath))
 {
     Directory.CreateDirectory(uploadsPath);
 }
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/Uploads/StudentsAdmission", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -267,6 +356,7 @@ app.UseCors();
 
 // 17. Auth (dans le bon ordre : d'abord identifier, ensuite autoriser)
 app.UseAuthentication();
+if (!app.Environment.IsEnvironment("Testing")) app.UseRateLimiter();
 app.UseAuthorization();
 
 // 18. Controllers
@@ -285,6 +375,7 @@ if (!app.Environment.IsEnvironment("Testing"))
     {
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
+        scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
     }
 }
 

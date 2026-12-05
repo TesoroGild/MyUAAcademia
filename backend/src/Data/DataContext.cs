@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Data
@@ -136,10 +137,12 @@ namespace MyUAAcademiaB.Data
                 .HasForeignKey(ec => ec.ContractCode);
             modelBuilder.Entity<EmployeesContracts>()
                     .Property(ec => ec.EmpCode);
+            // « Un seul contrat en cours » dépend des dates et de la grâce : vérifié par l'application, pas par un index
             modelBuilder.Entity<EmployeesContracts>()
-                .HasIndex(ec => new { ec.EmpCode })
-                .IsUnique()
-                .HasFilter("\"is_contract_over\" = false");
+                .HasOne(ec => ec.AssignedBy)
+                .WithMany()
+                .HasForeignKey(ec => ec.AssignedByCode)
+                .OnDelete(DeleteBehavior.Restrict);
 
             /*PROGRAMS*/
             modelBuilder.Entity<Programs>()
@@ -175,12 +178,31 @@ namespace MyUAAcademiaB.Data
                 .HasOne(up => up.Programs)
                 .WithMany(p => p.UserProgramEnrollments)
                 .HasForeignKey(up => up.Title);
+            modelBuilder.Entity<UserProgramEnrollment>().ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_enrollment_review_pair",
+                    "(reviewed_at IS NULL) = (reviewed_by_code IS NULL)");
+                t.HasCheckConstraint("ck_enrollment_response_after_review",
+                    "responded_at IS NULL OR reviewed_at IS NOT NULL");
+            });
 
             /*USERS*/
             modelBuilder.Entity<Users>()
                 .HasKey(cl => cl.PermanentCode);
             modelBuilder.Entity<Users>()
                     .Property(cl => cl.EmployeeCode);
+        }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder cb)
+        {
+            cb.Properties<UserRole>().HaveConversion<string>();
+            cb.Properties<LegalStatus>().HaveConversion<string>();
+            cb.Properties<EmploymentType>().HaveConversion<string>();
+            cb.Properties<OfferType>().HaveConversion<string>();
+            cb.Properties<WorkShift>().HaveConversion<string>();
+            cb.Properties<Grade>().HaveConversion<string>();
+            cb.Properties<Mention>().HaveConversion<string>();
+            cb.Properties<ApplicationStatus>().HaveConversion<string>();
         }
     }
 }

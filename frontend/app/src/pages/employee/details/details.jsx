@@ -1,4 +1,4 @@
-import { HiOutlinePencilAlt } from "react-icons/hi";
+import { HiOutlinePencilAlt, HiOutlineKey } from "react-icons/hi";
 
 import logo from "../../../assets/img/UA_Logo.png";
 import adminPicture from "../../../assets/img/Admin.jpg";
@@ -6,12 +6,51 @@ import professorPicture from "../../../assets/img/Professor.jpg";
 
 import Sidebar from "../../sidebar/sidebar";
 
-import { getEmployeeS } from "../../../services/employee.service";
+import { getEmployeeS, getAssignmentsS } from "../../../services/employee.service";
 import { updateUser } from "../../../services/profile.service";
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams, Navigate } from "react-router-dom";
 import { Avatar } from "flowbite-react";
+import { toE164, displayPhone } from "../../../utils/phone.util";
+import ProfileEditModal from "../../../components/ProfileEditModal";
+import { buildProfilePayload } from "../../../utils/profileForm.util";
+import { validateBirthDate } from "../../../utils/birthDate.util";
+import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
+import { grantedRoleLabel } from "../../../utils/roles.util";
+import { assignmentStatus, periodLabel, assignContractPath } from "../../../utils/assignment.util";
+
+// Le NAS n'est jamais renvoyé par le back (donnée sensible) : vide dans le formulaire = inchangé
+const NAS_HINT = "Jamais affiché. Laisser vide pour ne pas le modifier";
+const isIsoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? "");
+
+// Fiche employé modifiée par l'admin (RH) : identité et coordonnées ; le poste relève du contrat
+const EDIT_SECTIONS = [
+  {
+    title: "Identité",
+    hint: "Correction sur justificatif. Le code employé ne change pas ; le courriel professionnel suit le nom.",
+    fields: [
+      { id: "lastName",    label: "Nom", required: true },
+      { id: "firstName",   label: "Prénom", required: true },
+      { id: "birthDay",    label: "Date de naissance", type: "date" },
+      { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS },
+      { id: "nationality", label: "Nationalité" },
+      { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
+    ],
+  },
+  {
+    title: "Coordonnées",
+    fields: [
+      { id: "phoneNumber",   label: "Téléphone", type: "phone" },
+      { id: "personalEmail", label: "Courriel personnel", type: "email" },
+      { id: "streetAddress", label: "Adresse" },
+      { id: "nas",           label: "NAS", type: "nas", hint: NAS_HINT },
+    ],
+  },
+];
+
+const pictureFor = (role) =>
+  role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -37,61 +76,9 @@ const RoleBadge = ({ role }) => {
   );
 };
 
-// ── Modal modification ───────────────────────────────────────────────────────
-const EditModal = ({ open, onClose, form, onChange, onSubmit, showAlert, role }) => {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-slate-900 mb-6">Modifier le profil</h2>
-        <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {[
-            { id: "lastname",    label: "Nom" },
-            { id: "firstname",   label: "Prénom" },
-            { id: "phoneNumber", label: "Téléphone" },
-          ].map(({ id, label }) => (
-            <div key={id} className="flex flex-col gap-1.5">
-              <label htmlFor={id} className="text-sm font-medium text-slate-700">{label}</label>
-              <input
-                type="text"
-                id={id}
-                name={id}
-                value={form[id] ?? ""}
-                onChange={onChange}
-                required
-                className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition"
-              />
-            </div>
-          ))}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <Link 
-                to={`/resetpwd?role=${role === "student" ? "student" : "employee"}`}
-                className="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline transition-colors"
-              >
-                Modifier votre mot de passe?
-              </Link>
-            </div>
-          </div>
-          {showAlert && (
-            <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-              Une erreur serveur est survenue.
-            </p>
-          )}
-          <button type="submit" className="mt-2 w-full bg-blue-800 hover:bg-blue-900 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
-            Enregistrer les modifications
-          </button>
-        </form>
-        <button onClick={onClose} className="mt-4 w-full text-center text-xs text-slate-400 hover:text-slate-600 transition-colors">
-          Annuler
-        </button>
-      </div>
-    </div>
-  );
-};
-
 // ── Page principale ──────────────────────────────────────────────────────────
 const EmployeeDetails = ({ user }) => {
+  const { usercode } = useParams();   // même nom que dans la route
   const [profile, setProfile] = useState({
     firstName: "", lastName: "", code: "", userCode: "", department: "",
     faculty: "", job: "", sexe: "", professionalEmail: "", personalEmail: "",
@@ -99,59 +86,78 @@ const EmployeeDetails = ({ user }) => {
     empStatus: "", DateOfTakingOffice: "", contracts: "",
   });
   const [openModal, setOpenModal] = useState(false);
-  const [showAlert, setShowAlert] = useState(false);
-  const [profileModForm, setProfileModForm] = useState({ code: "", phoneNumber: "", lastname: "", firstname: "", pwd: "" });
+  const [editError, setEditError] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [profileModForm, setProfileModForm] = useState({});
+  const viewerRole   = user?.userRole?.toLowerCase();
+  const canSeeAll    = viewerRole === "admin" || viewerRole === "director";
+  const targetCode   = usercode ?? user?.code;
+  const isOwnProfile = targetCode === user?.code;
+  const canView      = isOwnProfile || canSeeAll;
+  // Un employé ne modifie pas sa fiche : il passe par les RH, ici l'admin (le back refuse les autres rôles)
+  const canEdit      = viewerRole === "admin";
+  const [assignments, setAssignments] = useState(null);
+  const isAdminTarget = profile?.userRole?.toLowerCase() === "admin";
 
   useEffect(() => {
-    if (user) getEmployee(user.code);
-  }, [user]);
+    if (!canView || !targetCode) return;
+    const load = async () => {
+      try {
+        setProfile(await getEmployeeS(targetCode));
+      } catch (e) {
+        console.error(e.response?.data?.message ?? "Erreur lors du chargement du profil");
+      }
+    };
+    load();
+  }, [targetCode, canView]);
 
-  const getEmployee = async (code) => {
-    try {
-      const res = await getEmployeeS(code);
-      if (res.success) setProfile(res.employeeFounded);
-    } catch (e) { console.error(e); }
-  };
-
+  // Historique des contrats : réservé au personnel (admin, direction)
+  useEffect(() => {
+    if (!canSeeAll || !targetCode) return;
+    getAssignmentsS(targetCode).then((res) => setAssignments(res.success ? res.assignments : []));
+  }, [targetCode, canSeeAll]);
+  
   const initUpdForm = () => {
     setProfileModForm({
-      code: profile.code || profile.userCode,
-      phoneNumber: profile.phoneNumber || "",
-      lastname: profile.lastName || "",
-      firstname: profile.firstName || "",
-      pwd: "",
+      lastName:      profile.lastName || "",
+      firstName:     profile.firstName || "",
+      birthDay:      isIsoDate(profile.birthDay) ? profile.birthDay : "",
+      sexe:          profile.sexe || "",
+      nationality:   profile.nationality || "",
+      legalStatus:   profile.userStatus || "",
+      phoneNumber:   toE164(profile.phoneNumber) ?? "",
+      personalEmail: profile.personalEmail || "",
+      streetAddress: profile.streetAddress || "",
+      nas:           profile.nas ? String(profile.nas) : "",
     });
+    setEditError(null);
     setOpenModal(true);
   };
 
-  const handleModifyChange = (e) => setProfileModForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleModifyChange = (name, value) => setProfileModForm((f) => ({ ...f, [name]: value }));
 
   const updateProfile = async (e) => {
     e.preventDefault();
-    try {
-      const modified = await updateUser({
-        code: profile.code || profile.userCode,
-        phoneNumber: profileModForm.phoneNumber,
-        lastname: profileModForm.lastname,
-        firstname: profileModForm.firstname,
-        pwd: profileModForm.pwd,
-      });
-      if (modified) {
-        setOpenModal(false);
-        setProfile((p) => ({ ...p, ...modified }));
-      } else {
-        setShowAlert(true);
-      }
-    } catch (e) { console.error(e); }
+    const birthError = validateBirthDate(profileModForm.birthDay, "employee");
+    if (birthError !== true) return setEditError(birthError);
+    setIsSaving(true);
+    // updateUser ne lève pas d'exception : un échec renvoie { success: false, code, message }
+    const res = await updateUser({ code: profile.code || profile.userCode, ...buildProfilePayload(EDIT_SECTIONS, profileModForm) });
+    setIsSaving(false);
+    if (res.success) {
+      setOpenModal(false);
+      setProfile((p) => ({ ...p, ...res.employee }));
+    } else {
+      setEditError(res.message);
+    }
   };
 
-  const profilePicture = user?.userRole?.toLowerCase() === "professor"
-    ? professorPicture
-    : adminPicture;
+  if (!user) return null;
+  if (!canView) return <Navigate to="/forbidden" replace />;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
-      <Sidebar user={user} profilePic={profilePicture} />
+      <Sidebar user={user} profilePic={pictureFor(user?.userRole)} />
 
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
@@ -163,10 +169,17 @@ const EmployeeDetails = ({ user }) => {
             </div>
             <RoleBadge role={profile.userRole} />
           </div>
-          <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
-            <HiOutlinePencilAlt className="w-4 h-4" />
-            Modifier le profil
-          </button>
+          {canEdit ? (
+            <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+              <HiOutlinePencilAlt className="w-4 h-4" />
+              Modifier le profil
+            </button>
+          ) : isOwnProfile && (
+            <Link to="/resetpwd?role=employee" className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+              <HiOutlineKey className="w-4 h-4" />
+              Modifier mon mot de passe
+            </Link>
+          )}
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
@@ -179,7 +192,7 @@ const EmployeeDetails = ({ user }) => {
               <div className="p-6 flex gap-6 items-start">
                 {/* Photo */}
                 <div className="shrink-0 flex flex-col items-center gap-2">
-                  <Avatar img={profilePicture} bordered size="xl" rounded />
+                  <Avatar img={pictureFor(profile.userRole)} bordered size="xl" rounded />
                   <RoleBadge role={profile.userRole} />
                 </div>
                 {/* Infos pro */}
@@ -213,10 +226,11 @@ const EmployeeDetails = ({ user }) => {
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-blue-800 h-2 w-full" />
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
-                <InfoRow label="Sexe" value={profile.sexe} />
+                <InfoRow label="Sexe" value={sexeLabel(profile.sexe)} />
                 <InfoRow label="Date de naissance" value={profile.birthDay} />
                 <InfoRow label="Nationalité" value={profile.nationality} />
-                <InfoRow label="Téléphone" value={profile.phoneNumber} />
+                <InfoRow label="Statut légal" value={legalStatusLabel(profile.userStatus)} />
+                <InfoRow label="Téléphone" value={displayPhone(profile.phoneNumber)} />
                 <InfoRow label="Email professionnel" value={profile.professionalEmail} />
                 <InfoRow label="Email personnel" value={profile.personalEmail} />
                 <InfoRow label="NAS" value={profile.nas} />
@@ -227,17 +241,55 @@ const EmployeeDetails = ({ user }) => {
             </div>
           </section>
 
+          {/* ── Contrats (personnel seulement) ── */}
+          {canSeeAll && (
+            <section>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Contrats</h2>
+                {!isAdminTarget && (
+                  <Link to={assignContractPath(targetCode)} className="text-xs font-medium text-blue-700 hover:text-blue-900">
+                    + Attribuer un contrat
+                  </Link>
+                )}
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100">
+                {isAdminTarget ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Compte institutionnel : aucun contrat.</p>
+                ) : assignments === null ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Chargement...</p>
+                ) : assignments.length === 0 ? (
+                  <p className="px-6 py-4 text-sm text-slate-400">Aucun contrat attribué : l&apos;employé n&apos;a pas accès à MyUA.</p>
+                ) : (
+                  assignments.map((a) => {
+                    const status = assignmentStatus(a.status);
+                    return (
+                      <div key={a.contractCode} className="px-6 py-3 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-800 truncate">{a.jobTitle} · {grantedRoleLabel(a.grantedRole)}</p>
+                          <p className="text-xs text-slate-400">{periodLabel(a)}</p>
+                        </div>
+                        <span title={status.hint} className={`text-xs font-medium border px-2 py-0.5 rounded-full whitespace-nowrap ${status.cls}`}>{status.label}</span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          )}
+
         </div>
       </main>
 
-      <EditModal
+      <ProfileEditModal
         open={openModal}
         onClose={() => setOpenModal(false)}
+        sections={EDIT_SECTIONS}
         form={profileModForm}
         onChange={handleModifyChange}
         onSubmit={updateProfile}
-        showAlert={showAlert}
-        role={user.userRole}
+        error={editError}
+        isSaving={isSaving}
+        ageKind="employee"
       />
     </div>
   );

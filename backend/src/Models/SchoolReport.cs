@@ -1,4 +1,6 @@
-﻿namespace MyUAAcademiaB.Models
+﻿using MyUAAcademiaB.Enums;
+
+namespace MyUAAcademiaB.Models
 {
     public class SchoolReport
     {
@@ -10,7 +12,7 @@
 
         public double? Grade { get; set; }
 
-        public string? Mention { get; set; }
+        public Mention? Mention { get; set; }
 
         public string? Sigle { get; set; }
 

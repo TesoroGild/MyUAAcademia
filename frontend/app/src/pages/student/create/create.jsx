@@ -10,6 +10,11 @@ import { getProgramsS } from "../../../services/program.service";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
+import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
+import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
+import "react-phone-number-input/style.css";
+import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
+import { LEGAL_STATUS_OPTIONS } from "../../../utils/identity.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -59,18 +64,8 @@ const Alert = ({ type, message, action }) => {
   );
 };
 
-const GRADES = ["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"];
-
-const GRADE_BADGE = {
-  "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-  "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-  "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-  "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-  "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-};
-
 // ── Sélecteur de programme avec recherche ─────────────────────────────────────
-const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
+const ProgramSection = ({ programs, onProgramSelect }) => {
   const [search, setSearch]             = useState("");
   const [gradeFilter, setGradeFilter]   = useState("");
   const [selectedProgram, setSelectedProgram] = useState(null);
@@ -103,18 +98,6 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
       </div>
       <div className="p-6 flex flex-col gap-5">
 
-        {/* Rôle */}
-        <Field label="Rôle" required error={errors.userRole?.message}>
-          <div className="flex gap-6 pt-1">
-            {[{ val: "Student", label: "Étudiant" }].map(({ val, label }) => (
-              <label key={val} className="flex items-center gap-2 cursor-pointer text-sm text-slate-700">
-                <input type="radio" value={val} {...register("userRole", { required: "Le rôle est requis." })} className="accent-blue-700" />
-                {label}
-              </label>
-            ))}
-          </div>
-        </Field>
-
         {/* Programme sélectionné */}
         {selectedProgram ? (
           <div>
@@ -123,7 +106,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[selectedProgram.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                    {selectedProgram.grade}
+                    {gradeLabel(selectedProgram.grade)}
                   </span>
                   <p className="text-sm font-semibold text-slate-900">{selectedProgram.title}</p>
                 </div>
@@ -149,7 +132,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
               >
                 Tous
               </button>
-              {GRADES.map((g) => (
+              {GRADE_KEYS.map((g) => (
                 <button
                   type="button"
                   key={g}
@@ -158,7 +141,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
                     gradeFilter === g ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"
                   }`}
                 >
-                  {g}
+                  {gradeLabel(g)}
                 </button>
               ))}
             </div>
@@ -190,7 +173,7 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${GRADE_BADGE[p.grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
-                          {p.grade}
+                          {gradeLabel(p.grade)}
                         </span>
                         <p className="text-sm font-medium text-slate-900 truncate">{p.title}</p>
                       </div>
@@ -213,7 +196,6 @@ const ProgramSection = ({ programs, register, errors, onProgramSelect }) => {
 const Create = ({ user }) => {
   const navigate   = useNavigate();
   const [programs, setPrograms]           = useState([]);
-  const [formattedNumber, setFormattedNumber] = useState("");
   const [formattedNas, setFormattedNas]   = useState("");
   const [alert, setAlert]                 = useState(null);
   const [isLoading, setIsLoading]         = useState(false);
@@ -231,19 +213,11 @@ const Create = ({ user }) => {
   useEffect(() => { getPrograms(); }, []);
 
   const getPrograms = async () => {
-    try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); }
+    const res = await getProgramsS();
+    setPrograms(Array.isArray(res) ? res : []);
   };
 
-  const formatPhoneNumber = (value) => {
-    const cleaned = value.replace(/\D/g, "");
-    const match   = cleaned.match(/^(\d{0,3})(\d{0,3})(\d{0,4})$/);
-    if (match) {
-      const fmt = (!match[2] ? match[1] : `(${match[1]}) ${match[2]}`) + (match[3] ? `-${match[3]}` : "");
-      setFormattedNumber(fmt);
-      return fmt;
-    }
-    return value;
-  };
+  
 
   const handleNasChange = (e) => {
     const val = e.target.value.replace(/\D/g, "");
@@ -260,7 +234,7 @@ const Create = ({ user }) => {
       fd.append("nas",           formattedNas);
       fd.append("nationality",   data.nationality);
       fd.append("personalEmail", data.personalEmail);
-      fd.append("phoneNumber",   formattedNumber);
+      if (data.phoneNumber) fd.append("phoneNumber", data.phoneNumber);
       fd.append("sexe",          data.sexe);
       fd.append("streetAddress", data.streetAddress);
       fd.append("programTitle",  data.programTitle);
@@ -277,10 +251,9 @@ const Create = ({ user }) => {
         setAlert({
           type: "success",
           message: `Dossier créé — ${data.firstname} ${data.lastname}`,
-          action: { label: "Voir le dossier", fn: () => navigate(`/student/${result.studentRegistered.permanentCode}`, { state: { userInProcess: result.studentRegistered } }) },
+          action: { label: "Voir le dossier", fn: () => navigate(`/admin/student/${result.studentRegistered.permanentCode}`, { state: { userInProcess: result.studentRegistered } }) },
         });
         reset();
-        setFormattedNumber("");
         setFormattedNas("");
       } else {
         setAlert({ type: "error", message: result.message });
@@ -338,18 +311,18 @@ const Create = ({ user }) => {
               <Controller
                 name="birthDay"
                 control={control}
-                rules={{ required: "La date de naissance est requise." }}
+                rules={{ required: "La date de naissance est requise.", validate: (v) => validateBirthDate(v, "student") }}
                 render={({ field }) => (
                   <DatePicker
                     locale={fr}
                     dateFormat="dd/MM/yyyy"
-                    selected={field.value ? new Date(field.value) : null}
-                    onChange={(date) => field.onChange(date.toISOString().split("T")[0])}
+                    selected={fromIsoDate(field.value)}
+                    onChange={(date) => field.onChange(toIsoDate(date))}
                     placeholderText="jj/mm/aaaa"
                     showYearDropdown
                     scrollableYearDropdown
-                    yearDropdownItemNumber={80}
-                    maxDate={new Date()}
+                    yearDropdownItemNumber={100}
+                    {...birthDateBounds("student")}
                     className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-700"
                     popperPlacement="bottom-start"
                     popperProps={{ strategy: "fixed" }}
@@ -366,10 +339,7 @@ const Create = ({ user }) => {
             <Field label="Statut" hint="Optionnel">
               <select className={inputCls} {...register("userStatus")}>
                 <option value="">-- Sélectionner --</option>
-                <option value="canadian">Canadien</option>
-                <option value="permanentresident">Résident permanent</option>
-                <option value="workpermit">Permis de travail</option>
-                <option value="studypermit">Permis d&apos;études</option>
+                {LEGAL_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </Field>
 
@@ -394,20 +364,12 @@ const Create = ({ user }) => {
                 {...register("personalEmail", { required: "L'email est requis." })} />
             </Field>
 
-            <Field label="Téléphone" hint="Format : (514) 000-0000">
-              <Controller
-                name="phoneNumber"
-                control={control}
+            <Field label="Téléphone" hint="Optionnel" error={errors.phoneNumber?.message}>
+              <Controller name="phoneNumber" control={control}
+                rules={{ validate: (v) => !v || isValidPhoneNumber(v) || "Numéro invalide." }}
                 render={({ field }) => (
-                  <input
-                    type="text"
-                    {...field}
-                    value={field.value || ""}
-                    onChange={(e) => field.onChange(formatPhoneNumber(e.target.value))}
-                    placeholder="(514) 000-0000"
-                    maxLength={14}
-                    className={inputCls}
-                  />
+                  <PhoneInput defaultCountry="CA" value={field.value || undefined} onChange={field.onChange}
+                    numberInputProps={{ className: inputCls }} />
                 )}
               />
             </Field>
@@ -443,7 +405,7 @@ const Create = ({ user }) => {
               ].map(({ id, label, name, multiple }) => (
                 <div key={id} className="flex flex-col gap-1.5">
                   <Label htmlFor={id} className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</Label>
-                  <FileInput id={id} multiple={multiple} {...register(name)}
+                  <FileInput accept=".pdf,.jpg,.jpeg,.png" id={id} multiple={multiple} {...register(name)}
                     className="text-sm" />
                 </div>
               ))}
@@ -461,7 +423,7 @@ const Create = ({ user }) => {
             </button>
             <button
               type="button"
-              onClick={() => { reset(); setFormattedNumber(""); setFormattedNas(""); setAlert(null); }}
+              onClick={() => { reset(); setFormattedNas(""); setAlert(null); }}
               className="px-6 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors"
             >
               Réinitialiser

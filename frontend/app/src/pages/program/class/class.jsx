@@ -1,10 +1,16 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useSearchParams } from "react-router-dom";
 import { HiCheck, HiX, HiPlus, HiPencil, HiExclamation } from "react-icons/hi";
 import { createCourseS, getCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
+import { gradeLabel } from "../../../utils/grades.utill";
+import { useTableControls } from "../../../hooks/useTableControls";
+import SortableHeader from "../../../components/SortableHeader";
+import TablePagination from "../../../components/TablePagination";
+import SearchInput from "../../../components/SearchInput";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
@@ -62,6 +68,8 @@ const SessionToggle = ({ label, name, register, error }) => (
   </div>
 );
 
+const COURSE_SEARCH_KEYS = ["sigle", "fullName", "programTitle"];
+
 // ── Page principale ───────────────────────────────────────────────────────────
 const Class = ({ user }) => {
   const [courseList, setCourseList]   = useState([]);
@@ -71,7 +79,11 @@ const Class = ({ user }) => {
   const [selected, setSelected]       = useState(null);
   const [alert, setAlert]             = useState(null);
   const [isLoading, setIsLoading]     = useState(false);
-  const [filterProgram, setFilterProgram] = useState(""); // filtre liste
+  // Filtre par programme dans l'URL (?program=INF-BAC) : la page Programmes y mène directement,
+  // et le lien reste partageable
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterProgram = searchParams.get("program") ?? "";
+  const setFilterProgram = (title) => setSearchParams(title ? { program: title } : {}, { replace: true });
 
   const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm({
     defaultValues: { sigle: "", fullName: "", price: "", credits: "", winter: "", summer: "", autumn: "" },
@@ -138,10 +150,12 @@ const Class = ({ user }) => {
     }
   };
 
-  // Filtre liste par programme
-  const displayed = filterProgram
-    ? courseList.filter((c) => c.programTitle === filterProgram)
-    : courseList;
+  // Filtre par programme, puis recherche, tri et pagination
+  const byProgram = useMemo(
+    () => (filterProgram ? courseList.filter((c) => c.programTitle === filterProgram) : courseList),
+    [courseList, filterProgram]
+  );
+  const table = useTableControls(byProgram, { searchKeys: COURSE_SEARCH_KEYS, initialSort: { key: "sigle", dir: "asc" } });
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -170,7 +184,8 @@ const Class = ({ user }) => {
           {alert && <div className="px-8 pt-4"><Alert type={alert.type} message={alert.message} /></div>}
 
           {/* Filtre programme */}
-          <div className="px-8 pt-4 shrink-0">
+          <div className="px-8 pt-4 shrink-0 flex flex-wrap items-center gap-3">
+            <SearchInput value={table.query} onChange={table.setQuery} placeholder="Rechercher un cours" />
             <select
               value={filterProgram}
               onChange={(e) => setFilterProgram(e.target.value)}
@@ -185,16 +200,21 @@ const Class = ({ user }) => {
 
           {/* Table */}
           <div className="flex-1 overflow-y-auto px-8 py-4">
-            {displayed.length === 0 ? (
+            {table.total === 0 ? (
               <div className="flex items-center justify-center h-32 text-slate-400 text-sm">
                 Aucun cours trouvé.
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div className="bg-white border border-slate-200 rounded-xl">
                 <table className="w-full text-sm">
-                  <thead>
+                  <thead className="sticky top-0 bg-white z-[1]">
                     <tr className="border-b border-slate-100">
-                      {["Programme", "Sigle", "Intitulé", "Prix", "Crédits", "Hiver", "Été", "Automne", ""].map((h) => (
+                      <SortableHeader label="Programme" sortKey="programTitle" sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Sigle"     sortKey="sigle"        sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Intitulé"  sortKey="fullName"     sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Prix"      sortKey="price"        sort={table.sort} onSort={table.toggleSort} />
+                      <SortableHeader label="Crédits"   sortKey="credits"      sort={table.sort} onSort={table.toggleSort} />
+                      {["Hiver", "Été", "Automne", ""].map((h) => (
                         <th key={h} className="text-left py-3 px-4 text-xs text-slate-400 font-medium uppercase tracking-wide whitespace-nowrap">
                           {h}
                         </th>
@@ -202,7 +222,7 @@ const Class = ({ user }) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {displayed.map((course, i) => (
+                    {table.pageRows.map((course, i) => (
                       <tr
                         key={course.sigle}
                         className={`border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors ${
@@ -230,6 +250,8 @@ const Class = ({ user }) => {
                     ))}
                   </tbody>
                 </table>
+                <TablePagination page={table.page} pageCount={table.pageCount} pageSize={table.pageSize} total={table.total}
+                  onPage={table.setPage} onPageSize={table.setPageSize} label="cours" />
               </div>
             )}
           </div>
@@ -260,7 +282,7 @@ const Class = ({ user }) => {
                     <option value="">Sélectionner un programme</option>
                     {programs.map((p) => (
                       <option key={p.title} value={p.title}>
-                        {p.title} — {p.grade} : {p.programName}
+                        {p.title} — {gradeLabel(p.grade)} : {p.programName}
                       </option>
                     ))}
                   </select>

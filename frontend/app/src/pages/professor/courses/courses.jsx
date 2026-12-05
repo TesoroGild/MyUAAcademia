@@ -6,15 +6,7 @@ import { HiChevronRight, HiArrowLeft, HiAcademicCap, HiUserGroup, HiSearch, HiX 
 import { RiGraduationCapFill } from "react-icons/ri";
 import { getProfCourseS } from "../../../services/course.service";
 import { getStudentsInProgramS } from "../../../services/user.service";
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-const GRADE_BADGE = {
-  "Certificat":   "bg-slate-100 text-slate-600 border-slate-200",
-  "BTS":          "bg-teal-50 text-teal-700 border-teal-100",
-  "Baccalauréat": "bg-blue-50 text-blue-700 border-blue-100",
-  "Master":       "bg-violet-50 text-violet-700 border-violet-100",
-  "Doctorat":     "bg-amber-50 text-amber-700 border-amber-100",
-};
+import { GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
 
 // Fil d'Ariane
 const Breadcrumb = ({ items, onNavigate }) => (
@@ -72,10 +64,10 @@ const ProfessorCourses = ({ user }) => {
   };
 
   // Données dérivées
-  const grades   = [...new Set(allCourses.map((c) => c.grade ?? c.programGrade).filter(Boolean))];
+  const grades   = [...new Set(allCourses.map((c) => gradeLabel(c.grade) ?? c.programGrade).filter(Boolean))];
   const programs = [...new Set(
     allCourses
-      .filter((c) => (c.grade ?? c.programGrade) === selectedGrade)
+      .filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === selectedGrade)
       .map((c) => c.programTitle)
       .filter(Boolean)
   )];
@@ -168,7 +160,7 @@ const ProfessorCourses = ({ user }) => {
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {grades.map((grade) => {
-                    const count = [...new Set(allCourses.filter((c) => (c.grade ?? c.programGrade) === grade).map((c) => c.programTitle))].length;
+                    const count = [...new Set(allCourses.filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === grade).map((c) => c.programTitle))].length;
                     return (
                       <button
                         key={grade}

@@ -1,6 +1,8 @@
 import "./space.css";
 import Sidebar from "../sidebar/sidebar";
 import userPicture from '../../assets/img/User_Icon.png';
+import { Link } from "react-router-dom";
+import { sessionHeaderLabel } from "../../utils/sessions.util";
 
 // Données fictives — à remplacer par tes vrais appels API
 const MOCK_EVENTS = [
@@ -41,11 +43,21 @@ const StudentSpace = ({ user }) => {
             <p className="text-sm font-semibold text-slate-900">
               Bonjour, {firstName} 👋
             </p>
-            <p className="text-xs text-slate-400">Session Hiver 2025</p>
+            <p className="text-xs text-slate-400">{sessionHeaderLabel()}</p>
           </div>
         </div>
 
         <div className="p-8 flex flex-col gap-8">
+          {user?.hasPendingResponse && (
+            <Link to="/applications"
+              className="flex items-center justify-between gap-4 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-5 py-4 hover:bg-blue-100 transition-colors">
+              <div>
+                <p className="text-sm font-semibold">Une admission attend votre réponse</p>
+                <p className="text-xs text-blue-700">Vous pouvez répondre maintenant ou plus tard.</p>
+              </div>
+              <span className="text-xs font-medium">Voir mes candidatures →</span>
+            </Link>
+          )}
 
           {/* ── Stats ── */}
           <section>

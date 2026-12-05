@@ -1,12 +1,15 @@
 ﻿using AutoMapper;
-using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.StaticFiles;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using System.Globalization;
-using Microsoft.AspNetCore.StaticFiles;
-using Microsoft.AspNetCore.Authorization;
+using System.Data;
+using System.Security.Claims;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -15,23 +18,36 @@ namespace MyUAAcademiaB.Controllers
     public class UserController(IUserInterface userInterface, IUserService userService,
         IMapper mapper, IAuthService authService, IUserProgramInterface userProgramInterface,
         IFileService fileService, IUserCourseInterface userCourseInterface, IClasseCourseInterface classeCourseInterface,
-        IBulletinInterface bulletinInterface) : ControllerBase
+        IBulletinInterface bulletinInterface, IUserProgramService userProgramService, IEmployeeInterface employeeInterface,
+        ISessionCalendar sessionCalendar, ILogger<UserController> logger) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IUserInterface _userInterface = userInterface;
         private readonly IUserService _userService = userService;
         private readonly IUserProgramInterface _userProgramInterface = userProgramInterface;
+        private readonly IUserProgramService _userProgramService = userProgramService;
         private readonly IMapper _mapper = mapper;
         private readonly IFileService _fileService = fileService;
         private readonly IClasseCourseInterface _classeCourseInterface = classeCourseInterface;
         private readonly IUserCourseInterface _userCourseInterface = userCourseInterface;
         private readonly IBulletinInterface _bulletinInterface = bulletinInterface;
+        private readonly IEmployeeInterface _employeeInterface = employeeInterface;
+        private readonly ISessionCalendar _sessionCalendar = sessionCalendar;   // « aujourd'hui » en heure de Toronto
+        private readonly ILogger<UserController> _logger = logger;
+
+        private static readonly Dictionary<string, string> ViewableTypes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".pdf"] = "application/pdf",
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png"
+        };
 
         //EXIST
         [HttpPost("exist")]
         [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "student")]
+        [Authorize(Roles = $"{nameof(UserRole.Student)}")]
         public IActionResult GetUser([FromBody] ExistCredentialsDto credentials)
         {
             if (!_userInterface.UserExistsV1(credentials.Code, credentials.Email))
@@ -56,114 +72,125 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*CREATE*/
-        /*TODO : logique, refuser tous les roles en dehors de admin et aucun car un random sur l'admission peut creer un profil, un admin aussi mais pas un prof ou un etudiant avec leurs comptes*/
-        [HttpPost("students")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<Users>))]
+        [HttpPost("student")]
+        [EnableRateLimiting("signup")]
+        [ProducesResponseType(200, Type = typeof(StudentCreatedDto))]
         [ProducesResponseType(400)]
+        [ProducesResponseType(403)]
+        [AllowAnonymous]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
             if (studentTocreate == null) return BadRequest(ModelState);
 
-            DateOnly parseBirthDay;
+            var isStaff = User.IsInRole(nameof(UserRole.Admin))
+                || User.IsInRole(nameof(UserRole.Director))
+                || User.IsInRole(nameof(UserRole.Secretary));
 
-            DateOnly.TryParseExact(studentTocreate.BirthDay, "yyyy-MM-dd",
-                           CultureInfo.InvariantCulture,
-                           DateTimeStyles.None,
-                           out parseBirthDay);
+            if (User.Identity?.IsAuthenticated == true && !isStaff)
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Action non autorisée pour votre rôle.");
 
-            var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, parseBirthDay, studentTocreate.Sexe);
+            var titles = studentTocreate.ProgramTitle ?? [];
+
+            if (titles.Length > 0)
+            {
+                var check = _userProgramService.ValidateTitles(titles);
+                if (check.Outcome != ReviewOutcome.Ok)
+                    return BadRequest(new { success = false, message = check.Message });
+            }
+
+            var uploads = new[] { studentTocreate.IdentityProof, studentTocreate.Picture, studentTocreate.SchoolTranscript };
+            if (uploads.Any(f => f != null && !_fileService.IsAcceptable(f)))
+                return BadRequest(new { success = false, message = "Fichier non accepté (PDF, JPG ou PNG, 5 Mo maximum)." });
+
+            string plainPassword;
+            if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
+            {
+                if (!PasswordPolicy.IsValid(studentTocreate.Password))
+                    return BadRequest(new { message = PasswordPolicy.Message });
+                plainPassword = studentTocreate.Password;
+            }
+            else
+            {
+                if (!isStaff)
+                    return BadRequest(new { success = false, message = "Mot de passe requis." });
+                plainPassword = _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName);
+            }
+
+            var birthError = ProfileRules.CheckBirthDay(studentTocreate.BirthDay, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
+            if (birthError != null)
+                return BadRequest(new { success = false, message = birthError });
+
+            var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, studentTocreate.BirthDay, studentTocreate.Sexe);
             var studentExist = _userInterface.StudentExists(permanentCode);
 
             if (studentExist)
-            {
-                ModelState.AddModelError("", "L'étudiant existe déjà.");
-                return StatusCode(422, ModelState);
-            }
+                return StatusCode(422, new { success = false, message = "L'étudiant existe déjà." });
 
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             studentTocreate.PermanentCode = permanentCode;
-            var email = _userService.GenerateEmail(studentTocreate.FirstName, studentTocreate.LastName);
+            var email = _userService.GenerateUniqueEmail(studentTocreate.FirstName, studentTocreate.LastName, _userInterface.ProfessionalEmailExists);
             var studentMap = _mapper.Map<Users>(studentTocreate);
-            studentMap.IsActivated = 0;
-            if (string.IsNullOrWhiteSpace(studentTocreate.EmployeeCode)) studentMap.Pwd =
-                    _authService.HashPassword(permanentCode, _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName));
-            else studentMap.Pwd = _authService.HashPassword(permanentCode, studentTocreate.Password);
+            studentMap.UserRole = UserRole.Student;
+            studentMap.Pwd = _authService.HashPassword(permanentCode, plainPassword);
             studentMap.ProfessionalEmail = email;
-            var userCreated = _userInterface.CreateStudent(studentMap);
 
-            if (userCreated == null)
+            // Tout ou rien : compte, candidatures et documents. Sinon un compte à moitié créé bloquerait
+            // l'étudiant (422 « existe déjà » à la tentative suivante).
+            await using var transaction = await _userInterface.BeginTransactionAsync();
+            try
             {
-                ModelState.AddModelError("", "Erreur lors de la création de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
+                var studentCreated = _userInterface.CreateStudent(studentMap)
+                    ?? throw new InvalidOperationException("Le compte n'a pas pu être créé.");
 
-            if (studentTocreate.ProgramTitle.Length > 0)
-            {
-                foreach (var prog in studentTocreate.ProgramTitle)
+                if (titles.Length > 0)
                 {
-                    UserProgramEnrollmentDto reg = new UserProgramEnrollmentDto
-                    {
-                        PermanentCode = userCreated.PermanentCode,
-                        Title = prog
-                    };
-                    var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
-                    var userProgramRegistered = _userProgramInterface.RegisterAStudentToAProgram(registrationMap);
-
-                    if (userProgramRegistered == null)
-                    {
-                        ModelState.AddModelError("", "Erreur lors de l'enregistrement de l'étudiant à ce programme.");
-                        return StatusCode(500, ModelState);
-                    }
+                    var appliedBy = isStaff ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+                    var applied = _userProgramService.Apply(studentCreated.PermanentCode, appliedBy, titles);
+                    if (applied.Outcome != ReviewOutcome.Ok)
+                        throw new InvalidOperationException($"Candidatures refusées : {applied.Message}");
                 }
-            }
 
-            if (studentTocreate.IdentityProof != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.IdentityProof, "StudentsAdmission", studentTocreate.PermanentCode, "Preuve d'identité");
-            }
-            if (studentTocreate.Picture != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.Picture, "StudentsAdmission", studentTocreate.PermanentCode, "Photo");
-            }
-            if (studentTocreate.SchoolTranscript != null)
-            {
-                await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", studentTocreate.PermanentCode, "Relevés scolaires");
-            }
+                if (studentTocreate.IdentityProof != null)
+                    await _fileService.SaveFileAsync(studentTocreate.IdentityProof, "StudentsAdmission", permanentCode, "Preuve d'identité");
+                if (studentTocreate.Picture != null)
+                    await _fileService.SaveFileAsync(studentTocreate.Picture, "StudentsAdmission", permanentCode, "Photo");
+                if (studentTocreate.SchoolTranscript != null)
+                    await _fileService.SaveFileAsync(studentTocreate.SchoolTranscript, "StudentsAdmission", permanentCode, "Relevés scolaires");
 
-            userCreated.Pwd = null;
+                await transaction.CommitAsync();
 
-            return Ok(userCreated);
+                return Ok(new StudentCreatedDto(studentCreated.PermanentCode, studentCreated.FirstName, studentCreated.LastName, studentCreated.PersonalEmail));
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _fileService.DeleteAdmissionFolder(permanentCode);
+                _logger.LogError(ex, "Inscription annulée pour {PermanentCode}", permanentCode);
+
+                return StatusCode(500, new { success = false, message = "Inscription impossible pour le moment : aucun compte n'a été créé. Réessayez." });
+            }
         }
+
 
         /*READ*/
-        [HttpGet("professors")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult GetProfessors()
-        {
-            var professors = _mapper.Map<List<UserTDDto>>(_userInterface.GetProfessors());
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(professors);
-        }
-
         [HttpGet("students")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTDDto>))]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult GetStudents()
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult GetStudents([FromQuery] DossierStatus? dossierStatus)
         {
+            if (dossierStatus.HasValue && !Enum.IsDefined(dossierStatus.Value)) return BadRequest();
+
             var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
+            var counts = _userProgramInterface.GetApplicationCounts();
+            var programs = _userProgramInterface.GetStudentProgramSummaries();
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(students);
+            return Ok(_userService.AttachDossierInfo(students, counts, dossierStatus, programs));
         }
 
         [HttpGet("studentsV2")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserV2Dto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudentsV2()
         {
             var studentsV2 = _mapper.Map<List<UserV2Dto>>(_userInterface.GetStudentsV2());
@@ -176,9 +203,12 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("students/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(UserTDDto))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudent(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
 
             var student = _mapper.Map<UserTDDto>(_userInterface.GetUser(permanentCode));
@@ -191,40 +221,45 @@ namespace MyUAAcademiaB.Controllers
         [HttpGet("files/{permanentCode}")]
         [ProducesResponseType(200, Type = typeof(FilesDto))]
         [ProducesResponseType(400)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Student)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetAdmisionFiles(string permanentCode)
         {
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
             if (!_userInterface.StudentExists(permanentCode)) return NotFound();
 
             var studentFiles = _fileService.GetFiles(permanentCode, "StudentsAdmission");
             foreach (var file in studentFiles)
             {
-                file.Url = Url.Content(file.Url);
+                file.Url = Url.Action(nameof(ViewAdmissionFile), new { permanentCode, fileName = file.FileName }) ?? "";
             }
 
             return Ok(studentFiles);
         }
 
-        [HttpGet("test/{folder}/{code}/{fileName}")]
-        [ProducesResponseType(200, Type = typeof(FilesDto))]
-        [ProducesResponseType(400)]
-        public IActionResult Test(string folder, string code, string fileName)
+        [HttpGet("files/{permanentCode}/{fileName}/view")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
+        public IActionResult ViewAdmissionFile(string permanentCode, string fileName)
         {
-            var path = Path.Combine(Directory.GetCurrentDirectory(), "Uploads", folder, code, fileName);
-            if (!System.IO.File.Exists(path))
-                return NotFound();
+            if (!this.IsOwnerOrStaff(permanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres documents.");
 
-            var provider = new FileExtensionContentTypeProvider();
-            if (!provider.TryGetContentType(path, out var contentType))
-            {
-                contentType = "application/octet-stream";
-            }
+            var safeName = Path.GetFileName(fileName);
+            if (!ViewableTypes.TryGetValue(Path.GetExtension(safeName), out var contentType))
+                return StatusCode(415, new { success = false, message = "Type de document non pris en charge." });
 
-            return PhysicalFile(path, contentType, fileName);
+            var path = _fileService.GetAdmissionFilePath(permanentCode, safeName);
+            if (path == null)
+                return NotFound(new { message = "Document introuvable." });
+
+            Response.Headers.ContentDisposition = "inline";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return PhysicalFile(path, contentType);
         }
 
         [HttpGet("users")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetUsers()
         {
             var users = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsers());
@@ -237,7 +272,7 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("usersByUsername")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetUsersByName([FromBody] string userName)
         {
             if (userName == null || userName == "") return BadRequest("Invalid username.");
@@ -251,7 +286,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("program/{classeCourseId}")]
         [ProducesResponseType(200)]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetStudentInClasseCourse(int classeCourseId)
         {
             var courseExist = _classeCourseInterface.IsClasseExist(classeCourseId + "");
@@ -284,72 +319,50 @@ namespace MyUAAcademiaB.Controllers
             return Ok(studentsAndNotes);
         }
 
+        [HttpGet("pending-counts")]
+        [ProducesResponseType(200, Type = typeof(PendingCountsDto))]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult GetPendingCounts() =>
+        Ok(new PendingCountsDto(_userProgramService.CountStudentsToProcess()));
+
+
         /*UPDATE*/
-        [HttpPut("students/activate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult ActivateStudentAccount([FromBody] ActivationRequest activationRequest)
-        {
-            if (activationRequest == null) return BadRequest(ModelState);
-
-            if (!_userInterface.StudentExists(activationRequest.Code))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
-
-            var isActivated = _userInterface.ActivateStudentAccount(activationRequest);
-
-            if (!isActivated)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isActivated);
-        }
-
-        [HttpPut("validate")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult ValidateUserAccount([FromBody] ValidationRequest validationRequest)
-        {
-            if (validationRequest == null) return BadRequest(ModelState);
-
-            if (!_userInterface.StudentExists(validationRequest.Code))
-            {
-                ModelState.AddModelError("", "Aucun étudiant trouvé.");
-                return StatusCode(400, ModelState);
-            }
-
-            var isValidated = _userInterface.ValidateUserAccount(validationRequest);
-
-            if (!isValidated)
-            {
-                ModelState.AddModelError("", "Erreur lors de la validation de l'employé.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(isValidated);
-        }
-
         [HttpPut("students")]
-        [ProducesResponseType(200, Type = typeof(Users))]
+        [ProducesResponseType(200, Type = typeof(UserTDDto))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director, student")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
         public IActionResult UpdateStudent([FromBody] SStudentEltToUpdate eltToUpdate)
         {
             if (eltToUpdate == null) return BadRequest(ModelState);
+
+            if (!this.IsOwnerOrStaff(eltToUpdate.PermanentCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez modifier que vos propres données.");
 
             if (!_userInterface.StudentExists(eltToUpdate.PermanentCode))
             {
                 ModelState.AddModelError("", "L'étudiant n'existe pas.");
                 return StatusCode(400, ModelState);
+            }
+
+            var invalid = ProfileRules.CheckSexe(eltToUpdate.Sexe) ?? ProfileRules.CheckPersonalEmail(eltToUpdate.PersonalEmail);
+            if (invalid != null)
+                return BadRequest(new { success = false, message = invalid });
+
+            var identityResult = ApplyStudentIdentityRules(eltToUpdate);
+            if (identityResult != null) return identityResult;
+
+            if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
+            {
+                if (!User.IsInRole(nameof(UserRole.Student)))
+                    return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Seul l'étudiant peut changer son mot de passe.");
+                if (User.HasClaim(ForbiddenCodes.DemoClaim, "true"))
+                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
+                if (!PasswordPolicy.IsValid(eltToUpdate.Pwd))
+                    return BadRequest(new { success = false, message = PasswordPolicy.Message });
+
+                var ownCode = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+                eltToUpdate.Pwd = _authService.HashPassword(ownCode, eltToUpdate.Pwd);
             }
 
             var studentUpdated = _userInterface.UpdateStudentProfile(eltToUpdate);
@@ -360,7 +373,53 @@ namespace MyUAAcademiaB.Controllers
                 return StatusCode(500, ModelState);
             }
 
-            return Ok(studentUpdated);
+            return Ok(_mapper.Map<UserTDDto>(studentUpdated));
+        }
+
+        // Identité de l'étudiant (nom, naissance, sexe, nationalité, statut légal) : le registrariat la corrige,
+        // l'étudiant non. Une valeur identique à celle en base est tolérée. Le code permanent ne change jamais.
+        private IActionResult? ApplyStudentIdentityRules(SStudentEltToUpdate elt)
+        {
+            var sent = elt.FirstName != null || elt.LastName != null || elt.Nationality != null
+                || elt.BirthDay.HasValue || elt.Sexe.HasValue || elt.LegalStatus.HasValue;
+            if (!sent) return null;
+
+            var current = _userInterface.GetUser(elt.PermanentCode);
+            var nameChanged = ProfileRules.Differs(elt.FirstName, current.FirstName) || ProfileRules.Differs(elt.LastName, current.LastName);
+            var birthChanged = ProfileRules.Differs(elt.BirthDay, current.BirthDay);
+            var changed = nameChanged || birthChanged
+                || ProfileRules.Differs(elt.Nationality, current.Nationality)
+                || ProfileRules.Differs(elt.Sexe, current.Sexe)
+                || ProfileRules.Differs(elt.LegalStatus, current.LegalStatus);
+
+            if (User.IsInRole(nameof(UserRole.Student)))
+            {
+                if (changed)
+                    return this.Forbidden(ForbiddenCodes.ForbiddenRole, "Ces informations ne peuvent être modifiées que par le registrariat.");
+
+                // Valeurs identiques : on ne les écrit pas
+                elt.FirstName = elt.LastName = elt.Nationality = null;
+                elt.BirthDay = null;
+                elt.Sexe = null;
+                elt.LegalStatus = null;
+                return null;
+            }
+
+            if (birthChanged)
+            {
+                var birthError = ProfileRules.CheckBirthDay(elt.BirthDay!.Value, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
+                if (birthError != null) return BadRequest(new { success = false, message = birthError });
+            }
+
+            // Nom corrigé : l'adresse professionnelle suit le nom (son ancienne adresse ne compte pas comme prise)
+            if (nameChanged)
+                elt.NewProfessionalEmail = _userService.GenerateUniqueEmail(
+                    ProfileRules.Pick(elt.FirstName, current.FirstName),
+                    ProfileRules.Pick(elt.LastName, current.LastName),
+                    e => !string.Equals(e, current.ProfessionalEmail, StringComparison.OrdinalIgnoreCase)
+                        && _userInterface.ProfessionalEmailExists(e));
+
+            return null;
         }
 
         /*DELETE*/
@@ -368,6 +427,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Users))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}")]
         public IActionResult DeleteStudentTest(string permanentCode)
         {
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);

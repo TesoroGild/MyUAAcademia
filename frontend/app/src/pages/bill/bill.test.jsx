@@ -23,12 +23,21 @@ vi.mock('../../services/course.service', () => ({
 import { getStudentBillsS } from '../../services/bill.service'
 import { getSessionCoursePriceS } from '../../services/course.service'
 
+// ── Date figée ───────────────────────────────────────────────────────────────
+// Les onglets dépendent de la date du jour : on la fixe au 10 mars 2026 (session Hiver 2026).
+// Onglets attendus : Été 2025, Automne 2025, Hiver 2026. Seule Date est simulée (pas les timers).
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 2, 10))
+})
+afterAll(() => vi.useRealTimers())
+
 // ── Données de test (fixtures) ────────────────────────────────────────────────
 // En entreprise on appelle ça des "fixtures" ou "stubs"
 const mockUser = { permanentCode: 'ABC12345' }
 
 const mockBillUnpaid = {
-  yearStudy: new Date().getFullYear().toString(),
+  yearStudy: '2026',
   sessionStudy: 'Hiver',
   dateOfIssue: '2024-01-15',
   deadLine: '2024-02-15',
@@ -43,6 +52,7 @@ const mockBillUnpaid = {
 
 const mockBillPaid = {
   ...mockBillUnpaid,
+  yearStudy: '2025',
   sessionStudy: 'Été',
   amountPaid: 925
 }
@@ -89,19 +99,24 @@ describe('Bill — Chargement initial', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('Bill — Onglets de session', () => {
 
-  it('Displays the 3 session tabs', async () => {
+  it('Displays the 3 most recent sessions, with their year', async () => {
     renderBill()
-    expect(screen.getByText('Hiver')).toBeInTheDocument()
-    expect(screen.getByText('Été')).toBeInTheDocument()
-    expect(screen.getByText('Automne')).toBeInTheDocument()
+    expect(screen.getByText('Été 2025')).toBeInTheDocument()
+    expect(screen.getByText('Automne 2025')).toBeInTheDocument()
+    expect(screen.getByText('Hiver 2026')).toBeInTheDocument()
   })
 
-  it('Hiver active by default', async () => {
+  it('The current session is active by default', async () => {
     renderBill()
     await waitFor(() => {
-      const hiverBtn = screen.getByText('Hiver')
-      expect(hiverBtn.className).toContain('bg-blue-800')
+      expect(screen.getByText('Hiver 2026').className).toContain('bg-blue-800')
     })
+  })
+
+  it('Displays the courses of the bill (they used to be emptied)', async () => {
+    renderBill()
+    expect(await screen.findByText(/INF101/)).toBeInTheDocument()
+    expect(getSessionCoursePriceS).toHaveBeenCalledWith({ permanentCode: 'ABC12345', yearCourse: '2026', sessionCourse: 'Hiver' })
   })
 
   it('Dipslay bill Hiver after loading', async () => {
@@ -116,10 +131,10 @@ describe('Bill — Onglets de session', () => {
     renderBill()
     await waitFor(() => screen.getByText('Payer cette facture'))
 
-    fireEvent.click(screen.getByText('Automne'))
+    fireEvent.click(screen.getByText('Automne 2025'))
 
     await waitFor(() => {
-      expect(screen.getByText(/aucune facture pour la session Automne/i)).toBeInTheDocument()
+      expect(screen.getByText(/aucune facture pour la session Automne 2025/i)).toBeInTheDocument()
     })
   })
 
@@ -148,8 +163,8 @@ describe('Bill — Statut de paiement', () => {
     renderBill()
 
     // On clique sur Été pour afficher la facture payée
-    await waitFor(() => screen.getByText('Été'))
-    fireEvent.click(screen.getByText('Été'))
+    await waitFor(() => screen.getByText('Été 2025'))
+    fireEvent.click(screen.getByText('Été 2025'))
 
     await waitFor(() => {
       expect(screen.getByText(/facture réglée/i)).toBeInTheDocument()
@@ -160,8 +175,8 @@ describe('Bill — Statut de paiement', () => {
     getStudentBillsS.mockResolvedValue([mockBillPaid])
     renderBill()
 
-    await waitFor(() => screen.getByText('Été'))
-    fireEvent.click(screen.getByText('Été'))
+    await waitFor(() => screen.getByText('Été 2025'))
+    fireEvent.click(screen.getByText('Été 2025'))
 
     await waitFor(() => {
       expect(screen.queryByText('Payer cette facture')).not.toBeInTheDocument()

@@ -1,6 +1,6 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { HiOutlineCash, HiInformationCircle, HiChevronDown, HiChevronUp, HiExclamationCircle, HiCheckCircle } from "react-icons/hi";
 import { Tooltip } from "flowbite-react";
@@ -8,8 +8,8 @@ import { getStudentBillsS } from "../../services/bill.service";
 import { getSessionCoursePriceS } from "../../services/course.service";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-
-const SESSIONS = ["Hiver", "Été", "Automne"];
+import { calcTotal } from "../../utils/bill.util";
+import { getRecentSessions, sessionLabel } from "../../utils/sessions.util";
 
 const fmt = (dateString) => {
   if (!dateString) return "—";
@@ -126,10 +126,12 @@ const BillDetail = ({ bill, courses, total, onPay }) => {
 // ── Page principale ──────────────────────────────────────────────────────────
 const Bill = ({ user }) => {
   const navigate = useNavigate();
-  const currentYear = new Date().getFullYear().toString();
+  // Onglets : les 3 dernières sessions, la dernière étant la session en cours (ou la prochaine pendant les vacances).
+  // L'année vient de chaque session : en mars 2026, ce sont Été 2025, Automne 2025 et Hiver 2026.
+  const sessionTabs = useMemo(() => getRecentSessions(new Date(), 3), []);
 
   const [studentBills, setStudentBills] = useState([]);
-  const [activeSession, setActiveSession] = useState("Hiver");
+  const [activeTab, setActiveTab] = useState(() => sessionTabs[sessionTabs.length - 1]);
   const [studentCourses, setStudentCourses] = useState([]);
   const [billToDisplay, setBillToDisplay] = useState(null);
   const [total, setTotal] = useState(0);
@@ -140,10 +142,8 @@ const Bill = ({ user }) => {
   const getCourses = useCallback(async (year, session) => {
     try {
       const res = await getSessionCoursePriceS({ permanentCode: user.permanentCode, yearCourse: year, sessionCourse: session });
-      if (res.success) {
-        setStudentCourses(res.courses);
-      }
-      setStudentCourses([]);
+      // (corrige un bug : la liste était vidée juste après avoir été remplie)
+      setStudentCourses(res.success ? res.courses : []);
     } catch (e) { console.error(e); setStudentCourses([]); }
   }, [user])
 
@@ -152,7 +152,8 @@ const Bill = ({ user }) => {
       setIsLoading(true);
       try {
         const bills = await getStudentBillsS(user.permanentCode);
-        setStudentBills(bills);
+        // Le service renvoie { success: false } en cas d'échec (au lieu d'un tableau)
+        setStudentBills(Array.isArray(bills) ? bills : []);
       } catch (e) { console.error(e); }
       finally { setIsLoading(false); }
     };
@@ -174,24 +175,8 @@ const Bill = ({ user }) => {
     }
   };
 
-    loadSession(currentYear, activeSession);
-  }, [activeSession, currentYear, getCourses, studentBills]);
-
-  const calcTotal = (bill) => {
-    if (!bill) return 0;
-    let t = 0;
-    t += bill.generalExpenses           || 0;
-    t += bill.sportsAdministrationFees  || 0;
-    t += bill.dentalInsurance           || 0;
-    t += bill.insuranceFees             || 0;
-    t += bill.amount                    || 0;
-    t -= bill.refundsAndAdjustments     || 0;
-    return t;
-  };
-
-  const handleSessionClick = (session) => {
-    setActiveSession(session);
-  };
+    loadSession(String(activeTab.year), activeTab.session);   // le back attend l'année en texte
+  }, [activeTab, getCourses, studentBills]);
 
   const handleHistoryRowClick = async (bill) => {
     if (expandedBill?.yearStudy === bill.yearStudy && expandedBill?.sessionStudy === bill.sessionStudy) {
@@ -211,7 +196,7 @@ const Bill = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
             <p className="text-sm font-semibold text-slate-900">Mes factures</p>
-            <p className="text-xs text-slate-400">Session {currentYear}</p>
+            <p className="text-xs text-slate-400">Factures par session</p>
           </div>
         </div>
 
@@ -219,21 +204,24 @@ const Bill = ({ user }) => {
 
           {/* ── Onglets session ── */}
           <div className="bg-white border border-slate-200 rounded-xl p-6">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Session {currentYear}</p>
-            <div className="flex gap-2 mb-1">
-              {SESSIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => handleSessionClick(s)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                    activeSession === s
-                      ? "bg-blue-800 text-white border-blue-800"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-blue-700 hover:text-blue-800"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Sessions récentes</p>
+            <div className="flex gap-2 mb-1 flex-wrap">
+              {sessionTabs.map((tab) => {
+                const label = sessionLabel(tab);
+                return (
+                  <button
+                    key={label}
+                    onClick={() => setActiveTab(tab)}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                      sessionLabel(activeTab) === label
+                        ? "bg-blue-800 text-white border-blue-800"
+                        : "bg-white text-slate-600 border-slate-200 hover:border-blue-700 hover:text-blue-800"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
 
             {isLoading ? (
@@ -246,7 +234,7 @@ const Bill = ({ user }) => {
                 onPay={() => navigate("/payment/courses", { state: { billToDisplay } })}
               />
             ) : (
-              <div className="mt-6 text-sm text-slate-400">Aucune facture pour la session {activeSession} {currentYear}.</div>
+              <div className="mt-6 text-sm text-slate-400">Aucune facture pour la session {sessionLabel(activeTab)}.</div>
             )}
           </div>
 

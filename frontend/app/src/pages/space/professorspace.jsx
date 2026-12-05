@@ -4,6 +4,7 @@ import { HiPencilAlt, HiEye } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import profPicture from "../../assets/img/Professor.jpg";
 import { Link } from 'react-router-dom'
+import { sessionHeaderLabel } from "../../utils/sessions.util";
  
 // Données fictives — à brancher sur ton API
 const MOCK_COURSES = [
@@ -51,7 +52,7 @@ const ProfessorSpace = ({ user }) => {
             <p className="text-sm font-semibold text-slate-900">
               Bonjour, {firstName} 👋
             </p>
-            <p className="text-xs text-slate-400">Session Hiver 2025</p>
+            <p className="text-xs text-slate-400">{sessionHeaderLabel()}</p>
           </div>
         </div>
  

@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
@@ -12,18 +13,21 @@ namespace MyUAAcademiaB.Interfaces
         /*CREATE*/
         Employees CreateEmployee(Employees employees);
         EmployeesContracts CreateUserContract(EmployeesContracts employeeContract);
+        // Attributions (avec l'employé et le poste) : toutes, ou celles d'un employé
+        ICollection<EmployeesContracts> GetAssignments(string? empCode);
+        EmployeesContracts? GetAssignment(string empCode, string contractCode);
+        EmployeesContracts UpdateAssignment(EmployeesContracts assignment);
+        void UpdateRole(string code, UserRole role);
 
         /*READ*/
         Employees GetEmployee(string code);
         ICollection<Employees> GetEmployees();
-        Employees GetUserForReset(ResetCredentialsDto resetCredentials);
-        //ICollection<EmployeeV2Dto> GetEmployeesV2();
+        Employees GetEmployeeForReset(ResetCredentialsDto resetCredentials);
 
         /*UPDATE*/
         Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials);
-        bool ActivateEmployeeAccount(ActivationRequest activationRequest);
-        bool ValidateEmployeeAccount(ValidationRequest validationRequest);
         Employees UpdateEmployee(EmployeeTU eltsToUpdate);
+        void SetSuspended(string code, bool isSuspended);
 
         /*DELETE*/
     }

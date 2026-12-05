@@ -5,6 +5,9 @@ import { useForm } from "react-hook-form";
 import { HiCheck, HiExclamation, HiX, HiPlus } from "react-icons/hi";
 import { createClasseCourseS, getClassesCoursesS, getClassroomsS, getProgramCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
+import { SESSIONS } from "../../../utils/sessions.util";
+import SessionCopyPanel from "./sessioncopypanel";
+import { overlaps } from "../../../utils/planning.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
@@ -74,15 +77,17 @@ const CourseCreate = ({ user }) => {
   const watchYear    = watch("yearCourse");
   const watchCourse  = watch("courseSigle");
   const watchJour    = watch("jours");
-  const watchHoraire = watch("horaire");
+  const watchStart = watch("startTime");
+  const watchEnd   = watch("endTime");
+  const watchHoraire = watchStart && watchEnd ? `${watchStart}–${watchEnd}` : "";
   
   const getClassesCourses = useCallback(async () => { 
     try { 
-      setClassCourses(await getClassesCoursesS(programTitle)); 
+      setClassCourses(await getClassesCoursesS());
     } catch (e) { 
       console.error(e); 
     } 
-  }, [programTitle]);
+  }, []);
   
   useEffect(() => { 
     const getPrograms       = async () => { try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); } };
@@ -119,17 +124,18 @@ const CourseCreate = ({ user }) => {
       employeeCode:  user?.code,
     };
 
-    // Doublon
-    const exists = classCourses.find((c) =>
+    // Salle déjà occupée : même salle, même session (nom et année), plages qui se chevauchent le même jour
+    const conflict = classCourses.find((c) =>
       c.classeName    === payload.classeName    &&
       c.sessionCourse === payload.sessionCourse &&
-      c.yearCourse    === payload.yearCourse    &&
-      c.jours         === payload.jours         &&
-      c.startTime     === payload.startTime     &&
-      c.endTime       === payload.endTime
+      String(c.yearCourse) === String(payload.yearCourse) &&
+      overlaps(c, payload)
     );
-    
-    if (exists) { showAlert("error", "Cette salle est déjà occupée à cette plage horaire."); return; }
+
+    if (conflict) {
+      showAlert("error", `Cette salle est déjà occupée : ${conflict.courseSigle} le ${conflict.jours} de ${conflict.startTime} à ${conflict.endTime}.`);
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -238,9 +244,7 @@ const CourseCreate = ({ user }) => {
                     onChange={(e) => setSession(e.target.value)}
                   >
                     <option value="">Sélectionner</option>
-                    <option value="Hiver">Hiver</option>
-                    <option value="Été">Été</option>
-                    <option value="Automne">Automne</option>
+                    {SESSIONS.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
                   </select>
                 </Field>
               </div>
@@ -323,7 +327,7 @@ const CourseCreate = ({ user }) => {
                         const [eh, em] = end.split(":").map(Number);
                         const diff = (eh * 60 + em) - (sh * 60 + sm);
                         if (diff <= 0)   return "L'heure de fin doit être après l'heure de début.";
-                        if (diff < 120)   return "Un cours dure minimum 1 heure 30.";
+                        if (diff < 90)   return "Un cours dure minimum 1 heure 30.";
                         if (diff > 180)  return "Un cours dure maximum 3 heures.";
                         return true;
                       }
@@ -370,6 +374,8 @@ const CourseCreate = ({ user }) => {
                 </div>
               )}
             </div>
+
+            <SessionCopyPanel onCopied={getClassesCourses} />
 
             {/* Rappel des salles disponibles */}
             {classrooms.length > 0 && (

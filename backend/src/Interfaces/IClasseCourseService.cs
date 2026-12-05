@@ -1,9 +1,12 @@
-﻿using MyUAAcademiaB.Models;
+﻿using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Models;
 
 namespace MyUAAcademiaB.Interfaces
 {
     public interface IClasseCourseService
     {
-        ICollection<ClasseCoursesName> ClasseCoursesWithNames(ICollection<ClassesCourses> classesCourses, ICollection<Course1> courses);
+        AvailableCoursesResult GetAvailableCourses(RegistrationActor actor, string permanentCode, SessionKeyDto session);
+        CopySessionResult CopySession(RegistrationActor actor, CopySessionDto dto);
+        ProgramSessionCoursesResult GetProgramSessionClassesCourses(ProgramSessionDto dto);
     }
 }

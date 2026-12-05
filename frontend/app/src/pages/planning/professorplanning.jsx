@@ -1,8 +1,10 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/Professor.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import { getProfCourseS } from "../../services/course.service";
+import { getCurrentOrNextSession, getSessionAt, sessionLabel } from "../../utils/sessions.util";
+import { addDays, getMondayOf, initialWeekOf, isInSession, weekBounds } from "../../utils/planning.util";
 
 const DAYS  = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8);
@@ -16,26 +18,32 @@ const COLORS  = [
 ];
 
 const parseTime = (t) => { if (!t) return 0; const [h,m] = t.replace("h",":").split(":").map(Number); return h + (m||0)/60; };
-const getMondayOf = (d) => { const r=new Date(d); const day=r.getDay(); r.setDate(r.getDate()+(day===0?-6:1-day)); r.setHours(0,0,0,0); return r; };
-const addDays = (d,n) => { const r=new Date(d); r.setDate(r.getDate()+n); return r; };
 const fmtDate = (d) => d.toLocaleDateString("fr-CA",{day:"numeric",month:"short"});
 
 export const ProfessorAcademicPlanning = ({ user }) => {
-  const [courses, setCourses]     = useState([]);
-  const [weekStart, setWeekStart] = useState(getMondayOf(new Date()));
   const today = new Date();
+  // Comme le planning étudiant : la session en cours, ou la prochaine pendant les vacances, jamais un mélange
+  const activeSession = useMemo(() => getCurrentOrNextSession(new Date()), []);
+  const isUpcoming    = !getSessionAt(today);
+  const [courses, setCourses]     = useState([]);
+  const [weekStart, setWeekStart] = useState(() => initialWeekOf(activeSession));
 
   useEffect(() => { 
     const load = async () => {
       try {
         const res  = await getProfCourseS(user?.code);
         const all  = Array.isArray(res) ? res : res?.courses ?? res?.data ?? [];
-        setCourses(all.filter((c) => c.taughtBy === user?.code));
+        setCourses(all.filter((c) => c.taughtBy === user?.code && isInSession(c, activeSession)));
       } catch (e) { console.error(e); }
     };
 
     load(); 
-  }, [user]);
+  }, [user, activeSession]);
+
+  // Navigation bornée à la session
+  const { first, last } = weekBounds(activeSession);
+  const canPrev = weekStart > first;
+  const canNext = weekStart < last;
 
 
   const colorMap = {};
@@ -60,13 +68,19 @@ export const ProfessorAcademicPlanning = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
           <div>
             <p className="text-sm font-semibold text-slate-900">Mes cours — planning académique</p>
-            <p className="text-xs text-slate-400">{courses.length} cours assigné{courses.length>1?"s":""} cette session</p>
+            <p className="text-xs text-slate-400">
+              {`${isUpcoming ? "Prochaine session : " : ""}${sessionLabel(activeSession)} · ${courses.length} cours assigné${courses.length>1?"s":""}`}
+            </p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={()=>setWeekStart(addDays(weekStart,-7))} className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 transition-colors"><HiChevronLeft className="w-4 h-4 text-slate-600"/></button>
+            <button onClick={()=>canPrev && setWeekStart(addDays(weekStart,-7))} disabled={!canPrev} aria-label="Semaine précédente"
+              className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><HiChevronLeft className="w-4 h-4 text-slate-600"/></button>
             <span className="text-sm font-medium text-slate-700 min-w-[160px] text-center">{fmtDate(weekStart)} – {fmtDate(addDays(weekStart,4))}</span>
-            <button onClick={()=>setWeekStart(addDays(weekStart,7))} className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 transition-colors"><HiChevronRight className="w-4 h-4 text-slate-600"/></button>
-            <button onClick={()=>setWeekStart(getMondayOf(new Date()))} className="text-xs font-medium text-blue-700 border border-blue-200 hover:border-blue-400 px-3 py-1.5 rounded-lg transition-colors">Aujourd&apos;hui</button>
+            <button onClick={()=>canNext && setWeekStart(addDays(weekStart,7))} disabled={!canNext} aria-label="Semaine suivante"
+              className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"><HiChevronRight className="w-4 h-4 text-slate-600"/></button>
+            {!isUpcoming && (
+              <button onClick={()=>setWeekStart(getMondayOf(new Date()))} className="text-xs font-medium text-blue-700 border border-blue-200 hover:border-blue-400 px-3 py-1.5 rounded-lg transition-colors">Aujourd&apos;hui</button>
+            )}
           </div>
         </div>
 

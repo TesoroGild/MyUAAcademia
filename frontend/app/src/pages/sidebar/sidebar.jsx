@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Avatar } from "flowbite-react";
 import { logoutS } from "../../services/auth.service";
 
@@ -7,7 +7,7 @@ import { logoutS } from "../../services/auth.service";
 import {
   HiChartPie, HiUser, HiCurrencyDollar, HiClipboardList,
   HiLogout, HiChevronDown, HiChevronRight, HiAcademicCap,
-  HiTable, HiOutlineClipboardList, HiPencilAlt,
+  HiTable, HiOutlineClipboardList, HiPencilAlt, HiInbox,
 } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import { GiPathDistance } from "react-icons/gi";
@@ -22,6 +22,7 @@ const getNavItems = (user) => {
   if (role === "student") return [
     { label: "Tableau de bord", icon: HiChartPie, to: "/studentspace" },
     { label: "Profil",          icon: HiUser,     to: `/student/${code}` },
+    { label: "Candidatures",    icon: HiInbox,    to: "/applications" },
     { label: "Factures",        icon: HiCurrencyDollar, to: "/bill/courses" },
     {
       label: "Cours", icon: RiGraduationCapFill,
@@ -75,7 +76,9 @@ const getNavItems = (user) => {
         { label: "Liste des employés",  to: "/employee/employee/list" },
         { label: "Créer un employé",    to: "/employee/employee/create" },
         { label: "Attribuer un prof",   to: "/employee/employee/assign-course" },
-        { label: "Créer un contrat",   to: "/employee/contracts" }
+        // Un poste (offre) donne le rôle ; « Attribuer un contrat » lie un employé à un poste, avec ses dates réelles
+        { label: "Postes",              to: "/employee/contracts" },
+        { label: "Attribuer un contrat", to: "/employee/contracts/assign" },
       ],
     },
     { label: "Emplois du temps",   icon: HiTable,    to: "/adminplanning" },
@@ -149,14 +152,15 @@ const NavItem = ({ item }) => {
 // ── Composant principal ───────────────────────────────────────────────────────
 
 const Sidebar = ({ user, profilePic }) => {
-  const navigate = useNavigate();
   const role = user?.userRole?.toLowerCase();
   const navItems = getNavItems(user);
 
   const roleLabel = {
     student:   "Étudiant",
     professor: "Professeur",
-    admin:     "Administrateur"
+    admin:     "Administrateur",
+    director: "Directeur", 
+    secretary: "Secrétaire"
   }[role] ?? "Utilisateur";
 
   const loginRedirect = ["student"].includes(role)
@@ -166,7 +170,10 @@ const Sidebar = ({ user, profilePic }) => {
   const logout = async () => {
     try {
       const result = await logoutS();
-      if (result.success) navigate(loginRedirect);
+      if (result.success) {
+        localStorage.clear();
+        window.location.assign(loginRedirect);
+      }
     } catch (e) {
       console.error(e);
     }

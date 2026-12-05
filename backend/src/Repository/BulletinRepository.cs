@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -56,7 +57,7 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public string? GetCourseMention(SchoolReportKeysDto schoolReportKeys)
+        public Mention? GetCourseMention(SchoolReportKeysDto schoolReportKeys)
         {
             return _context.Bulletins.Where(bu => bu.Sigle == schoolReportKeys.Sigle && bu.PermanentCode == schoolReportKeys.PermanentCode)
                 .Select(bu => bu.Mention)

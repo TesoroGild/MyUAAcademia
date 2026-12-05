@@ -1,7 +1,9 @@
 ﻿using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -36,18 +38,10 @@ namespace MyUAAcademiaB.Repository
             return _context.Users.Any(e => e.PermanentCode == permanentCode && e.PersonalEmail == email);
         }
 
-        public ICollection<Users> GetProfessors()
-        {
-            return _context.Users
-                .Where(u => u.UserRole == "professor")
-                .OrderBy(u => u.LastName)
-                .ToList();
-        }
-
         public ICollection<Users> GetStudents()
         {
             return _context.Users
-                .Where(u => u.UserRole == "student")
+                .Where(u => u.UserRole == UserRole.Student)
                 .OrderBy(u => u.LastName)
                 .ToList();
         }
@@ -55,7 +49,7 @@ namespace MyUAAcademiaB.Repository
         public ICollection<Users> GetStudentsV2()
         {
             return _context.Users
-                .Where(u => u.UserRole == "student")
+                .Where(u => u.UserRole == UserRole.Student)
                 .OrderBy(u => u.LastName)
                 .ToList();
         }
@@ -86,6 +80,15 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
+        public Task<IDbContextTransaction> BeginTransactionAsync() => _context.Database.BeginTransactionAsync();
+
+        public bool ProfessionalEmailExists(string email)
+        {
+            var e = email.ToLower();
+            return _context.Users.Any(u => u.ProfessionalEmail.ToLower() == e)
+                || _context.Employees.Any(x => x.ProfessionalEmail.ToLower() == e);
+        }
+
         public Users GetUser(string permanentCode)
         {
             return _context.Users.Where(u => u.PermanentCode.ToUpper() == permanentCode.ToUpper())
@@ -105,41 +108,6 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
-        public bool ActivateStudentAccount(ActivationRequest activationRequest)
-        {
-            var student = GetUser(activationRequest.Code);
-            var activeAccount = 0;
-
-            if (activationRequest.IsActivate) activeAccount = 1;
-            else activeAccount = 0;
-
-            if (student != null)
-            {
-                student.IsActivated = activeAccount;
-                _context.Users.Update(student);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
-        public bool ValidateUserAccount(ValidationRequest validationRequest)
-        {
-            var student = GetUser(validationRequest.Code);
-            bool validateAccount;
-            if (validationRequest.IsValidated) validateAccount = true;
-            else validateAccount = false;
-
-            if (student != null)
-            {
-                student.IsValidated = validateAccount;
-                _context.Users.Update(student);
-                _context.SaveChanges();
-                return true;
-            }
-            return false;
-        }
-
         public async Task<int> UpdatePasswordAsync(ResetPasswordCredentials resetPasswordCredentials)
         {//Employees - Users
             var employee = await _context.Users
@@ -160,11 +128,23 @@ namespace MyUAAcademiaB.Repository
 
             if (student != null)
             {
-                student.PhoneNumber = eltToUpdate.PhoneNumber;
-                student.Nas = eltToUpdate.Nas;
+                if (eltToUpdate.PhoneNumber != null) student.PhoneNumber = eltToUpdate.PhoneNumber;
+                if (eltToUpdate.Nas.HasValue) student.Nas = eltToUpdate.Nas.Value;
 
-                if (eltToUpdate.Pwd != null && eltToUpdate.Pwd.Trim() != "")
-                    student.Pwd = eltToUpdate.Pwd.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.Pwd))
+                    student.Pwd = eltToUpdate.Pwd;
+
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.StreetAddress)) student.StreetAddress = eltToUpdate.StreetAddress.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.PersonalEmail)) student.PersonalEmail = eltToUpdate.PersonalEmail.Trim();
+
+                // Identité : le contrôleur ne laisse passer ces champs que pour le personnel
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.FirstName)) student.FirstName = eltToUpdate.FirstName.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.LastName)) student.LastName = eltToUpdate.LastName.Trim();
+                if (!string.IsNullOrWhiteSpace(eltToUpdate.Nationality)) student.Nationality = eltToUpdate.Nationality.Trim();
+                if (eltToUpdate.BirthDay.HasValue) student.BirthDay = eltToUpdate.BirthDay.Value;
+                if (eltToUpdate.Sexe.HasValue) student.Sexe = eltToUpdate.Sexe.Value;
+                if (eltToUpdate.LegalStatus.HasValue) student.LegalStatus = eltToUpdate.LegalStatus.Value;
+                if (eltToUpdate.NewProfessionalEmail != null) student.ProfessionalEmail = eltToUpdate.NewProfessionalEmail;
 
                 _context.Users.Update(student);
                 _context.SaveChanges();

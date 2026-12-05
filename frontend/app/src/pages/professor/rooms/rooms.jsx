@@ -1,12 +1,12 @@
 import Sidebar from "../../sidebar/sidebar";
 import profPicture from "../../../assets/img/Professor.jpg";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { HiSearch, HiX, HiCheck } from "react-icons/hi";
 import { getClassroomsS, getClassesCoursesS } from "../../../services/course.service";
+import { getCurrentOrNextSession, getUpcomingSessions, sessionLabel } from "../../../utils/sessions.util";
 
 const DAYS   = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
 const PLAGES = ["09:30–12:30", "13:30–16:30", "18:00–21:00"];
-const SESSIONS = ["Hiver", "Été", "Automne"];
 
 const parseTime = (t) => {
   if (!t) return 0;
@@ -28,15 +28,23 @@ const ProfessorRooms = ({ user }) => {
   const [filterType, setFilterType]     = useState("");
   const [selectedDay, setSelectedDay]   = useState("");
   const [selectedPlage, setSelectedPlage] = useState("");
-  const [selectedSession, setSelectedSession] = useState("");
   const [isLoading, setIsLoading]       = useState(false);
+  const sessionChoices = useMemo(() => {
+  const first = getCurrentOrNextSession(new Date());
+    return [first, ...getUpcomingSessions(first.end, 1)];
+  }, []);
+  const [selectedSession, setSelectedSession] = useState(() => sessionLabel(sessionChoices[0]));
+  const chosen = sessionChoices.find((s) => sessionLabel(s) === selectedSession);
+
+// Un cours occupe la salle seulement s'il est dans la même session ET la même année
+const sameSession = (c) => chosen && c.sessionCourse === chosen.session && String(c.yearCourse) === String(chosen.year);
 
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [rms, courses] = await Promise.all([getClassroomsS(), getClassesCoursesS("")]);
+      const [rms, courses] = await Promise.all([getClassroomsS(), getClassesCoursesS()]);
       setRooms(Array.isArray(rms) ? rms : []);
       setAllCourses(Array.isArray(courses) ? courses : courses?.courses ?? courses?.data ?? []);
     } catch (e) { console.error(e); }
@@ -51,7 +59,7 @@ const ProfessorRooms = ({ user }) => {
     return allCourses.some((c) =>
       c.classeName === room.classeName &&
       c.jours?.toLowerCase() === selectedDay.toLowerCase() &&
-      c.sessionCourse === selectedSession &&
+      sameSession(c) &&
       plageOverlaps(selectedPlage, c.startTime, c.endTime)
     );
   };
@@ -62,7 +70,7 @@ const ProfessorRooms = ({ user }) => {
     return allCourses.find((c) =>
       c.classeName === room.classeName &&
       c.jours?.toLowerCase() === selectedDay.toLowerCase() &&
-      c.sessionCourse === selectedSession &&
+      sameSession(c) &&
       plageOverlaps(selectedPlage, c.startTime, c.endTime)
     );
   };
@@ -104,12 +112,15 @@ const ProfessorRooms = ({ user }) => {
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Session</label>
                 <div className="flex gap-2 flex-wrap">
-                  {SESSIONS.map((s) => (
-                    <button key={s} onClick={() => setSelectedSession(selectedSession === s ? "" : s)}
-                      className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${selectedSession === s ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
-                      {s}
-                    </button>
-                  ))}
+                  {sessionChoices.map((s) => {
+                    const label = sessionLabel(s);
+                    return (
+                      <button key={label} onClick={() => setSelectedSession(selectedSession === label ? "" : label)}
+                        className={`text-xs font-medium px-3 py-1.5 rounded-full border transition-colors ${selectedSession === label ? "bg-blue-800 text-white border-blue-800" : "bg-white text-slate-600 border-slate-200 hover:border-blue-700"}`}>
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

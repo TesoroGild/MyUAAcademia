@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -56,10 +57,27 @@ namespace MyUAAcademiaB.Services
 
                 var result = _passwordHasher.VerifyHashedPassword(user.PermanentCode, user.Pwd, credentials.Pwd);
 
+                //if (result == PasswordVerificationResult.Success)
+                //{
+                //    var counts = ApplicationCountsDto.From(
+                //        _userProgramInterface.GetStudentPrograms(user.PermanentCode).Select(p => p.Status));
+
+                //    if (!ApplicationRules.CanLogin(counts))
+                //    {
+                //        return new AuthResponse
+                //        {
+                //            StatusCode = 403,
+                //            ErrorMessage = counts.Pending > 0
+                //                ? "Votre dossier est en cours d'étude."
+                //                : "Votre candidature a été refusée."
+                //        };
+                //    }
+
+                //    return new AuthResponse { User = user, StatusCode = 200 };
+                //}
+
                 if (result == PasswordVerificationResult.Success)
-                {
                     return new AuthResponse { User = user, StatusCode = 200 };
-                }
 
                 return new AuthResponse { StatusCode = 400, ErrorMessage = "Identifiants invalides." };
             }

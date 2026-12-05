@@ -1,8 +1,9 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 
@@ -26,20 +27,25 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("")]
         [ProducesResponseType(200, Type = typeof(Contracts))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult CreateContract([FromBody] ContractTCDto contractToCreate)
         {
             if (contractToCreate == null) return BadRequest(ModelState);
 
-            string codeEmp = contractToCreate.TypeOfEmployment == "Temps plein" ? "1" : "2";
+            var roleError = CheckGrantedRole(contractToCreate.GrantedRole);
+            if (roleError != null)
+                return BadRequest(new { success = false, message = roleError });
+
+            string codeEmp = contractToCreate.TypeOfEmployment == EmploymentType.FullTime ? "1" : "2";
 
             string codeOffer = contractToCreate.TypeOfOffer switch
             {
-                "Permanent" => "1",
-                "Temporaire" => "2",
-                "Saisonnier" => "3",
-                "Remplacement" => "4",
-                "Stage" => "5",
+                OfferType.Permanent => "1",
+                OfferType.Temporary => "2",
+                OfferType.Seasonal => "3",
+                OfferType.Replacement => "4",
+                OfferType.Internship => "5",
+                OfferType.FixedTerm => "6",
                 _ => "0"
             };
 
@@ -73,10 +79,23 @@ namespace MyUAAcademiaB.Controllers
                 _ => "0"
             };
 
-            string sequence = 100.ToString().PadLeft(3, '0');
-            contractToCreate.Code = codeEmp + codeOffer + codeDept + codeFac + sequence;
+            var prefix = codeEmp + codeOffer + codeDept + codeFac;
+            var sequence = _contractInterface.NextContractSequence(prefix);
+            if (sequence == null)
+                return Conflict(new { success = false, message = "Plus aucun numéro disponible pour ce type de poste." });
+
+            contractToCreate.Code = prefix + sequence.Value.ToString("D3");
             var contractMap = _mapper.Map<Contracts>(contractToCreate);
-            var contractCreated = _contractInterface.CreateContract(contractMap);
+
+            Contracts? contractCreated;
+            try
+            {
+                contractCreated = _contractInterface.CreateContract(contractMap);
+            }
+            catch (DbUpdateException)
+            {
+                return Conflict(new { success = false, message = "Un poste vient d'être créé avec le même numéro. Réessayez." });
+            }
 
             if (contractCreated == null)
             {
@@ -88,10 +107,20 @@ namespace MyUAAcademiaB.Controllers
         }
 
 
+        // Rôles qu'un poste peut donner. Pas Admin (compte institutionnel, exempté de contrat), pas Student.
+        public static readonly UserRole[] GrantableRoles = [UserRole.Professor, UserRole.Director, UserRole.Secretary, UserRole.Cashier];
+
+        private static string? CheckGrantedRole(UserRole? role) => role switch
+        {
+            null => "Le rôle donné par le poste est obligatoire.",
+            var r when !GrantableRoles.Contains(r.Value) => "Ce rôle ne peut pas être donné par un poste (Professor, Director, Secretary ou Cashier).",
+            _ => null
+        };
+
         //READ
         [HttpGet("")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Contracts>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         public IActionResult GetContracts()
         {
             var contracts = _contractInterface.GetContracts();
@@ -105,7 +134,7 @@ namespace MyUAAcademiaB.Controllers
         //READ
         [HttpGet("{code}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Contracts>))]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}")]
         public IActionResult GetContract(string code)
         {
             return Ok();

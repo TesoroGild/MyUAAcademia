@@ -2,9 +2,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using System.Collections.Generic;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -25,8 +25,8 @@ namespace MyUAAcademiaB.Controllers
         [HttpPost("classes")]
         [ProducesResponseType(200, Type = typeof(Classes))]
         [ProducesResponseType(400)]
-        [Authorize(Roles = "admin, director")]
-        public IActionResult CreateCourse([FromBody] ClasseDto classeTocreate)
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}")]
+        public IActionResult CreateClass([FromBody] ClasseDto classeTocreate)
         {
             if (classeTocreate == null) return BadRequest(ModelState);
 
@@ -34,7 +34,7 @@ namespace MyUAAcademiaB.Controllers
 
             if (classeExist)
             {
-                ModelState.AddModelError("", "Le classe existe déjà.");
+                ModelState.AddModelError("", "La salle existe déjà.");
                 return StatusCode(422, ModelState);
             }
 
@@ -45,7 +45,7 @@ namespace MyUAAcademiaB.Controllers
 
             if (classeCreated == null)
             {
-                ModelState.AddModelError("", "Erreur lors de la création d'une classe.");
+                ModelState.AddModelError("", "Erreur lors de l'ajout d'une salle.");
                 return StatusCode(500, ModelState);
             }
 
@@ -83,7 +83,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("classes-the-biggest")]
         [ProducesResponseType(200, Type = typeof(ClasseDto))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetTheBiggestRoom()
         {
             var theBiggestClasse = _classeInterface.GetTheBiggestRoom();
@@ -96,7 +96,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpGet("classes-the-smallest")]
         [ProducesResponseType(200, Type = typeof(ClasseDto))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetTheSmallestRoom()
         {
             var theSmallestClasse = _classeInterface.GetTheSmallestRoom();
@@ -109,7 +109,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("classes-with-places")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Classes>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetRoomsWithXPlaces([FromBody] int nbPlaces)
         {
             if (nbPlaces < 0)
@@ -126,7 +126,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("classes-with-more-places")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Classes>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetRoomsBiggerThanXPlaces([FromBody] int nbPlaces)
         {
             if (nbPlaces < 0)
@@ -143,7 +143,7 @@ namespace MyUAAcademiaB.Controllers
 
         [HttpPost("classes-with-less-places")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<Classes>))]
-        [Authorize(Roles = "admin, director, professor")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetRoomsSmallerThanXPlaces([FromBody] int nbPlaces)
         {
             if (nbPlaces < 0)
@@ -163,7 +163,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Classes))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
-        [Authorize(Roles = "admin, director")]
+        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult UpdateClasse([FromBody] ClasseDto classeToUpdate, string newClasseName)
         {
             if (classeToUpdate == null) return BadRequest(ModelState);

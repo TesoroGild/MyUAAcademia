@@ -3,14 +3,14 @@ import logo from "../../../assets/img/UA_Logo2.jpg";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProgramsByGradeS } from "../../../services/program.service";
+import { gradeLabel } from "../../../utils/grades.utill";
 
 const GRADE_CONFIG = {
-  "Certificat":   { color: "bg-slate-100 text-slate-700 border-slate-200",   accent: "border-slate-400"   },
-  "BTS":          { color: "bg-teal-50 text-teal-700 border-teal-100",        accent: "border-teal-500"    },
-  "Baccalauréat": { color: "bg-blue-50 text-blue-700 border-blue-100",        accent: "border-blue-600"    },
-  "Licence":      { color: "bg-blue-50 text-blue-700 border-blue-100",        accent: "border-blue-600"    },
-  "Master":       { color: "bg-violet-50 text-violet-700 border-violet-100",  accent: "border-violet-600"  },
-  "Doctorat":     { color: "bg-amber-50 text-amber-700 border-amber-100",     accent: "border-amber-500"   },
+  Certificate: { color: "bg-slate-100 text-slate-700 border-slate-200",  accent: "border-slate-400"  },
+  BTS:         { color: "bg-teal-50 text-teal-700 border-teal-100",       accent: "border-teal-500"   },
+  Bachelor:    { color: "bg-blue-50 text-blue-700 border-blue-100",       accent: "border-blue-600"   },
+  Master:      { color: "bg-violet-50 text-violet-700 border-violet-100", accent: "border-violet-600" },
+  Doctorate:   { color: "bg-amber-50 text-amber-700 border-amber-100",    accent: "border-amber-500"  },
 };
 
 const ProgramsByGrade = () => {
@@ -20,7 +20,7 @@ const ProgramsByGrade = () => {
   const [openId, setOpenId]               = useState(null);
   const [isLoading, setIsLoading]         = useState(false);
 
-  const config = GRADE_CONFIG[grade] ?? GRADE_CONFIG["Certificat"];
+  const config = GRADE_CONFIG[grade] ?? GRADE_CONFIG.Certificate;
 
   useEffect(() => {
     const getProgramsByGrade = async () => {
@@ -45,7 +45,7 @@ const ProgramsByGrade = () => {
       state: {
         progT: {
           value: pgr.title,
-          label: `${pgr.title} | ${pgr.grade} : ${pgr.programName}`,
+          label: `${pgr.title} | ${gradeLabel(pgr.grade)} : ${pgr.programName}`,
         },
       },
     });
@@ -77,10 +77,10 @@ const ProgramsByGrade = () => {
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-6 py-12">
           <span className={`inline-block text-xs font-semibold border px-3 py-1 rounded-full mb-4 ${config.color}`}>
-            {grade}
+            {gradeLabel(grade)}
           </span>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">
-            Nos programmes en {grade}
+            Nos programmes en {gradeLabel(grade)}
           </h1>
           <p className="text-slate-500 text-sm">
             {isLoading ? "Chargement..." : `${gradePrograms.length} programme${gradePrograms.length > 1 ? "s" : ""} disponible${gradePrograms.length > 1 ? "s" : ""}`}
@@ -153,7 +153,7 @@ const ProgramsByGrade = () => {
                       <div className="grid sm:grid-cols-3 gap-4 mb-4">
                         <div>
                           <p className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Niveau</p>
-                          <p className="text-sm text-slate-800 font-medium">{program.grade}</p>
+                          <p className="text-sm text-slate-800 font-medium">{gradeLabel(program.grade)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Faculté</p>

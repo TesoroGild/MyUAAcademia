@@ -123,6 +123,15 @@ namespace MyUAAcademiaB.Repository
                 && bi.YearStudy == yearCourse && bi.SessionStudy == sessionCourse && bi.ProgramTitle == programTitle);
         }
 
+        public Bills? FindBill(string sessionStudy, string yearStudy, string permanentCode) =>
+            _context.Bills.Find(sessionStudy, yearStudy, permanentCode);
+
+        public void DeleteBill(Bills bill)
+        {
+            _context.Bills.Remove(bill);
+            _context.SaveChanges();
+        }
+
 
         /*UPDATE*/
         public int UpdateBill(Bills bill)

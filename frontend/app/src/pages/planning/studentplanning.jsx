@@ -1,18 +1,12 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import { getStudentSessionCoursesS } from "../../services/course.service";
+import { getCurrentOrNextSession, getSessionAt, sessionLabel } from "../../utils/sessions.util";
 
 // ── Config ───────────────────────────────────────────────────────────────────
 const today = new Date();
-const year  = today.getFullYear();
-
-const PERIODS = [
-  { session: "Hiver",   start: new Date("2026-01-05"), end: new Date("2026-04-27") },
-  { session: "Été",     start: new Date("2026-05-02"), end: new Date("2026-08-15") },
-  { session: "Automne", start: new Date("2025-09-02"), end: new Date("2025-12-20") },
-];
 
 const DAYS   = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
 const HOURS  = Array.from({ length: 13 }, (_, i) => i + 8); // 8h → 20h
@@ -29,9 +23,6 @@ const parseTime = (t) => {
   const [h, m] = t.split(":").map(Number);
   return h + (m || 0) / 60;
 };
-
-const getActiveSession = () =>
-  PERIODS.find((p) => p.start <= today && today <= p.end) ?? null;
 
 // Lundi de la semaine contenant `date`
 const getMondayOf = (date) => {
@@ -63,21 +54,22 @@ const COLORS = [
 
 // ── Composant principal ───────────────────────────────────────────────────────
 const StudentPlanning = ({ user }) => {
-  const [courses, setCourses] = useState([]);
-  const [weekStart, setWeekStart] = useState(() => {
-    const session = getActiveSession();
-    const base    = session ? new Date(Math.max(session.start, today)) : today;
-    return getMondayOf(base);
-  });
+  // Session en cours, ou la prochaine pendant les vacances (l'étudiant y est peut-être déjà inscrit).
+  // useMemo : un objet stable, sinon l'effet de chargement tournerait en boucle.
+  const activeSession = useMemo(() => getCurrentOrNextSession(today), []);
+  const isUpcoming    = !getSessionAt(today);
 
-  const activeSession = getActiveSession();
+  const [courses, setCourses] = useState([]);
+  const [weekStart, setWeekStart] = useState(() =>
+    getMondayOf(new Date(Math.max(activeSession.start, today)))
+  );
 
   useEffect(() => {
     const loadCourses = async (session) => {
       try {
         const res = await getStudentSessionCoursesS({
           permanentCode: user.permanentCode,
-          yearCourse: year + "",
+          yearCourse: String(activeSession.year),
           sessionCourse: session,
         });
         if (res.success) setCourses(res.courses);
@@ -132,9 +124,7 @@ const StudentPlanning = ({ user }) => {
           <div>
             <p className="text-sm font-semibold text-slate-900">Calendrier</p>
             <p className="text-xs text-slate-400">
-              {activeSession
-                ? `${activeSession.session} ${year} · ${fmtDate(activeSession.start)} – ${fmtDate(activeSession.end)}`
-                : "Aucune session active"}
+              {`${isUpcoming ? "Prochaine session : " : ""}${sessionLabel(activeSession)} · ${fmtDate(activeSession.start)} – ${fmtDate(activeSession.end)}`}
             </p>
           </div>
           {/* Navigation semaine */}
