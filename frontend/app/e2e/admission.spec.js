@@ -53,11 +53,15 @@ const fillForm = async (page) => {
   await page.fill('input[name="firstname"]', 'E2E');
   await page.selectOption('select[name="sexe"]', 'F');
 
-  // react-datepicker : on tape la date, puis Échap ferme le calendrier
+    // react-datepicker : on tape la date, puis Tab ferme le calendrier et passe au champ suivant.
+  // Pas Échap : il redonne le focus au champ de date un peu plus tard (setTimeout), et sur une
+  // machine lente la saisie suivante atterrissait dans la date (« 15/06/1995Japonaise »).
   const birthDay = page.getByPlaceholder('jj/mm/aaaa');
   await birthDay.click();
   await birthDay.fill('15/06/1995');
-  await page.keyboard.press('Escape');
+  await birthDay.press('Tab');
+  await expect(page.locator('.react-datepicker-popper')).toHaveCount(0);
+  await expect(birthDay).toHaveValue('15/06/1995');
 
   await page.fill('input[name="nationality"]', 'Japonaise');
   await page.fill('input[name="personalEmail"]', 'e2e.testeur@test.com');
