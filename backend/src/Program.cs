@@ -377,6 +377,11 @@ if (!app.Environment.IsEnvironment("Testing"))
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
         scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
+
+        // Mot de passe du compte admin par la configuration (le compte institutionnel n'a pas d'autre moyen)
+        var adminPassword = AdminPasswordBootstrap.Apply(db, scope.ServiceProvider.GetRequiredService<IAuthService>(), app.Configuration);
+        if (adminPassword is { } result)
+            app.Logger.LogWarning("{Result}", result.Message);
     }
 }
 
