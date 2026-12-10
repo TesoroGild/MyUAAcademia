@@ -121,6 +121,7 @@ builder.Services.AddScoped<IClasseCourseInterface, ClasseCourseRepository>();
 builder.Services.AddScoped<ICourseInterface, CourseRepository>();
 builder.Services.AddScoped<IProgramInterface, ProgramRepository>();
 builder.Services.AddScoped<IUserInterface, UserRepository>();
+builder.Services.AddScoped<IDemoStatsInterface, DemoStatsRepository>();
 builder.Services.AddScoped<IUserCourseInterface, UserCourseRepository>();
 builder.Services.AddScoped<IUserProgramInterface, UserProgramRepository>();
 builder.Services.AddScoped<IContractInterface, ContractRepository>();
