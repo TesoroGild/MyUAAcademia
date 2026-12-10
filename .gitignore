@@ -17,4 +17,4 @@ terraform/**/*.tfstate.backup
 terraform/**/.terraform/
 terraform/**/.terraform.lock.hcl
 terraform/**/terraform.tfvars
-terraform/**/*.tfvars
+terraform/**/*.tfvarsbackend/src/Uploads/
