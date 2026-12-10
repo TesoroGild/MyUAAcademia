@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import ResetPassword from "./resetpassword";
@@ -63,6 +63,19 @@ describe("Mot de passe oublié — non connecté", () => {
     identify();
     await waitFor(() => expect(verifyUser1ForResetS).toHaveBeenCalledWith({ code: "CODE", email: "a@b.c" }));
     expect(await screen.findByLabelText("Nouveau mot de passe")).toBeInTheDocument();
+  });
+
+  it("garde affiché le refus d'un compte admin", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const message = "Le mot de passe d'un compte admin ne se réinitialise pas par « Mot de passe oublié ».";
+    verifyUserForResetS.mockResolvedValue({ success: false, status: 403, code: "FORBIDDEN_ROLE", message });
+    renderReset(null, "?role=employee");
+    identify();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText("Code utilisateur")).toBeInTheDocument();   // reste à l'étape 1
+    vi.useRealTimers();
   });
 
   it("utilise la vérification employé par défaut et affiche le message d'erreur", async () => {

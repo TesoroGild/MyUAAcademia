@@ -58,7 +58,7 @@ const ResetPassword = ({user}) => {
 
   const showAlert = (type, message) => {
     setAlert({ type, message });
-    if (type !== "success") setTimeout(() => setAlert(null), 5000);
+    if (type === "warning") setTimeout(() => setAlert(null), 5000);
   };
 
   const startCountdown = (route) => {
@@ -74,6 +74,7 @@ const ResetPassword = ({user}) => {
   // ── Étape 1 : Vérification identité ──
   const handleIdentify = async (e) => {
     e.preventDefault();
+    setAlert(null);
     if (!userCode.trim() || !personalEmail.trim()) return;
     setIsLoading(true);
     try {
@@ -100,6 +101,7 @@ const ResetPassword = ({user}) => {
   // ── Étape 2 : Nouveau mot de passe ──
   const handleReset = async (e) => {
     e.preventDefault();
+    setAlert(null);
     if (!allRulesPassed) { showAlert("error", "Le mot de passe ne respecte pas toutes les règles de sécurité."); return; }
     if (!passwordsMatch)  { showAlert("error", "Les mots de passe ne correspondent pas."); return; }
 
