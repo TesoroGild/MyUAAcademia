@@ -11,7 +11,7 @@ import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
 import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
-import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
+import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS } from "../../../utils/identity.util";
@@ -366,7 +366,7 @@ const Create = ({ user }) => {
 
             <Field label="Téléphone" hint="Optionnel" error={errors.phoneNumber?.message}>
               <Controller name="phoneNumber" control={control}
-                rules={{ validate: (v) => !v || isValidPhoneNumber(v) || "Numéro invalide." }}
+                rules={{ validate: (v) => !v || isPossiblePhoneNumber(v) || "Numéro invalide." }}
                 render={({ field }) => (
                   <PhoneInput defaultCountry="CA" value={field.value || undefined} onChange={field.onChange}
                     numberInputProps={{ className: inputCls }} />
