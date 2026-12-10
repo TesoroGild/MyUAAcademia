@@ -275,12 +275,16 @@ namespace MyUAAcademiaB.Controllers
         // ── Helpers communs aux routes en double (employé / étudiant) ─────────
 
         private const string DemoResetMessage = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.";
+        private const string AdminResetMessage = "Le mot de passe d'un compte admin ne se réinitialise pas par « Mot de passe oublié ». Contactez l'administrateur du système.";
 
         // prelogin / prelogin2 : compte démo refusé, sinon jeton de réinitialisation (10 min) sur le chemin /api/Auth/reset
         private IActionResult IssueResetCookie(string code, UserRole role, bool isDemo, object response)
         {
             if (isDemo)
                 return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            if (role == UserRole.Admin)
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, AdminResetMessage);
 
             Response.Cookies.Append("RESET_TOKEN", _jwtService.GenerateResetToken(code, role), new CookieOptions
             {
@@ -348,14 +352,20 @@ namespace MyUAAcademiaB.Controllers
                 return Unauthorized(new { message = "Token invalide." });
 
             var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
+            
             if (studentToken != forStudent)
                 return Unauthorized(new { message = "Token invalide." });
 
+            var employee = forStudent ? null : _employeeInterface.GetEmployee(userCodeFromToken);
             var isDemo = forStudent
                 ? _userInterface.GetUser(userCodeFromToken) is { IsDemo: true }
-                : _employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true };
+                : employee is { IsDemo: true };
+
             if (isDemo)
                 return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            if (employee is { UserRole: UserRole.Admin })
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, AdminResetMessage);
 
             resetPasswordCredentials.UserCode = userCodeFromToken;
             resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);

@@ -625,5 +625,37 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             VerifyNothingUpdated();
         }
+
+        // ── Compte admin : jamais par « Mot de passe oublié » ─────────────────
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Prelogin_RealAdmin_Returns403_AndNeverIssuesAResetCookie()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployeeForReset(It.IsAny<ResetCredentialsDto>()))
+                .Returns(DemoEmployee("emp1", UserRole.Admin, isDemo: false));
+
+            var response = await CreateClient().PostAsJsonAsync("/api/Auth/prelogin", new { code = "emp1", email = "admin@example.com" });
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("FORBIDDEN_ROLE");
+            CookieOf(response, "RESET_TOKEN").Should().BeNull();
+        }
+
+        // Jeton émis avant le correctif (ou fabriqué) : refusé quand même
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task ResetPassword_AdminAccount_Returns403_AndChangesNothing()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("emp1")).Returns(DemoEmployee("emp1", UserRole.Admin, isDemo: false));
+            var token = ResetToken("emp1", UserRole.Admin);
+
+            var response = await PutReset(CreateClient(), "/api/Auth/reset/password", $"RESET_TOKEN={token}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("FORBIDDEN_ROLE");
+            VerifyNothingUpdated();
+        }
     }
 }
