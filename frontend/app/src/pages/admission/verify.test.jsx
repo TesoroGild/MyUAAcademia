@@ -41,7 +41,7 @@ describe("Vérification d'admission — contrat avec le back", () => {
     expect(fd.get("password")).toBe("Secure123!");
     expect(fd.has("pwd")).toBe(false);
     expect(fd.getAll("programTitle")).toEqual(["INF", "MAT"]);
-    expect(fd.get("userRole")).toBe("student");
+     expect(fd.has("userRole")).toBe(false);
     expect(fd.get("phoneNumber")).toBe("+15145550123");
     expect(fd.get("schoolTranscript").name).toBe("releve.pdf");
     expect(fd.has("nas")).toBe(false); // NAS vide : non envoyé

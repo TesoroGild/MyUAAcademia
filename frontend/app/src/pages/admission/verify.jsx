@@ -41,7 +41,6 @@ const AdmissionVerify = () => {
       fd.append("sexe",         str.sexe);
       fd.append("streetAddress",str.streetAddress);
       fd.append("password",          str.pwd);
-      fd.append("userRole",     "student");
       if (str.identityProof?.[0])   fd.append("identityProof",   str.identityProof[0]);
       if (str.picture?.[0])         fd.append("picture",         str.picture[0]);
       if (str.schoolTranscript?.[0]) fd.append("schoolTranscript", str.schoolTranscript[0]);

@@ -238,7 +238,6 @@ const Create = ({ user }) => {
       fd.append("sexe",          data.sexe);
       fd.append("streetAddress", data.streetAddress);
       fd.append("programTitle",  data.programTitle);
-      fd.append("userRole",      data.userRole);
       fd.append("employeeCode",  user?.code);
       if (data.userStatus)       fd.append("userStatus",      data.userStatus);
       if (data.identityProof?.[0]) fd.append("identityProof", data.identityProof[0]);
