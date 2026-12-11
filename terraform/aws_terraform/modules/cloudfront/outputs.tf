@@ -8,5 +8,5 @@ output "distribution_arn" {
 }
 
 output "domain_name" {
-  value = aws_cloudfront_distribution.this.domain_name   # ← l'URL finale à utiliser, ex: d123abc.cloudfront.net
+  value = aws_cloudfront_distribution.this.domain_name # ← l'URL finale à utiliser, ex: d123abc.cloudfront.net
 }

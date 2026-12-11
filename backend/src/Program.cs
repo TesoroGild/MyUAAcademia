@@ -297,17 +297,31 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 // ══════════════════════════════════════════
+// HSTS d'un an : la version Vercel appelle l'API Render sans CloudFront, c'est donc à l'API de l'envoyer
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
 var app = builder.Build(); // séparation config / pipeline
 // ══════════════════════════════════════════
 
-// Force .NET to use the forwarded headers (X-Forwarded-For, X-Forwarded-Proto) when behind a reverse proxy
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+// En-têtes du proxy (IP du visiteur, HTTPS) : ForwardedHeaders__ForwardLimit = nombre de proxys devant l'API
+app.UseForwardedHeaders(ProxyHeaders.Options(app.Configuration));
+
+// nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions
+app.Use(async (context, next) =>
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return Task.CompletedTask;
+    });
+    await next();
 });
 
 // 12. Error handling
 app.UseExceptionHandler();
+
+// HSTS hors développement (envoyé seulement sur HTTPS, d'où l'importance de X-Forwarded-Proto ci-dessus)
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 
 // 13. Swagger UI
 app.UseSwagger();

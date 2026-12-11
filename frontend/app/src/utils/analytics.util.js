@@ -1,7 +1,11 @@
 // Statistiques de visite sans cookie (GoatCounter).
 // Rien n'est chargé ni envoyé sans code de site, ni en développement ni pendant les tests.
 
-const SCRIPT_URL = "https://gc.zgo.at/count.js";
+// Version figée du script, avec son empreinte publiée par GoatCounter (goatcounter.com/help/countjs-versions).
+// Le navigateur refuse de l'exécuter si son contenu change d'un octet : un script tiers
+// ne peut donc pas devenir malveillant sur nos pages, y compris celle de connexion.
+const SCRIPT_URL = "https://gc.zgo.at/count.v5.js";
+const SCRIPT_INTEGRITY = "sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ";
 const MAX_PENDING = 20;
 
 // Un segment qui ressemble à un identifiant : code permanent, code employé, sigle de cours, nombre, UUID…
@@ -34,6 +38,8 @@ export const loadAnalytics = (code, doc = document, win = window) => {
   const script = doc.createElement("script");
   script.async = true;
   script.src = SCRIPT_URL;
+  script.integrity = SCRIPT_INTEGRITY;
+  script.crossOrigin = "anonymous";
   script.dataset.goatcounter = `https://${code}.goatcounter.com/count`;
   script.dataset.goatcounterSettings = JSON.stringify({ no_onload: true });
   script.onload = () => {

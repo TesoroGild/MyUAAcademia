@@ -47,6 +47,10 @@ describe("loadAnalytics et trackPageView", () => {
     expect(scripts).toHaveLength(1);
     expect(scripts[0].dataset.goatcounter).toBe("https://myua-demo.goatcounter.com/count");
     expect(JSON.parse(scripts[0].dataset.goatcounterSettings)).toEqual({ no_onload: true });
+    // Version figée et vérifiée par le navigateur (SRI)
+    expect(scripts[0].src).toBe("https://gc.zgo.at/count.v5.js");
+    expect(scripts[0].integrity).toMatch(/^sha384-/);
+    expect(scripts[0].crossOrigin).toBe("anonymous");
   });
 
   it("n'ajoute rien sans code", () => {
