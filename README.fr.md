@@ -33,7 +33,7 @@ Plateforme de gestion académique multi-rôles (étudiant, professeur, administr
 
 **https://my-ua-academia.vercel.app**
 
-Aucun compte à créer : sur les pages de connexion, un clic suffit pour entrer avec un compte de démonstration (administrateur, directeur, secrétaire, professeur ou étudiant). Ces comptes sont en lecture seule.
+Aucun compte à créer : sur les pages de connexion, un clic suffit pour entrer avec un compte de démonstration (administrateur, directeur, secrétaire, professeur ou étudiant). Ces comptes ne peuvent modifier ni le catalogue ni les comptes, et ne travaillent que sur des étudiants démo ([détails](#-modèle-de-sécurité)).
 
 > [!NOTE]
 > Le backend gratuit (Render) se met en veille après inactivité : le premier chargement peut prendre environ 60 secondes.
@@ -114,7 +114,7 @@ Couverture ciblée sur les règles métier critiques, sur les trois niveaux de l
 | Niveau | Front (React) | Back (.NET 9) |
 |---|---|---|
 | Unitaire | Vitest : sessions et phases d'inscription, planning et chevauchement des créneaux, hook de recherche, tri et pagination, téléphone, date de naissance, mot de passe, frais, gestion des erreurs des services, synchronisation de session entre onglets | xUnit, Moq, FluentAssertions : calendrier des sessions, machine à états et règles des candidatures, règles d'emploi (contrats, délai de grâce), politique de mot de passe, bulletin, codes et courriels, JWT |
-| Composant / API | Vitest + Testing Library : admission, connexion, candidatures, inscription aux cours, profils, listes d'étudiants et d'employés, attribution des contrats, planning, routes protégées | `WebApplicationFactory` : contrôleurs (auth, utilisateurs, employés, contrats, programmes, cours, candidatures), policies `ActiveStudent` et `NotDemo`, vérification du propriétaire des données, accès sécurisé aux fichiers |
+| Composant / API | Vitest + Testing Library : admission, connexion, candidatures, inscription aux cours, profils, listes d'étudiants et d'employés, attribution des contrats, planning, routes protégées | `WebApplicationFactory` : contrôleurs (auth, utilisateurs, employés, contrats, programmes, cours, candidatures), policies `ActiveStudent` et `NotDemo`, portée des comptes démo, vérification du propriétaire des données, accès sécurisé aux fichiers |
 | E2E | Playwright, côté front : parcours d'admission (avec et sans programme), connexion, démo, déconnexion (API simulée avec `page.route()`) | — |
 
 > Les tests E2E actuels exécutent le front dans un vrai navigateur avec une API simulée : rapides et stables, ils tournent sur chaque PR. Des E2E sur la pile complète (front, back et PostgreSQL lancés en CI) sont prévus dans la roadmap.
@@ -161,6 +161,51 @@ dotnet test        # back
 - Saisie internationale du téléphone, stocké au format E.164.
 - Statistiques de visite sans cookie (GoatCounter), sans identifiant dans les chemins de page.
 
+## 🔒 Modèle de sécurité
+
+Chaque règle ci-dessous est appliquée par l'API à chaque requête ; le front ne fait que la refléter.
+
+**Session**
+- JWT signé par l'API, conservé dans un cookie `HttpOnly` et `Secure` (`SESSION_ID`, 2 heures) : le JavaScript du front ne le lit jamais.
+- CORS limité à l'origine du front.
+- Mots de passe hachés avec le `PasswordHasher` d'ASP.NET Core Identity (PBKDF2, sel aléatoire par mot de passe), 10 caractères minimum.
+- Limitation par IP : connexion et réinitialisation 10 requêtes/min, connexion démo 30/min, inscription 5 par 10 min.
+
+**Autorisations**
+
+| Contrôle | Refus |
+|---|---|
+| Rôle de la route | `403 FORBIDDEN_ROLE` |
+| Un étudiant ne lit ou ne modifie que ses propres données | `403 NOT_OWNER` |
+| Les routes du portail étudiant exigent une candidature acceptée | `403 PHASE_NOT_ACTIVE` |
+| L'accès d'un employé vient de son contrat en cours, vérifié à la connexion et au chargement de l'application | `403 ACCOUNT_SUSPENDED`, `403 NO_ACTIVE_CONTRACT` |
+
+Tous les refus ont la même forme, `{ success: false, code, message }`, et le front les traite dans un seul intercepteur.
+
+**Comptes de démonstration**
+
+Les comptes démo sont partagés entre tous les visiteurs : aucun visiteur ne doit pouvoir casser la démo du suivant.
+
+| Domaine | Compte démo |
+|---|---|
+| Catalogue : salles, séances, cours, programmes, postes | Lecture seule |
+| Comptes et accès : créer un employé, attribuer ou terminer un contrat, suspendre, supprimer un étudiant, changer un mot de passe | Refusé |
+| Parcours académique : candidatures, inscription aux cours, factures et paiements, notes, profil étudiant | Permis sur les étudiants démo seulement |
+
+Les refus répondent `403 DEMO_ACCOUNT`. Les deux listes sont testées route par route (`DemoReadOnlyRoutesTests`, `DemoScopedRoutesTests`).
+
+**Mots de passe**
+- « Mot de passe oublié » demande le code et le courriel personnel, puis délivre un jeton signé de 10 minutes dans un cookie `HttpOnly`. Il est refusé aux comptes démo et au compte administrateur.
+- Le mot de passe administrateur se définit par la configuration au démarrage de l'API ([docs/CONFIGURATION.md](docs/CONFIGURATION.md), en anglais).
+
+**Fichiers et secrets**
+- Les documents d'admission ne sont servis qu'à leur propriétaire ou au personnel, avec un nom de fichier assaini et une liste blanche de types.
+- Aucun secret dans le dépôt : `.env` local, GitHub Secrets, AWS Secrets Manager. Les fichiers téléversés et les fichiers de variables Terraform sont ignorés par Git.
+
+**Limites connues**
+- Une suspension ou une fin de contrat s'applique à la prochaine connexion ou au prochain chargement de l'application : une session déjà ouverte garde son jeton jusqu'à expiration (2 heures au plus).
+- « Mot de passe oublié » n'envoie pas encore de courriel : le code et le courriel personnel sont la seule preuve.
+
 ## ⚙️ Démarrage local
 
 ### Avec Docker (recommandé)
@@ -201,7 +246,6 @@ Variables d'environnement (en anglais) : [docs/CONFIGURATION.md](docs/CONFIGURAT
 - Le paiement est simulé : aucune carte n'est débitée.
 - Le compte est créé avant le paiement, des candidatures non payées sont donc possibles.
 - Les emails ne sont pas encore envoyés.
-- Les comptes de démonstration ne peuvent pas modifier les données.
 - Les doubles réservations de salle sont contrôlées par le front seulement, pas encore par l'API.
 - Le rôle secrétaire a pour l'instant les droits du directeur ; ses règles propres restent à définir.
 

@@ -39,7 +39,7 @@ The institutional administrator account cannot use "Forgot password" (the route 
 | `AdminPassword__NewPassword` | (secret) | New password; it must meet the password policy |
 
 - **When it is read**: when the API starts, after the migrations.
-- **What the API does**: it hashes the password with the account code, as a reset does, then writes a log line, never the password itself.
+- **What the API does**: it hashes the password as a reset does, then writes a log line, never the password itself.
 - **What is refused, with no change**: an account that is not an administrator, a demo account, a weak password, a missing code. A warning appears in the logs.
 - **Procedure**: set both variables, restart the service, check the "password of … updated" line in the logs, then **remove `AdminPassword__NewPassword`**. While it stays set, the password is applied again at every start.
 
