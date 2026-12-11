@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import PageViewTracker from "./components/PageViewTracker.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
 import { createStorageSync } from "./utils/sessionSync.util";
 import { handleRejectedSessionCheck } from "./utils/sessionEnd.util";
@@ -122,6 +123,8 @@ const App = () => {
           Compte de démonstration : cette action est désactivée.
         </div>
       )}
+
+      <PageViewTracker />
 
       <Routes>
 
