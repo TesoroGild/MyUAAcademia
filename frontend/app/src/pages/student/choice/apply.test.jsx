@@ -42,7 +42,11 @@ const ALL = [
 const renderPage = (mine, refreshUser = vi.fn().mockResolvedValue(true)) => {
   getProgramsS.mockResolvedValue(ALL);
   getMyApplicationsS.mockResolvedValue({ success: true, programs: mine });
-  render(<MemoryRouter><ApplyPrograms user={{ firstName: "T", phase: "none" }} refreshUser={refreshUser} /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <ApplyPrograms user={{ firstName: "T", phase: "none" }} refreshUser={refreshUser} />
+    </MemoryRouter>,
+  );
   return { refreshUser };
 };
 
@@ -61,19 +65,30 @@ describe("Postuler — choix des programmes", () => {
   });
 
   it("calcule les places restantes à partir des candidatures en cours", async () => {
-    renderPage([{ title: "X", status: "Pending" }, { title: "Y", status: "Enrolled" }, { title: "Z", status: "Declined" }]);
+    renderPage([
+      { title: "X", status: "Pending" },
+      { title: "Y", status: "Enrolled" },
+      { title: "Z", status: "Declined" },
+    ]);
     expect(await screen.findByText(/Il vous reste 1 candidature possible\./)).toBeInTheDocument();
   });
 
   it("bloque la sélection une fois les places atteintes", async () => {
-    renderPage([{ title: "X", status: "Pending" }, { title: "Y", status: "Accepted" }]);
+    renderPage([
+      { title: "X", status: "Pending" },
+      { title: "Y", status: "Accepted" },
+    ]);
     fireEvent.click(await screen.findByText(/INF \|/));
     expect(screen.getByText(/MAT \|/)).toBeDisabled();
     expect(screen.getByText("Total : 120 $ (1 × 120 $)")).toBeInTheDocument();
   });
 
   it("explique qu'on ne peut plus postuler avec 3 candidatures en cours", async () => {
-    renderPage([{ title: "X", status: "Pending" }, { title: "Y", status: "Accepted" }, { title: "Z", status: "Enrolled" }]);
+    renderPage([
+      { title: "X", status: "Pending" },
+      { title: "Y", status: "Accepted" },
+      { title: "Z", status: "Enrolled" },
+    ]);
     expect(await screen.findByText(/Vous avez déjà 3 candidatures en cours/)).toBeInTheDocument();
   });
 });

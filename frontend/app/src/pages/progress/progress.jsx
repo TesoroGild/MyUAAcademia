@@ -19,20 +19,37 @@ const getCourseStatus = (sigle, studentCourses) => {
 };
 
 const STATUS_STYLE = {
-  done:    { card: "bg-green-50 border-green-200", badge: "bg-green-100 text-green-700", label: "Réussi",    dot: "bg-green-500" },
-  ongoing: { card: "bg-slate-100 border-slate-300", badge: "bg-slate-200 text-slate-600", label: "En cours", dot: "bg-slate-400" },
-  pending: { card: "bg-white border-slate-200",     badge: "bg-white text-slate-400 border border-slate-200", label: "À prendre", dot: "bg-slate-200" },
+  done: {
+    card: "bg-green-50 border-green-200",
+    badge: "bg-green-100 text-green-700",
+    label: "Réussi",
+    dot: "bg-green-500",
+  },
+  ongoing: {
+    card: "bg-slate-100 border-slate-300",
+    badge: "bg-slate-200 text-slate-600",
+    label: "En cours",
+    dot: "bg-slate-400",
+  },
+  pending: {
+    card: "bg-white border-slate-200",
+    badge: "bg-white text-slate-400 border border-slate-200",
+    label: "À prendre",
+    dot: "bg-slate-200",
+  },
 };
 
 // ── Barre de progression ─────────────────────────────────────────────────────
 const ProgressBar = ({ done, ongoing, total }) => {
-  const pctDone    = total ? Math.round((done / total) * 100) : 0;
+  const pctDone = total ? Math.round((done / total) * 100) : 0;
   const pctOngoing = total ? Math.round((ongoing / total) * 100) : 0;
 
   return (
     <div>
       <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-        <span>{done} cours réussi{done > 1 ? "s" : ""} sur {total}</span>
+        <span>
+          {done} cours réussi{done > 1 ? "s" : ""} sur {total}
+        </span>
         <span className="font-semibold text-slate-700">{pctDone}%</span>
       </div>
       <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden flex">
@@ -40,9 +57,17 @@ const ProgressBar = ({ done, ongoing, total }) => {
         <div className="h-full bg-slate-400 transition-all" style={{ width: `${pctOngoing}%` }} />
       </div>
       <div className="flex items-center gap-4 mt-2 text-xs text-slate-400">
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" />Réussi</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />En cours</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-200 border border-slate-300 inline-block" />À prendre</span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+          Réussi
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />
+          En cours
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-slate-200 border border-slate-300 inline-block" />À prendre
+        </span>
       </div>
     </div>
   );
@@ -68,7 +93,10 @@ const ProgramDropdown = ({ programs, selected, onSelect }) => {
           {programs.map((p) => (
             <button
               key={p.title}
-              onClick={() => { onSelect(p); setOpen(false); }}
+              onClick={() => {
+                onSelect(p);
+                setOpen(false);
+              }}
               className={`w-full text-left px-4 py-3 text-sm transition-colors hover:bg-slate-50 ${
                 selected?.title === p.title ? "text-blue-800 font-medium" : "text-slate-700"
               }`}
@@ -98,15 +126,17 @@ const Progress = ({ user }) => {
           getStudentProgramsS(user.permanentCode),
           getStudentCoursesS(user.permanentCode),
         ]);
-  
+
         if (progRes.success) {
           const enrolled = progRes.programs.filter((p) => p.status === PROGRAM_STATUS.Enrolled);
           setPrograms(enrolled);
           if (enrolled.length > 0) setSelectedProgram(enrolled[0]);
         }
-  
+
         if (coursRes.success) setStudentCourses(coursRes.courses);
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+      }
     };
 
     fetchInitial();
@@ -116,19 +146,17 @@ const Progress = ({ user }) => {
     const loadProgramCourses = async (title) => {
       setIsLoading(true);
       try {
-        const courses = await getProgramCoursesS({ programsTitles: [title]});
+        const courses = await getProgramCoursesS({ programsTitles: [title] });
         setProgramCourses(courses);
-      } catch (e) { 
-        console.error(e); 
-      } finally { 
-        setIsLoading(false); 
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoading(false);
       }
     };
 
     if (selectedProgram) loadProgramCourses(selectedProgram.title);
   }, [selectedProgram]);
-
-
 
   // Regroupement par obligatoire/optionnel si disponible, sinon affichage plat
   const grouped = programCourses.reduce((acc, c) => {
@@ -138,9 +166,9 @@ const Progress = ({ user }) => {
     return acc;
   }, {});
 
-  const done    = programCourses.filter((c) => getCourseStatus(c.sigle, studentCourses) === "done").length;
+  const done = programCourses.filter((c) => getCourseStatus(c.sigle, studentCourses) === "done").length;
   const ongoing = programCourses.filter((c) => getCourseStatus(c.sigle, studentCourses) === "ongoing").length;
-  const total   = programCourses.length;
+  const total = programCourses.length;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -154,16 +182,11 @@ const Progress = ({ user }) => {
             <p className="text-xs text-slate-400">Progression dans ton programme</p>
           </div>
           {programs.length > 1 && (
-            <ProgramDropdown
-              programs={programs}
-              selected={selectedProgram}
-              onSelect={setSelectedProgram}
-            />
+            <ProgramDropdown programs={programs} selected={selectedProgram} onSelect={setSelectedProgram} />
           )}
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-6xl">
-
           {/* ── En-tête programme sélectionné ── */}
           {selectedProgram && (
             <div className="bg-white border border-slate-200 rounded-xl p-6">
@@ -171,7 +194,9 @@ const Progress = ({ user }) => {
                 <div>
                   <p className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Programme actif</p>
                   <h2 className="text-lg font-bold text-slate-900">{selectedProgram.title}</h2>
-                  <p className="text-sm text-slate-500 mt-0.5">{selectedProgram.programName} · {selectedProgram.faculty}</p>
+                  <p className="text-sm text-slate-500 mt-0.5">
+                    {selectedProgram.programName} · {selectedProgram.faculty}
+                  </p>
                 </div>
                 <span className="text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 px-2 py-1 rounded-full">
                   {selectedProgram.grade}
@@ -193,10 +218,7 @@ const Progress = ({ user }) => {
                     const status = getCourseStatus(course.sigle, studentCourses);
                     const s = STATUS_STYLE[status];
                     return (
-                      <div
-                        key={i}
-                        className={`border rounded-xl p-4 flex flex-col gap-2 transition-all ${s.card}`}
-                      >
+                      <div key={i} className={`border rounded-xl p-4 flex flex-col gap-2 transition-all ${s.card}`}>
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-xs font-bold text-slate-700 font-mono">{course.sigle}</span>
                           <div className={`w-2 h-2 rounded-full shrink-0 mt-0.5 ${s.dot}`} />
@@ -204,8 +226,18 @@ const Progress = ({ user }) => {
                         <p className="text-xs text-slate-600 leading-snug line-clamp-3">{course.fullName}</p>
                         <div className="mt-auto pt-1">
                           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${s.badge}`}>
-                            {status === "done" && <span className="inline-flex items-center gap-1"><HiCheck className="w-3 h-3" />{s.label}</span>}
-                            {status === "ongoing" && <span className="inline-flex items-center gap-1"><HiClock className="w-3 h-3" />{s.label}</span>}
+                            {status === "done" && (
+                              <span className="inline-flex items-center gap-1">
+                                <HiCheck className="w-3 h-3" />
+                                {s.label}
+                              </span>
+                            )}
+                            {status === "ongoing" && (
+                              <span className="inline-flex items-center gap-1">
+                                <HiClock className="w-3 h-3" />
+                                {s.label}
+                              </span>
+                            )}
                             {status === "pending" && s.label}
                           </span>
                         </div>
@@ -220,7 +252,6 @@ const Progress = ({ user }) => {
           {!isLoading && programCourses.length === 0 && (
             <div className="text-sm text-slate-400">Aucun cours trouvé pour ce programme.</div>
           )}
-
         </div>
       </main>
     </div>

@@ -357,6 +357,26 @@ namespace MyUAAcademiaB.Migrations
                     b.ToTable("courses", (string)null);
                 });
 
+            modelBuilder.Entity("MyUAAcademiaB.Models.DemoLoginDaily", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Role")
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.HasKey("Day", "Role")
+                        .HasName("pk_demo_login_dailies");
+
+                    b.ToTable("demo_login_dailies", (string)null);
+                });
+
             modelBuilder.Entity("MyUAAcademiaB.Models.Employees", b =>
                 {
                     b.Property<string>("Code")

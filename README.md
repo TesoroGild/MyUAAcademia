@@ -33,7 +33,7 @@ A multi-role academic management platform (students, professors, staff), continu
 
 **https://my-ua-academia.vercel.app**
 
-No account needed: on the login pages, one click signs you in with a demo account (administrator, director, secretary, professor or student). Demo accounts are read-only.
+No account needed: on the login pages, one click signs you in with a demo account (administrator, director, secretary, professor or student). Demo accounts cannot change the catalogue or accounts, and only work on demo students ([details](#-security-model)).
 
 > [!NOTE]
 > The free backend (Render) sleeps when idle: the first load can take about 60 seconds.
@@ -114,7 +114,7 @@ Coverage focuses on critical business rules, across the three levels of the test
 | Level | Front (React) | Back (.NET 9) |
 |---|---|---|
 | Unit | Vitest: sessions and registration phases, planning and time-slot overlaps, search/sort/pagination hook, phone numbers, birth dates, passwords, fees, service error handling, cross-tab session sync | xUnit, Moq, FluentAssertions: session calendar, application state machine and rules, employment rules (contracts, grace period), password policy, report cards, codes and emails, JWT |
-| Component / API | Vitest + Testing Library: admission, login, applications, course registration, profiles, student and employee lists, contract assignment, planning, protected routes | `WebApplicationFactory`: controllers (auth, users, employees, contracts, programs, courses, applications), `ActiveStudent` and `NotDemo` policies, data-owner checks, secure file access |
+| Component / API | Vitest + Testing Library: admission, login, applications, course registration, profiles, student and employee lists, contract assignment, planning, protected routes | `WebApplicationFactory`: controllers (auth, users, employees, contracts, programs, courses, applications), `ActiveStudent` and `NotDemo` policies, demo-account scope, data-owner checks, secure file access |
 | E2E | Playwright, front side: admission (with and without a program), login, demo, logout (API mocked with `page.route()`) | — |
 
 > The current E2E tests run the front end in a real browser against a mocked API: fast and stable, they run on every PR. Full-stack E2E tests (front, back and PostgreSQL started in CI) are on the roadmap.
@@ -159,6 +159,52 @@ dotnet test        # back
 - Demo login without any credentials on the front end.
 - IP-based rate limiting on login, demo and sign-up.
 - International phone input, stored as E.164.
+- Cookieless visit statistics (GoatCounter), with identifiers removed from page paths.
+
+## 🔒 Security model
+
+Every rule below is enforced by the API on each request; the front end only mirrors it.
+
+**Session**
+- JWT signed by the API, kept in an `HttpOnly`, `Secure` cookie (`SESSION_ID`, 2 hours): front-end JavaScript never reads it.
+- CORS limited to the front-end origin.
+- Passwords hashed with ASP.NET Core Identity's `PasswordHasher` (PBKDF2, random salt per password), 10 characters minimum.
+- IP rate limiting: login and password reset 10 requests/min, demo login 30/min, sign-up 5 per 10 min.
+
+**Authorization**
+
+| Check | Refusal |
+|---|---|
+| Role of the route | `403 FORBIDDEN_ROLE` |
+| A student only reads or changes their own data | `403 NOT_OWNER` |
+| Student portal routes need an accepted application | `403 PHASE_NOT_ACTIVE` |
+| Employee access comes from the current contract, checked at login and when the app loads | `403 ACCOUNT_SUSPENDED`, `403 NO_ACTIVE_CONTRACT` |
+
+Every refusal has the same shape, `{ success: false, code, message }`, so the front end handles all of them in a single interceptor.
+
+**Demo accounts**
+
+Demo accounts are shared by every visitor, so no visitor may break the demo for the next one.
+
+| Area | Demo account |
+|---|---|
+| Catalogue: rooms, sessions, courses, programs, job postings | Read-only |
+| Accounts and access: create an employee, assign or end a contract, suspend, delete a student, change a password | Refused |
+| Academic work: applications, course registration, bills and payments, grades, student profile | Allowed on demo students only |
+
+Refusals answer `403 DEMO_ACCOUNT`. Both lists are tested route by route (`DemoReadOnlyRoutesTests`, `DemoScopedRoutesTests`).
+
+**Passwords**
+- "Forgot password" asks for the code and the personal email, then issues a signed 10-minute token in an `HttpOnly` cookie. It is refused for demo accounts and for the administrator account.
+- The administrator password is set from configuration when the API starts ([docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
+
+**Files and secrets**
+- Admission documents are served only to their owner or to staff, with the file name sanitised and an allow-list of file types.
+- No secret in the repository: local `.env`, GitHub Secrets, AWS Secrets Manager. Uploaded files and Terraform variable files are ignored by Git.
+
+**Known gaps**
+- A suspension or the end of a contract applies at the next login or app load: a session already open keeps its token until it expires (2 hours at most).
+- "Forgot password" does not send an email yet: the code and the personal email are the only proof.
 
 ## ⚙️ Running locally
 
@@ -200,7 +246,6 @@ Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 - Payment is simulated: no card is charged.
 - The account is created before payment, so unpaid applications are possible.
 - Emails are not sent yet.
-- Demo accounts cannot change data.
 - Room double-booking is checked by the front end only, not yet by the API.
 - The secretary role currently has the director's rights; its own rules are not defined yet.
 

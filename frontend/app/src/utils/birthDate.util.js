@@ -1,7 +1,7 @@
 // Date de naissance : mêmes règles que le back (création et modification)
 // Pas de date dans le futur ; âge révolu de 16 à 100 ans pour un étudiant, de 18 à 100 ans pour un employé
 export const AGE_LIMITS = {
-  student:  { min: 16, max: 100 },
+  student: { min: 16, max: 100 },
   employee: { min: 18, max: 100 },
 };
 

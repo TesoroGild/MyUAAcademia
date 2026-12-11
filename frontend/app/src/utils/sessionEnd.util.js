@@ -8,7 +8,11 @@ export const loginPathFor = (role) => (role?.toLowerCase() === "student" ? "/log
 
 // sessionStorage : survit à la redirection, reste propre à l'onglet
 export const rememberSessionEnd = (message) => {
-  try { sessionStorage.setItem(KEY, message); } catch { /* stockage indisponible : pas de message */ }
+  try {
+    sessionStorage.setItem(KEY, message);
+  } catch {
+    /* stockage indisponible : pas de message */
+  }
 };
 
 // Lu une seule fois par la page de connexion
@@ -17,7 +21,9 @@ export const takeSessionEndMessage = () => {
     const message = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
     return message;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 };
 
 // Reconnexion refusée : on oublie l'utilisateur. Si le back a coupé la session (suspension, contrat),

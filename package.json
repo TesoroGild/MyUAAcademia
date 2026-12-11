@@ -1,0 +1,16 @@
+{
+  "name": "myuaacademia",
+  "private": true,
+  "description": "Outils du dépôt : hooks git (husky), messages de commit (commitlint), vérifications avant commit (lint-staged)",
+  "scripts": {
+    "prepare": "husky",
+    "format": "npm --prefix frontend/app run format && dotnet format backend/MyUAAcademiaB.sln",
+    "check": "bash runtests.sh"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.5.3",
+    "@commitlint/config-conventional": "^20.5.3",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
+  }
+}

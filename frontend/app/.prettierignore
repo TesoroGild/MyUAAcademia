@@ -1,0 +1,12 @@
+# Généré ou installé
+dist
+coverage
+playwright-report
+test-results
+package-lock.json
+
+# Fichiers statiques servis tels quels
+public
+
+# Les Markdown restent mis en forme à la main (tableaux de la doc)
+*.md

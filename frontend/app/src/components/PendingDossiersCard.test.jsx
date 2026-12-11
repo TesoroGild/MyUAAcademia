@@ -2,7 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import PendingDossiersCard from "./PendingDossiersCard";
 
-const renderCard = (count) => render(<MemoryRouter><PendingDossiersCard studentsCount={count} /></MemoryRouter>);
+const renderCard = (count) =>
+  render(
+    <MemoryRouter>
+      <PendingDossiersCard studentsCount={count} />
+    </MemoryRouter>,
+  );
 
 describe("Carte « dossiers à traiter »", () => {
   it("ne compte que les candidatures étudiantes (plus de dossiers employés)", () => {

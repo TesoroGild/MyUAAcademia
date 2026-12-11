@@ -5,18 +5,80 @@ import EmployeesList from "./employeeslist";
 import { getEmployeesS, suspendEmployeeS } from "../../../services/employee.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
-vi.mock("../../../services/employee.service", () => ({ getEmployeesS: vi.fn(), suspendEmployeeS: vi.fn(), getAssignmentsS: vi.fn().mockResolvedValue({ success: true, assignments: [] }) }));
+vi.mock("../../../services/employee.service", () => ({
+  getEmployeesS: vi.fn(),
+  suspendEmployeeS: vi.fn(),
+  getAssignmentsS: vi.fn().mockResolvedValue({ success: true, assignments: [] }),
+}));
 
 // isOnDuty et hasAccess sont calculés par le back à partir des contrats ; userStatus (statut légal) ne joue aucun rôle
 const EMPLOYEES = [
-  { code: "E1", firstName: "Ana",  lastName: "Alpha", userRole: "Professor", faculty: "Sciences", department: "Informatique", isOnDuty: true,  hasAccess: true,  isSuspended: false, userStatus: "WorkPermit" },
-  { code: "E2", firstName: "Ben",  lastName: "Beta",  userRole: "Professor", faculty: "Sciences", department: "Informatique", isOnDuty: false, hasAccess: true,  isSuspended: false, userStatus: "Citizen" },
-  { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director",  faculty: "Administration", department: "Gestion",      isOnDuty: true,  hasAccess: false, isSuspended: true,  userStatus: "Citizen" },
-  { code: "E4", firstName: "Dan",  lastName: "Delta", userRole: "Professor", faculty: "Sciences", department: "Physique",     isOnDuty: false, hasAccess: false, isSuspended: false, userStatus: "Citizen" },
-  { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin",   department: null,           isOnDuty: true, hasAccess: true,  isSuspended: false },
+  {
+    code: "E1",
+    firstName: "Ana",
+    lastName: "Alpha",
+    userRole: "Professor",
+    faculty: "Sciences",
+    department: "Informatique",
+    isOnDuty: true,
+    hasAccess: true,
+    isSuspended: false,
+    userStatus: "WorkPermit",
+  },
+  {
+    code: "E2",
+    firstName: "Ben",
+    lastName: "Beta",
+    userRole: "Professor",
+    faculty: "Sciences",
+    department: "Informatique",
+    isOnDuty: false,
+    hasAccess: true,
+    isSuspended: false,
+    userStatus: "Citizen",
+  },
+  {
+    code: "E3",
+    firstName: "Cleo",
+    lastName: "Gamma",
+    userRole: "Director",
+    faculty: "Administration",
+    department: "Gestion",
+    isOnDuty: true,
+    hasAccess: false,
+    isSuspended: true,
+    userStatus: "Citizen",
+  },
+  {
+    code: "E4",
+    firstName: "Dan",
+    lastName: "Delta",
+    userRole: "Professor",
+    faculty: "Sciences",
+    department: "Physique",
+    isOnDuty: false,
+    hasAccess: false,
+    isSuspended: false,
+    userStatus: "Citizen",
+  },
+  {
+    code: "ADM",
+    firstName: "Admin",
+    lastName: "Root",
+    userRole: "Admin",
+    department: null,
+    isOnDuty: true,
+    hasAccess: true,
+    isSuspended: false,
+  },
 ];
 
-const renderPage = () => render(<MemoryRouter><EmployeesList user={{ userRole: "Admin" }} /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <EmployeesList user={{ userRole: "Admin" }} />
+    </MemoryRouter>,
+  );
 const rowOf = (code) => screen.getByText(code).closest("tr");
 
 beforeEach(() => {
@@ -60,7 +122,11 @@ describe("Liste des employés — affichage", () => {
 });
 
 describe("Liste des employés — tri et recherche", () => {
-  const lastNames = () => screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1].textContent);
+  const lastNames = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[1].textContent);
 
   it("triée par nom par défaut ; un clic sur l'en-tête inverse l'ordre", async () => {
     renderPage();
@@ -109,7 +175,12 @@ describe("Liste des employés — suspension", () => {
   });
 
   it("affiche le refus du back", async () => {
-    suspendEmployeeS.mockResolvedValue({ success: false, status: 403, code: "FORBIDDEN_ROLE", message: "Un compte admin ne peut pas être suspendu." });
+    suspendEmployeeS.mockResolvedValue({
+      success: false,
+      status: 403,
+      code: "FORBIDDEN_ROLE",
+      message: "Un compte admin ne peut pas être suspendu.",
+    });
     renderPage();
     fireEvent.click(await screen.findByLabelText("Suspendre E1"));
     fireEvent.click(await screen.findByRole("button", { name: "Suspendre" }));

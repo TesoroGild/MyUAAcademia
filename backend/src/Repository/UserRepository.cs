@@ -24,6 +24,17 @@ namespace MyUAAcademiaB.Repository
             return _context.Users.Any(u => u.PermanentCode.Substring(0, u.PermanentCode.Length - 2) == permanentCode.Substring(0, permanentCode.Length - 2));
         }
 
+        public bool AreDemoStudents(IEnumerable<string?> permanentCodes)
+        {
+            var codes = permanentCodes
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c!.ToUpper())
+                .Distinct()
+                .ToList();
+
+            return _context.Users.Count(u => u.IsDemo && codes.Contains(u.PermanentCode.ToUpper())) == codes.Count;
+        }
+
         /*CREATE*/
         public Users CreateStudent(Users student)
         {

@@ -33,6 +33,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(IEnumerable<Programs>))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CreateProgram([FromBody] ProgramDto programTocreate)
         {
             if (programTocreate == null) return BadRequest(ModelState);

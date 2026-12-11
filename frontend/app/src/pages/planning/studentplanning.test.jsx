@@ -26,17 +26,23 @@ describe("Calendrier étudiant — session affichée", () => {
   it("pendant une session, charge cette session avec son année", async () => {
     await renderAt(new Date(2026, 2, 10));
     expect(await screen.findByText(/^Hiver 2026 ·/)).toBeInTheDocument();
-    await waitFor(() => expect(getStudentSessionCoursesS).toHaveBeenCalledWith({
-      permanentCode: "ABCD12345678", yearCourse: "2026", sessionCourse: "Hiver",
-    }));
+    await waitFor(() =>
+      expect(getStudentSessionCoursesS).toHaveBeenCalledWith({
+        permanentCode: "ABCD12345678",
+        yearCourse: "2026",
+        sessionCourse: "Hiver",
+      }),
+    );
   });
 
   it("pendant les vacances de Noël, montre la prochaine session (l'année suivante)", async () => {
     await renderAt(new Date(2026, 11, 25));
     expect(await screen.findByText(/Prochaine session : Hiver 2027/)).toBeInTheDocument();
-    await waitFor(() => expect(getStudentSessionCoursesS).toHaveBeenCalledWith(
-      expect.objectContaining({ yearCourse: "2027", sessionCourse: "Hiver" })
-    ));
+    await waitFor(() =>
+      expect(getStudentSessionCoursesS).toHaveBeenCalledWith(
+        expect.objectContaining({ yearCourse: "2027", sessionCourse: "Hiver" }),
+      ),
+    );
   });
 
   it("ne recharge pas en boucle", async () => {

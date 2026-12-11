@@ -6,20 +6,53 @@ import { assignContractS, getAssignmentsS, getContractsS, getEmployeesS } from "
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/employee.service", () => ({
-  assignContractS: vi.fn(), getAssignmentsS: vi.fn(), getContractsS: vi.fn(), getEmployeesS: vi.fn(),
+  assignContractS: vi.fn(),
+  getAssignmentsS: vi.fn(),
+  getContractsS: vi.fn(),
+  getEmployeesS: vi.fn(),
 }));
 
 const EMPLOYEES = [
-  { code: "E1", firstName: "Ana",  lastName: "Alpha", userRole: "Professor", isOnDuty: true },
-  { code: "E2", firstName: "Ben",  lastName: "Beta",  userRole: "Professor", isOnDuty: false },
-  { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director",  isOnDuty: false },
-  { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin",    isOnDuty: true },
+  { code: "E1", firstName: "Ana", lastName: "Alpha", userRole: "Professor", isOnDuty: true },
+  { code: "E2", firstName: "Ben", lastName: "Beta", userRole: "Professor", isOnDuty: false },
+  { code: "E3", firstName: "Cleo", lastName: "Gamma", userRole: "Director", isOnDuty: false },
+  { code: "ADM", firstName: "Admin", lastName: "Root", userRole: "Admin", isOnDuty: true },
 ];
 // Deux postes au même intitulé et au même rôle : seuls le code et le département les distinguent
 const CONTRACTS = [
-  { code: "C100", jobTitle: "Professeur", department: "Informatique", faculty: "Sciences", grantedRole: "Professor", typeOfEmployment: "FullTime", baseSalary: "80000", startingDate: "2026-01-01", endingDate: null },
-  { code: "C101", jobTitle: "Professeur", department: "Mathématiques", faculty: "Sciences", grantedRole: "Professor", typeOfEmployment: "FullTime", baseSalary: "82000", startingDate: "2026-01-01", endingDate: null },
-  { code: "C200", jobTitle: "Directrice", department: "Gestion", faculty: "Gestion", grantedRole: "Director", typeOfEmployment: "FullTime", baseSalary: "95000", startingDate: "2020-01-01", endingDate: "2021-01-01" },
+  {
+    code: "C100",
+    jobTitle: "Professeur",
+    department: "Informatique",
+    faculty: "Sciences",
+    grantedRole: "Professor",
+    typeOfEmployment: "FullTime",
+    baseSalary: "80000",
+    startingDate: "2026-01-01",
+    endingDate: null,
+  },
+  {
+    code: "C101",
+    jobTitle: "Professeur",
+    department: "Mathématiques",
+    faculty: "Sciences",
+    grantedRole: "Professor",
+    typeOfEmployment: "FullTime",
+    baseSalary: "82000",
+    startingDate: "2026-01-01",
+    endingDate: null,
+  },
+  {
+    code: "C200",
+    jobTitle: "Directrice",
+    department: "Gestion",
+    faculty: "Gestion",
+    grantedRole: "Director",
+    typeOfEmployment: "FullTime",
+    baseSalary: "95000",
+    startingDate: "2020-01-01",
+    endingDate: "2021-01-01",
+  },
 ];
 const ASSIGNMENTS = [
   { empCode: "E1", contractCode: "C100", jobTitle: "Professeur", status: "Active", realStartingDate: "2026-09-01" },
@@ -28,8 +61,15 @@ const ASSIGNMENTS = [
 ];
 
 const renderPage = (url = "/employee/contracts/assign") =>
-  render(<MemoryRouter initialEntries={[url]}><AssignContract user={{ userRole: "Admin" }} /></MemoryRouter>);
-const employeeNames = () => within(screen.getByRole("list", { name: "Employés" })).getAllByRole("button").map((b) => b.textContent);
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <AssignContract user={{ userRole: "Admin" }} />
+    </MemoryRouter>,
+  );
+const employeeNames = () =>
+  within(screen.getByRole("list", { name: "Employés" }))
+    .getAllByRole("button")
+    .map((b) => b.textContent);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -98,15 +138,25 @@ describe("Attribuer un contrat — validation", () => {
     expect(screen.getByLabelText(/^Salaire annuel/)).toHaveValue(82000);
     fireEvent.change(screen.getByLabelText(/^Début réel/), { target: { value: "2027-01-05" } });
     fireEvent.click(screen.getByRole("button", { name: "Attribuer" }));
-    await waitFor(() => expect(assignContractS).toHaveBeenCalledWith("E2", {
-      contractCode: "C101", realStartingDate: "2027-01-05", realEndDate: undefined, realSalary: "82000",
-    }));
+    await waitFor(() =>
+      expect(assignContractS).toHaveBeenCalledWith("E2", {
+        contractCode: "C101",
+        realStartingDate: "2027-01-05",
+        realEndDate: undefined,
+        realSalary: "82000",
+      }),
+    );
     expect(await screen.findByRole("status")).toHaveTextContent("Contrat « Professeur » attribué à Ben Beta.");
     expect(getAssignmentsS).toHaveBeenCalledTimes(2);
   });
 
   it("chevauchement : le message du back s'affiche, la sélection reste", async () => {
-    assignContractS.mockResolvedValue({ success: false, status: 409, code: "CONTRACT_OVERLAP", message: "Ce contrat chevauche le contrat C200." });
+    assignContractS.mockResolvedValue({
+      success: false,
+      status: 409,
+      code: "CONTRACT_OVERLAP",
+      message: "Ce contrat chevauche le contrat C200.",
+    });
     renderPage("/employee/contracts/assign?emp=E3");
     fireEvent.click(await screen.findByRole("button", { name: "Choisir le poste C100" }));
     fireEvent.change(screen.getByLabelText(/^Début réel/), { target: { value: "2027-02-01" } });

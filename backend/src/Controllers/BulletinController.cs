@@ -126,6 +126,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (bulletinsToUpdate == null) return BadRequest(ModelState);
 
+            if (this.IsDemo() && !_userInterface.AreDemoStudents(bulletinsToUpdate.Select(b => b.PermanentCode)))
+                return this.DemoScopeForbidden();
+
             var invalidStudent = 0;
             var updatesFailed = 0;
             var student404 = new List<string>();

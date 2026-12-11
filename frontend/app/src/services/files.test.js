@@ -49,7 +49,10 @@ describe("viewStudentFileS — aperçu d'un document", () => {
 
   it("signale un serveur injoignable", async () => {
     axios.get.mockRejectedValue(new Error("Network Error"));
-    expect(await viewStudentFileS("X", "a.pdf")).toEqual({ success: false, message: "Impossible de contacter le serveur" });
+    expect(await viewStudentFileS("X", "a.pdf")).toEqual({
+      success: false,
+      message: "Impossible de contacter le serveur",
+    });
   });
 });
 

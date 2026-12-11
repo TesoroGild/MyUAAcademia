@@ -13,27 +13,46 @@ vi.mock("react-router-dom", async () => {
 });
 
 const baseStudent = {
-  firstname: "Marie", lastname: "Dupont", birthDay: "1995-06-15", sexe: "F",
-  nationality: "Canadienne", personalEmail: "marie@test.com", phoneNumber: "+15145550123",
-  streetAddress: "1 rue Test", nas: "", pwd: "Secure123!",
+  firstname: "Marie",
+  lastname: "Dupont",
+  birthDay: "1995-06-15",
+  sexe: "F",
+  nationality: "Canadienne",
+  personalEmail: "marie@test.com",
+  phoneNumber: "+15145550123",
+  streetAddress: "1 rue Test",
+  nas: "",
+  pwd: "Secure123!",
   schoolTranscript: [new File(["x"], "releve.pdf", { type: "application/pdf" })],
 };
 
 const renderVerify = (programTitle) =>
   render(
-    <MemoryRouter initialEntries={[{ pathname: "/admission/verify", state: { studentToRegister: { ...baseStudent, programTitle } } }]}>
+    <MemoryRouter
+      initialEntries={[
+        { pathname: "/admission/verify", state: { studentToRegister: { ...baseStudent, programTitle } } },
+      ]}
+    >
       <AdmissionVerify />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 
-const registered = { firstName: "Marie", lastName: "Dupont", personalEmail: "marie@test.com", permanentCode: "DUPM15069501" };
+const registered = {
+  firstName: "Marie",
+  lastName: "Dupont",
+  personalEmail: "marie@test.com",
+  permanentCode: "DUPM15069501",
+};
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("Vérification d'admission — contrat avec le back", () => {
   it("envoie les champs attendus par le back (password, programTitle répété, fichiers)", async () => {
     admissionS.mockResolvedValue({ success: true, studentRegistered: registered });
-    renderVerify([{ value: "INF", label: "INF" }, { value: "MAT", label: "MAT" }]);
+    renderVerify([
+      { value: "INF", label: "INF" },
+      { value: "MAT", label: "MAT" },
+    ]);
     fireEvent.click(screen.getByText("Confirmer et passer au paiement"));
 
     await waitFor(() => expect(admissionS).toHaveBeenCalled());
@@ -41,7 +60,7 @@ describe("Vérification d'admission — contrat avec le back", () => {
     expect(fd.get("password")).toBe("Secure123!");
     expect(fd.has("pwd")).toBe(false);
     expect(fd.getAll("programTitle")).toEqual(["INF", "MAT"]);
-    expect(fd.get("userRole")).toBe("student");
+    expect(fd.has("userRole")).toBe(false);
     expect(fd.get("phoneNumber")).toBe("+15145550123");
     expect(fd.get("schoolTranscript").name).toBe("releve.pdf");
     expect(fd.has("nas")).toBe(false); // NAS vide : non envoyé

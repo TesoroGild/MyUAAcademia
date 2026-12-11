@@ -339,6 +339,9 @@ namespace MyUAAcademiaB.Controllers
             if (!this.IsOwnerOrStaff(eltToUpdate.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez modifier que vos propres données.");
 
+            if (this.IsDemo() && !_userInterface.AreDemoStudents([eltToUpdate.PermanentCode]))
+                return this.DemoScopeForbidden();
+
             if (!_userInterface.StudentExists(eltToUpdate.PermanentCode))
             {
                 ModelState.AddModelError("", "L'étudiant n'existe pas.");
@@ -428,6 +431,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult DeleteStudentTest(string permanentCode)
         {
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);

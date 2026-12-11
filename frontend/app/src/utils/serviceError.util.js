@@ -1,5 +1,5 @@
 const firstValidationError = (errors) =>
-  errors && typeof errors === "object" ? Object.values(errors).flat().find(Boolean) ?? null : null;
+  errors && typeof errors === "object" ? (Object.values(errors).flat().find(Boolean) ?? null) : null;
 
 const extractMessage = (data) => {
   if (!data) return null;

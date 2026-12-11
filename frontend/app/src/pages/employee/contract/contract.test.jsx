@@ -5,15 +5,29 @@ import ContractCreate from "./contract";
 import { createContractS, getContractsS, getAssignmentsS } from "../../../services/employee.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
-vi.mock("../../../services/employee.service", () => ({ createContractS: vi.fn(), getContractsS: vi.fn(), getAssignmentsS: vi.fn() }));
+vi.mock("../../../services/employee.service", () => ({
+  createContractS: vi.fn(),
+  getContractsS: vi.fn(),
+  getAssignmentsS: vi.fn(),
+}));
 
 const POSTE = {
-  code: "C1", jobTitle: "Professeure — Informatique", grantedRole: "Professor", typeOfEmployment: "FullTime",
-  typeOfOffer: "Permanent", workShift: "Day", startingDate: "2026-01-01", endingDate: null,
+  code: "C1",
+  jobTitle: "Professeure — Informatique",
+  grantedRole: "Professor",
+  typeOfEmployment: "FullTime",
+  typeOfOffer: "Permanent",
+  workShift: "Day",
+  startingDate: "2026-01-01",
+  endingDate: null,
 };
 
 const renderPage = () => {
-  const view = render(<MemoryRouter><ContractCreate user={{ userRole: "Admin" }} /></MemoryRouter>);
+  const view = render(
+    <MemoryRouter>
+      <ContractCreate user={{ userRole: "Admin" }} />
+    </MemoryRouter>,
+  );
   const field = (name) => view.container.querySelector(`[name="${name}"]`);
   return { ...view, field };
 };
@@ -21,10 +35,29 @@ const renderPage = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   getContractsS.mockResolvedValue({ success: true, contracts: [POSTE] });
-  getAssignmentsS.mockResolvedValue({ success: true, assignments: [
-    { empCode: "E1", firstName: "Ana", lastName: "Alpha", contractCode: "C1", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
-    { empCode: "E9", firstName: "Zed", lastName: "Other", contractCode: "C2", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
-  ] });
+  getAssignmentsS.mockResolvedValue({
+    success: true,
+    assignments: [
+      {
+        empCode: "E1",
+        firstName: "Ana",
+        lastName: "Alpha",
+        contractCode: "C1",
+        realStartingDate: "2026-09-01",
+        realEndDate: null,
+        status: "Active",
+      },
+      {
+        empCode: "E9",
+        firstName: "Zed",
+        lastName: "Other",
+        contractCode: "C2",
+        realStartingDate: "2026-09-01",
+        realEndDate: null,
+        status: "Active",
+      },
+    ],
+  });
 });
 
 describe("Postes — affichage", () => {
@@ -67,10 +100,19 @@ describe("Postes — création", () => {
     fireEvent.change(field("WorkShift"), { target: { value: "Evening" } });
     fireEvent.click(screen.getByText("Créer le poste"));
 
-    await waitFor(() => expect(createContractS).toHaveBeenCalledWith(expect.objectContaining({
-      JobTitle: "Chargé de cours", GrantedRole: "Professor", TypeOfEmployment: "PartTime",
-      TypeOfOffer: "Temporary", WorkShift: "Evening", StartingDate: "2027-01-05", EndingDate: null,
-    })));
+    await waitFor(() =>
+      expect(createContractS).toHaveBeenCalledWith(
+        expect.objectContaining({
+          JobTitle: "Chargé de cours",
+          GrantedRole: "Professor",
+          TypeOfEmployment: "PartTime",
+          TypeOfOffer: "Temporary",
+          WorkShift: "Evening",
+          StartingDate: "2027-01-05",
+          EndingDate: null,
+        }),
+      ),
+    );
   });
 
   it("affiche le refus du back", async () => {

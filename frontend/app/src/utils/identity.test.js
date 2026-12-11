@@ -3,7 +3,12 @@ import { LEGAL_STATUS_OPTIONS, legalStatusLabel, sexeLabel } from "./identity.ut
 
 describe("identity — libellés", () => {
   it("les clés du statut légal sont celles de l'enum du back", () => {
-    expect(LEGAL_STATUS_OPTIONS.map((o) => o.value)).toEqual(["Citizen", "PermanentResident", "WorkPermit", "StudyPermit"]);
+    expect(LEGAL_STATUS_OPTIONS.map((o) => o.value)).toEqual([
+      "Citizen",
+      "PermanentResident",
+      "WorkPermit",
+      "StudyPermit",
+    ]);
   });
 
   it("traduit le statut légal et le sexe", () => {

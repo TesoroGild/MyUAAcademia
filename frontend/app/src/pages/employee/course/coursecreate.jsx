@@ -3,14 +3,20 @@ import adminPicture from "../../../assets/img/Admin.jpg";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { HiCheck, HiExclamation, HiX, HiPlus } from "react-icons/hi";
-import { createClasseCourseS, getClassesCoursesS, getClassroomsS, getProgramCoursesS } from "../../../services/course.service";
+import {
+  createClasseCourseS,
+  getClassesCoursesS,
+  getClassroomsS,
+  getProgramCoursesS,
+} from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { SESSIONS } from "../../../utils/sessions.util";
 import SessionCopyPanel from "./sessioncopypanel";
 import { overlaps } from "../../../utils/planning.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
+const inputCls =
+  "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full bg-white";
 
 const Field = ({ label, error, children }) => (
   <div className="flex flex-col gap-1.5">
@@ -23,20 +29,49 @@ const Field = ({ label, error, children }) => (
 const Alert = ({ type, message }) => {
   const s = {
     success: "bg-green-50 border-green-200 text-green-700",
-    error:   "bg-red-50 border-red-200 text-red-700",
+    error: "bg-red-50 border-red-200 text-red-700",
     warning: "bg-amber-50 border-amber-200 text-amber-700",
   }[type];
   const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
   return (
     <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />{message}
+      <Icon className="w-4 h-4 shrink-0" />
+      {message}
     </div>
   );
 };
 
-const JOURS   = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
-const HEURES_DEBUT = ["09:00", "09:30", "10:00", "10:30", "11:00", "13:00", "13:30", "14:00", "15:00", "16:00", "18:00", "19:00", "20:00"];
-const HEURES_FIN   = ["10:30", "11:00", "12:00", "12:30", "14:30", "15:00", "15:30", "16:00", "17:00", "19:30", "20:00", "21:00", "21:30"];
+const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
+const HEURES_DEBUT = [
+  "09:00",
+  "09:30",
+  "10:00",
+  "10:30",
+  "11:00",
+  "13:00",
+  "13:30",
+  "14:00",
+  "15:00",
+  "16:00",
+  "18:00",
+  "19:00",
+  "20:00",
+];
+const HEURES_FIN = [
+  "10:30",
+  "11:00",
+  "12:00",
+  "12:30",
+  "14:30",
+  "15:00",
+  "15:30",
+  "16:00",
+  "17:00",
+  "19:30",
+  "20:00",
+  "21:00",
+  "21:30",
+];
 const currentYear = new Date().getFullYear();
 
 // ── Résumé d'une séance planifiée ─────────────────────────────────────────────
@@ -57,83 +92,117 @@ const SeanceCard = ({ seance }) => (
 
 // ── Page principale ───────────────────────────────────────────────────────────
 const CourseCreate = ({ user }) => {
-  const [programs, setPrograms]       = useState([]);
-  const [courses, setCourses]         = useState([]);
-  const [classrooms, setClassrooms]   = useState([]);
+  const [programs, setPrograms] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [classrooms, setClassrooms] = useState([]);
   const [classCourses, setClassCourses] = useState([]);
-  const [session, setSession]         = useState("");
+  const [session, setSession] = useState("");
   const [programTitle, setProgramTitle] = useState("");
-  const [alert, setAlert]             = useState(null);
-  const [isLoading, setIsLoading]     = useState(false);
+  const [alert, setAlert] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
   const [recentSeances, setRecentSeances] = useState([]); // séances ajoutées cette session
 
-  const { register, handleSubmit, reset, setValue, getValues, watch, formState: { errors } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    getValues,
+    watch,
+    formState: { errors },
+  } = useForm({
     defaultValues: {
-      yearCourse: "", classeName: "", courseSigle: "",
-      jours: "", horaire: "", startTime: "", endTime: "",
+      yearCourse: "",
+      classeName: "",
+      courseSigle: "",
+      jours: "",
+      horaire: "",
+      startTime: "",
+      endTime: "",
     },
   });
 
-  const watchYear    = watch("yearCourse");
-  const watchCourse  = watch("courseSigle");
-  const watchJour    = watch("jours");
+  const watchYear = watch("yearCourse");
+  const watchCourse = watch("courseSigle");
+  const watchJour = watch("jours");
   const watchStart = watch("startTime");
-  const watchEnd   = watch("endTime");
+  const watchEnd = watch("endTime");
   const watchHoraire = watchStart && watchEnd ? `${watchStart}–${watchEnd}` : "";
-  
-  const getClassesCourses = useCallback(async () => { 
-    try { 
+
+  const getClassesCourses = useCallback(async () => {
+    try {
       setClassCourses(await getClassesCoursesS());
-    } catch (e) { 
-      console.error(e); 
-    } 
+    } catch (e) {
+      console.error(e);
+    }
   }, []);
-  
-  useEffect(() => { 
-    const getPrograms       = async () => { try { setPrograms(await getProgramsS()); } catch (e) { console.error(e); } };
-    const getClassrooms     = async () => { try { setClassrooms(await getClassroomsS()); } catch (e) { console.error(e); } };
-    
-    getPrograms(); 
-    getClassrooms(); 
-    getClassesCourses(); 
+
+  useEffect(() => {
+    const getPrograms = async () => {
+      try {
+        setPrograms(await getProgramsS());
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    const getClassrooms = async () => {
+      try {
+        setClassrooms(await getClassroomsS());
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    getPrograms();
+    getClassrooms();
+    getClassesCourses();
   }, [getClassesCourses]);
-  
 
   const showAlert = (type, message) => {
     setAlert({ type, message });
     setTimeout(() => setAlert(null), 5000);
   };
 
-
   const handleProgramChange = async (title) => {
     setProgramTitle(title);
     setValue("courseSigle", "");
-    if (!title) { setCourses([]); return; }
-    try { setCourses(await getProgramCoursesS(title)); } catch (e) { console.error(e); }
+    if (!title) {
+      setCourses([]);
+      return;
+    }
+    try {
+      setCourses(await getProgramCoursesS(title));
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const handleCreateCourse = async (data) => {
     const payload = {
-      classeName:    data.classeName,
+      classeName: data.classeName,
       sessionCourse: session,
-      courseSigle:   data.courseSigle,
-      jours:         data.jours,
-      startTime:     data.startTime,
-      endTime:       data.endTime,
-      yearCourse:    data.yearCourse,
-      employeeCode:  user?.code,
+      courseSigle: data.courseSigle,
+      jours: data.jours,
+      startTime: data.startTime,
+      endTime: data.endTime,
+      yearCourse: data.yearCourse,
+      employeeCode: user?.code,
     };
 
     // Salle déjà occupée : même salle, même session (nom et année), plages qui se chevauchent le même jour
-    const conflict = classCourses.find((c) =>
-      c.classeName    === payload.classeName    &&
-      c.sessionCourse === payload.sessionCourse &&
-      String(c.yearCourse) === String(payload.yearCourse) &&
-      overlaps(c, payload)
+    const conflict = classCourses.find(
+      (c) =>
+        c.classeName === payload.classeName &&
+        c.sessionCourse === payload.sessionCourse &&
+        String(c.yearCourse) === String(payload.yearCourse) &&
+        overlaps(c, payload),
     );
 
     if (conflict) {
-      showAlert("error", `Cette salle est déjà occupée : ${conflict.courseSigle} le ${conflict.jours} de ${conflict.startTime} à ${conflict.endTime}.`);
+      showAlert(
+        "error",
+        `Cette salle est déjà occupée : ${conflict.courseSigle} le ${conflict.jours} de ${conflict.startTime} à ${conflict.endTime}.`,
+      );
       return;
     }
 
@@ -141,10 +210,21 @@ const CourseCreate = ({ user }) => {
     try {
       const result = await createClasseCourseS(payload);
       if (result) {
-        showAlert("success", `Séance créée — ${payload.courseSigle} · ${payload.jours} ${payload.startTime}–${payload.endTime}`);
+        showAlert(
+          "success",
+          `Séance créée — ${payload.courseSigle} · ${payload.jours} ${payload.startTime}–${payload.endTime}`,
+        );
         setRecentSeances((prev) => [{ ...payload }, ...prev]);
         await getClassesCourses();
-        reset({ yearCourse: data.yearCourse, classeName: "", courseSigle: "", jours: "", horaire: "", startTime: "", endTime: "" });
+        reset({
+          yearCourse: data.yearCourse,
+          classeName: "",
+          courseSigle: "",
+          jours: "",
+          horaire: "",
+          startTime: "",
+          endTime: "",
+        });
         // On garde année + session + programme pour enchaîner rapidement
         setSession(session);
         setProgramTitle(programTitle);
@@ -161,12 +241,12 @@ const CourseCreate = ({ user }) => {
 
   // Indicateur d'avancement du formulaire
   const steps = [
-    { label: "Année",     done: !!watchYear },
-    { label: "Session",   done: !!session },
+    { label: "Année", done: !!watchYear },
+    { label: "Session", done: !!session },
     { label: "Programme", done: !!programTitle },
-    { label: "Cours",     done: !!watchCourse },
-    { label: "Jour",      done: !!watchJour },
-    { label: "Horaire",   done: !!watchHoraire },
+    { label: "Cours", done: !!watchCourse },
+    { label: "Jour", done: !!watchJour },
+    { label: "Horaire", done: !!watchHoraire },
   ];
   const progress = steps.filter((s) => s.done).length;
 
@@ -175,7 +255,6 @@ const CourseCreate = ({ user }) => {
       <Sidebar user={user} profilePic={adminPicture} />
 
       <main className="flex-1 overflow-y-auto">
-
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
@@ -185,15 +264,15 @@ const CourseCreate = ({ user }) => {
         </div>
 
         <div className="p-8 max-w-5xl grid lg:grid-cols-3 gap-6">
-
           {/* ── Formulaire (2/3) ── */}
           <div className="lg:col-span-2 flex flex-col gap-5">
-
             {/* Barre de progression */}
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Progression</p>
-                <p className="text-xs text-slate-400">{progress} / {steps.length} champs</p>
+                <p className="text-xs text-slate-400">
+                  {progress} / {steps.length} champs
+                </p>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-1.5 mb-3">
                 <div
@@ -206,12 +285,11 @@ const CourseCreate = ({ user }) => {
                   <span
                     key={s.label}
                     className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
-                      s.done
-                        ? "bg-blue-50 text-blue-700 border-blue-100"
-                        : "bg-white text-slate-400 border-slate-200"
+                      s.done ? "bg-blue-50 text-blue-700 border-blue-100" : "bg-white text-slate-400 border-slate-200"
                     }`}
                   >
-                    {s.done && "✓ "}{s.label}
+                    {s.done && "✓ "}
+                    {s.label}
                   </span>
                 ))}
               </div>
@@ -221,8 +299,10 @@ const CourseCreate = ({ user }) => {
             {alert && <Alert type={alert.type} message={alert.message} />}
 
             {/* Formulaire */}
-            <form onSubmit={handleSubmit(handleCreateCourse)} className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-5">
-
+            <form
+              onSubmit={handleSubmit(handleCreateCourse)}
+              className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-5"
+            >
               <p className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-3">
                 Nouvelle séance de cours
               </p>
@@ -238,13 +318,13 @@ const CourseCreate = ({ user }) => {
                 </Field>
 
                 <Field label="Session">
-                  <select
-                    className={inputCls}
-                    value={session}
-                    onChange={(e) => setSession(e.target.value)}
-                  >
+                  <select className={inputCls} value={session} onChange={(e) => setSession(e.target.value)}>
                     <option value="">Sélectionner</option>
-                    {SESSIONS.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
+                    {SESSIONS.map((s) => (
+                      <option key={s.key} value={s.key}>
+                        {s.key}
+                      </option>
+                    ))}
                   </select>
                 </Field>
               </div>
@@ -272,9 +352,7 @@ const CourseCreate = ({ user }) => {
                     disabled={!programTitle}
                     {...register("courseSigle", { required: "Requis." })}
                   >
-                    <option value="">
-                      {programTitle ? "Sélectionner" : "Choisir d'abord un programme"}
-                    </option>
+                    <option value="">{programTitle ? "Sélectionner" : "Choisir d'abord un programme"}</option>
                     {courses.map((c) => (
                       <option key={c.sigle} value={c.sigle}>
                         {c.sigle} — {c.fullName}
@@ -301,17 +379,22 @@ const CourseCreate = ({ user }) => {
                 <Field label="Jour" error={errors.jours?.message}>
                   <select className={inputCls} {...register("jours", { required: "Requis." })}>
                     <option value="">Sélectionner</option>
-                    {JOURS.map((j) => <option key={j} value={j}>{j}</option>)}
+                    {JOURS.map((j) => (
+                      <option key={j} value={j}>
+                        {j}
+                      </option>
+                    ))}
                   </select>
                 </Field>
 
                 <Field label="Heure de début" error={errors.startTime?.message}>
-                  <select
-                    className={inputCls}
-                    {...register("startTime", { required: "Requis." })}
-                  >
+                  <select className={inputCls} {...register("startTime", { required: "Requis." })}>
                     <option value="">Sélectionner</option>
-                    {HEURES_DEBUT.map((h) => <option key={h} value={h}>{h}</option>)}
+                    {HEURES_DEBUT.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
                   </select>
                 </Field>
 
@@ -325,16 +408,20 @@ const CourseCreate = ({ user }) => {
                         if (!start) return "Sélectionnez d'abord une heure de début.";
                         const [sh, sm] = start.split(":").map(Number);
                         const [eh, em] = end.split(":").map(Number);
-                        const diff = (eh * 60 + em) - (sh * 60 + sm);
-                        if (diff <= 0)   return "L'heure de fin doit être après l'heure de début.";
-                        if (diff < 90)   return "Un cours dure minimum 1 heure 30.";
-                        if (diff > 180)  return "Un cours dure maximum 3 heures.";
+                        const diff = eh * 60 + em - (sh * 60 + sm);
+                        if (diff <= 0) return "L'heure de fin doit être après l'heure de début.";
+                        if (diff < 90) return "Un cours dure minimum 1 heure 30.";
+                        if (diff > 180) return "Un cours dure maximum 3 heures.";
                         return true;
-                      }
+                      },
                     })}
                   >
                     <option value="">Sélectionner</option>
-                    {HEURES_FIN.map((h) => <option key={h} value={h}>{h}</option>)}
+                    {HEURES_FIN.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
                   </select>
                 </Field>
               </div>
@@ -343,7 +430,9 @@ const CourseCreate = ({ user }) => {
               {watchYear && session && programTitle && watchCourse && watchJour && watchHoraire && (
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-800">
                   <p className="font-semibold mb-1">Récapitulatif</p>
-                  <p>{watchCourse} · {session} {watchYear} · {watchJour} · {watchHoraire}</p>
+                  <p>
+                    {watchCourse} · {session} {watchYear} · {watchJour} · {watchHoraire}
+                  </p>
                 </div>
               )}
 
@@ -352,8 +441,12 @@ const CourseCreate = ({ user }) => {
                 disabled={isLoading}
                 className="w-full bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white font-medium rounded-lg py-2.5 text-sm transition-colors flex items-center justify-center gap-2"
               >
-                {isLoading ? "Enregistrement..." : (
-                  <><HiPlus className="w-4 h-4" /> Créer la séance</>
+                {isLoading ? (
+                  "Enregistrement..."
+                ) : (
+                  <>
+                    <HiPlus className="w-4 h-4" /> Créer la séance
+                  </>
                 )}
               </button>
             </form>
@@ -365,12 +458,12 @@ const CourseCreate = ({ user }) => {
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Séances ajoutées</p>
               <p className="text-xs text-slate-400 mb-4">Cette session de travail</p>
               {recentSeances.length === 0 ? (
-                <p className="text-sm text-slate-400 text-center py-6">
-                  Aucune séance créée pour l&apos;instant.
-                </p>
+                <p className="text-sm text-slate-400 text-center py-6">Aucune séance créée pour l&apos;instant.</p>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {recentSeances.map((s, i) => <SeanceCard key={i} seance={s} />)}
+                  {recentSeances.map((s, i) => (
+                    <SeanceCard key={i} seance={s} />
+                  ))}
                 </div>
               )}
             </div>
@@ -385,14 +478,15 @@ const CourseCreate = ({ user }) => {
                   {classrooms.map((r) => (
                     <div key={r.classeName} className="flex items-center justify-between text-xs">
                       <span className="font-medium text-slate-700">{r.classeName}</span>
-                      <span className="text-slate-400">{r.capacity} pl. · {r.typeOfClasse}</span>
+                      <span className="text-slate-400">
+                        {r.capacity} pl. · {r.typeOfClasse}
+                      </span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
           </div>
-
         </div>
       </main>
     </div>

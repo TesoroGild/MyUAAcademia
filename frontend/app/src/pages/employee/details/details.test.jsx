@@ -10,9 +10,17 @@ vi.mock("../../../services/employee.service", () => ({ getEmployeeS: vi.fn(), ge
 vi.mock("../../../services/profile.service", () => ({ updateUser: vi.fn() }));
 
 const PROF = {
-  code: "DUPM123", firstName: "Marie", lastName: "Dupont", userRole: "Professor", phoneNumber: "+15145550123",
-  birthDay: "1985-09-02", sexe: "F", userStatus: "WorkPermit",
-  nationality: "Française", personalEmail: "marie@example.com", streetAddress: "1 rue X"
+  code: "DUPM123",
+  firstName: "Marie",
+  lastName: "Dupont",
+  userRole: "Professor",
+  phoneNumber: "+15145550123",
+  birthDay: "1985-09-02",
+  sexe: "F",
+  userStatus: "WorkPermit",
+  nationality: "Française",
+  personalEmail: "marie@example.com",
+  streetAddress: "1 rue X",
 };
 const ADMIN = { code: "ADM001", userRole: "Admin" };
 
@@ -22,7 +30,7 @@ const renderAs = (viewer, code = PROF.code) =>
       <Routes>
         <Route path="/employee/:usercode" element={<EmployeeDetails user={viewer} />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 
 beforeEach(() => {
@@ -35,6 +43,13 @@ describe("Profil employé — qui peut modifier", () => {
   it("l'admin voit « Modifier le profil »", async () => {
     renderAs(ADMIN);
     expect(await screen.findByText("Modifier le profil")).toBeInTheDocument();
+  });
+
+  it("l'admin sur sa propre fiche ne voit pas « Modifier mon mot de passe »", async () => {
+    getEmployeeS.mockResolvedValue({ ...PROF, code: ADMIN.code, userRole: "Admin" });
+    renderAs(ADMIN, ADMIN.code);
+    expect(await screen.findByText("Modifier le profil")).toBeInTheDocument();
+    expect(screen.queryByText("Modifier mon mot de passe")).not.toBeInTheDocument();
   });
 
   it("l'employé sur son propre profil ne peut pas le modifier, mais peut changer son mot de passe", async () => {
@@ -60,13 +75,25 @@ describe("Profil employé — enregistrement par l'admin", () => {
   };
 
   it("envoie l'identité et les coordonnées connues, sans mot de passe ni champ vide, puis met l'affichage à jour", async () => {
-    updateUser.mockResolvedValue({ success: true, employee: { ...PROF, lastName: "Dupond", professionalEmail: "marie.dupond@myua.ca" } });
+    updateUser.mockResolvedValue({
+      success: true,
+      employee: { ...PROF, lastName: "Dupond", professionalEmail: "marie.dupond@myua.ca" },
+    });
     await openAndSave();
-    await waitFor(() => expect(updateUser).toHaveBeenCalledWith({
-      code: "DUPM123", lastName: "Dupond", firstName: "Marie", birthDay: "1985-09-02", sexe: "F",
-      legalStatus: "WorkPermit", phoneNumber: "+15145550123",
-      nationality: "Française", personalEmail: "marie@example.com", streetAddress: "1 rue X",
-    }));
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith({
+        code: "DUPM123",
+        lastName: "Dupond",
+        firstName: "Marie",
+        birthDay: "1985-09-02",
+        sexe: "F",
+        legalStatus: "WorkPermit",
+        phoneNumber: "+15145550123",
+        nationality: "Française",
+        personalEmail: "marie@example.com",
+        streetAddress: "1 rue X",
+      }),
+    );
     expect(await screen.findByText("marie.dupond@myua.ca")).toBeInTheDocument();
     expect(screen.queryByText("Enregistrer les modifications")).not.toBeInTheDocument();
   });
@@ -78,7 +105,11 @@ describe("Profil employé — enregistrement par l'admin", () => {
   });
 
   it("affiche le message du back dans la fenêtre, sans la fermer", async () => {
-    updateUser.mockResolvedValue({ success: false, status: 400, message: "Numéro de téléphone invalide (format international, ex. +15145550123)." });
+    updateUser.mockResolvedValue({
+      success: false,
+      status: 400,
+      message: "Numéro de téléphone invalide (format international, ex. +15145550123).",
+    });
     await openAndSave();
     expect(await screen.findByText(/Numéro de téléphone invalide/)).toBeInTheDocument();
     expect(screen.getByText("Enregistrer les modifications")).toBeInTheDocument();
@@ -87,8 +118,24 @@ describe("Profil employé — enregistrement par l'admin", () => {
 
 describe("Profil employé — contrats", () => {
   const ASSIGNMENTS = [
-    { empCode: "DUPM123", contractCode: "C2", jobTitle: "Professeure", grantedRole: "Professor", realStartingDate: "2026-09-01", realEndDate: null, status: "Active" },
-    { empCode: "DUPM123", contractCode: "C1", jobTitle: "Chargée de cours", grantedRole: "Professor", realStartingDate: "2025-01-06", realEndDate: "2025-04-27", status: "Ended" },
+    {
+      empCode: "DUPM123",
+      contractCode: "C2",
+      jobTitle: "Professeure",
+      grantedRole: "Professor",
+      realStartingDate: "2026-09-01",
+      realEndDate: null,
+      status: "Active",
+    },
+    {
+      empCode: "DUPM123",
+      contractCode: "C1",
+      jobTitle: "Chargée de cours",
+      grantedRole: "Professor",
+      realStartingDate: "2025-01-06",
+      realEndDate: "2025-04-27",
+      status: "Ended",
+    },
   ];
 
   it("le personnel voit l'historique des contrats et le lien « Attribuer » pré-rempli", async () => {
@@ -97,7 +144,10 @@ describe("Profil employé — contrats", () => {
     expect(await screen.findByText("Professeure · Professeur")).toBeInTheDocument();
     expect(screen.getByText("En poste")).toBeInTheDocument();
     expect(screen.getByText("Terminé")).toBeInTheDocument();
-    expect(screen.getByText("+ Attribuer un contrat")).toHaveAttribute("href", "/employee/contracts/assign?emp=DUPM123");
+    expect(screen.getByText("+ Attribuer un contrat")).toHaveAttribute(
+      "href",
+      "/employee/contracts/assign?emp=DUPM123",
+    );
     expect(getAssignmentsS).toHaveBeenCalledWith("DUPM123");
   });
 

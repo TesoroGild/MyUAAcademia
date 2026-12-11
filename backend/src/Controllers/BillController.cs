@@ -43,6 +43,9 @@ namespace MyUAAcademiaB.Controllers
             if (billToCreate == null) return BadRequest(ModelState);
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
+            if (this.IsDemo() && !_userInterface.AreDemoStudents([billToCreate.PermanentCode]))
+                return this.DemoScopeForbidden();
+
             if (!_userInterface.StudentExists(billToCreate.PermanentCode))
             {
                 ModelState.AddModelError("", "Cet utilisateur n'existe pas.");
@@ -187,6 +190,9 @@ namespace MyUAAcademiaB.Controllers
         {
             if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
 
+            if (this.IsDemo() && !_userInterface.AreDemoStudents([billToUpdate.PermanentCode]))
+                return this.DemoScopeForbidden();
+
             if (!_userInterface.StudentExists(billToUpdate.PermanentCode))
             {
                 ModelState.AddModelError("", "L'étudiant n'existe pas.");
@@ -226,6 +232,9 @@ namespace MyUAAcademiaB.Controllers
 
             if (!this.IsOwnerOrStaff(billToUpdate.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez payer que vos propres factures.");
+
+            if (this.IsDemo() && !_userInterface.AreDemoStudents([billToUpdate.PermanentCode]))
+                return this.DemoScopeForbidden();
 
             if (!_userInterface.StudentExists(billToUpdate.PermanentCode))
             {

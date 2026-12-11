@@ -43,6 +43,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(string))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
         {
             if (employeeTocreate == null) return BadRequest(ModelState);
@@ -215,6 +216,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(404)]
         [ProducesResponseType(409)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult AssignContract(string code, [FromBody] AssignContractDto dto) =>
             FromAssignment(_employeeService.AssignContract(code, dto, User.FindFirstValue(ClaimTypes.NameIdentifier)!), created: true);
 
@@ -223,6 +225,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult EndContract(string code, string contractCode, [FromBody] EndContractDto dto) =>
             FromAssignment(_employeeService.EndContract(code, contractCode, dto));
 

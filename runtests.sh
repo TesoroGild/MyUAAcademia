@@ -1,33 +1,34 @@
 #!/bin/bash
+# Même enchaînement que la CI, à lancer avant d'ouvrir une PR : npm run check (depuis la racine)
 set -e
 
-echo "\n=== Lint Frontend ==="
-cd frontend/app && npm run lint
-sleep 2
-echo "=== Fin Lint F ==="
+step() { printf '\n=== %s ===\n' "$1"; }
 
-echo "\n=== Tests Frontend ==="
-npm run test:run -- --reporter=verbose && CI=true npm run test:e2e
-sleep 2
-echo "=== Fin Tests F ==="
+cd "$(dirname "$0")"
 
-echo "\n=== Build Frontend ==="
+step "Lint frontend"
+cd frontend/app
+npm run lint
+
+step "Format frontend (Prettier)"
+npm run format:check
+
+step "Tests frontend"
+npm run test:run -- --reporter=verbose
+CI=true npm run test:e2e
+
+step "Build frontend"
 npm run build
-sleep 2
-echo "=== Fin Build F ==="
-cd ../../
+cd ../..
 
-echo "\n=== Build Backend ==="
-cd backend && dotnet build
-sleep 2
-echo "=== Fin Build B ==="
+step "Build backend"
+cd backend
+dotnet build
 
-echo "\n=== Formatage Backend ==="
+step "Format backend (dotnet format)"
 dotnet format --verify-no-changes
-sleep 2
-echo "=== Fin formatage ==="
 
-echo "\n=== Tests Backend ==="
+step "Tests backend"
 dotnet test --logger "console;verbosity=detailed"
-sleep 2
-echo "=== Fin Tests B ==="
+
+step "Tout est vert"

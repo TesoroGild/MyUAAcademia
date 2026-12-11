@@ -9,12 +9,29 @@ vi.mock("../../../services/program.service", () => ({ getProgramsS: vi.fn(), cre
 
 const PROGRAMS = [
   { title: "INF-BAC", programName: "Informatique", grade: "Bachelor", department: "Informatique", faculty: "Sciences" },
-  { title: "MAT-BAC", programName: "Mathématiques", grade: "Bachelor", department: "Mathématiques", faculty: "Sciences" },
+  {
+    title: "MAT-BAC",
+    programName: "Mathématiques",
+    grade: "Bachelor",
+    department: "Mathématiques",
+    faculty: "Sciences",
+  },
   { title: "GES-MAS", programName: "Gestion", grade: "Master", department: "Gestion", faculty: "Gestion" },
-  { title: "IA-MIC", programName: "Intelligence artificielle", grade: "Micro", department: "Informatique", faculty: "Sciences" },
+  {
+    title: "IA-MIC",
+    programName: "Intelligence artificielle",
+    grade: "Micro",
+    department: "Informatique",
+    faculty: "Sciences",
+  },
 ];
 
-const renderPage = () => render(<MemoryRouter><ProgramCreate user={{ code: "ADM" }} /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <ProgramCreate user={{ code: "ADM" }} />
+    </MemoryRouter>,
+  );
 const tile = (name) => screen.getByRole("button", { name: new RegExp(`^${name} :`) });
 
 beforeEach(() => getProgramsS.mockResolvedValue(PROGRAMS));
@@ -23,7 +40,9 @@ describe("Programmes — tuiles des niveaux", () => {
   it("une tuile par niveau, dans l'ordre des études, avec son nombre de programmes", async () => {
     renderPage();
     expect(await screen.findByRole("button", { name: "Baccalauréat : 2 programme(s)" })).toBeInTheDocument();
-    const labels = screen.getAllByRole("button", { name: / : \d+ programme/ }).map((b) => b.getAttribute("aria-label").split(" :")[0]);
+    const labels = screen
+      .getAllByRole("button", { name: / : \d+ programme/ })
+      .map((b) => b.getAttribute("aria-label").split(" :")[0]);
     expect(labels.slice(0, 5)).toEqual(["Certificat", "BTS", "Baccalauréat", "Master", "Doctorat"]);
   });
 
@@ -67,8 +86,10 @@ describe("Programmes — dans un niveau", () => {
   it("un clic sur un programme mène à ses cours (page déjà filtrée)", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /^Baccalauréat :/ }));
-    expect(screen.getByRole("link", { name: "Voir les cours de INF-BAC" }))
-      .toHaveAttribute("href", "/employee/program/class?program=INF-BAC");
+    expect(screen.getByRole("link", { name: "Voir les cours de INF-BAC" })).toHaveAttribute(
+      "href",
+      "/employee/program/class?program=INF-BAC",
+    );
   });
 
   it("un niveau vide l'annonce", async () => {

@@ -2,10 +2,10 @@
 
 // Enum LegalStatus du back
 export const LEGAL_STATUS_OPTIONS = [
-  { value: "Citizen",           label: "Citoyen canadien" },
+  { value: "Citizen", label: "Citoyen canadien" },
   { value: "PermanentResident", label: "Résident permanent" },
-  { value: "WorkPermit",        label: "Permis de travail" },
-  { value: "StudyPermit",       label: "Permis d'études" },
+  { value: "WorkPermit", label: "Permis de travail" },
+  { value: "StudyPermit", label: "Permis d'études" },
 ];
 
 export const SEXE_OPTIONS = [

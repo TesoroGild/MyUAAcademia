@@ -9,11 +9,11 @@ const Row = ({ label, count, onClick }) => (
   >
     <span className={`text-sm ${count === 0 ? "text-slate-400" : "text-amber-900 font-medium"}`}>{label}</span>
     <span className="flex items-center gap-2">
-      <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${
-        count === 0
-          ? "bg-slate-100 text-slate-400 border-slate-200"
-          : "bg-amber-100 text-amber-800 border-amber-200"
-      }`}>
+      <span
+        className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${
+          count === 0 ? "bg-slate-100 text-slate-400 border-slate-200" : "bg-amber-100 text-amber-800 border-amber-200"
+        }`}
+      >
         {count}
       </span>
       {count > 0 && <HiChevronRight className="w-4 h-4 text-amber-600" />}

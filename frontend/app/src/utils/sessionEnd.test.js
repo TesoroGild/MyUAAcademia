@@ -11,11 +11,16 @@ beforeEach(() => {
 });
 
 describe("Reconnexion refusée par le back", () => {
-  it.each(["ACCOUNT_SUSPENDED", "NO_ACTIVE_CONTRACT"])("%s : déconnexion, page de connexion employé et message", (code) => {
-    expect(run({ success: false, status: 403, code, message: "Votre compte est suspendu. Contactez l'administration." })).toBe("/login/employee");
-    expect(localStorage.getItem("user")).toBeNull();
-    expect(takeSessionEndMessage()).toBe("Votre compte est suspendu. Contactez l'administration.");
-  });
+  it.each(["ACCOUNT_SUSPENDED", "NO_ACTIVE_CONTRACT"])(
+    "%s : déconnexion, page de connexion employé et message",
+    (code) => {
+      expect(
+        run({ success: false, status: 403, code, message: "Votre compte est suspendu. Contactez l'administration." }),
+      ).toBe("/login/employee");
+      expect(localStorage.getItem("user")).toBeNull();
+      expect(takeSessionEndMessage()).toBe("Votre compte est suspendu. Contactez l'administration.");
+    },
+  );
 
   it("le message ne se lit qu'une fois", () => {
     run({ code: "NO_ACTIVE_CONTRACT", message: "Aucun contrat." });

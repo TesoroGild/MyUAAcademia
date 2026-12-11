@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import emailjs from '@emailjs/browser';
+import { useRef } from "react";
+import emailjs from "@emailjs/browser";
 
 const MailForm = () => {
   const form = useRef();
@@ -7,19 +7,15 @@ const MailForm = () => {
   const sendEmail = (e) => {
     e.preventDefault();
 
-    emailjs.sendForm(
-      'YOUR_SERVICE_ID',
-      'YOUR_TEMPLATE_ID',
-      form.current,
-      'YOUR_PUBLIC_KEY'
-    )
-    .then(() => {
-      alert('Message envoyé avec succès !');
-    })
-    .catch((error) => {
-      console.error('Erreur lors de l’envoi :', error);
-      alert('Échec de l’envoi du message.');
-    });
+    emailjs
+      .sendForm("YOUR_SERVICE_ID", "YOUR_TEMPLATE_ID", form.current, "YOUR_PUBLIC_KEY")
+      .then(() => {
+        alert("Message envoyé avec succès !");
+      })
+      .catch((error) => {
+        console.error("Erreur lors de l’envoi :", error);
+        alert("Échec de l’envoi du message.");
+      });
   };
 
   return (

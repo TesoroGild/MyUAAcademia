@@ -28,6 +28,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Contracts))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CreateContract([FromBody] ContractTCDto contractToCreate)
         {
             if (contractToCreate == null) return BadRequest(ModelState);

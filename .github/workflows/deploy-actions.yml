@@ -97,6 +97,7 @@ jobs:
         working-directory: ./frontend/app/
         env:
           VITE_API_URL: ${{ secrets.AWS_API_URL }}
+          VITE_GOATCOUNTER_CODE: ${{ secrets.GOATCOUNTER_CODE_AWS }}
 
       - name: Upload Front files to S3
         run: |

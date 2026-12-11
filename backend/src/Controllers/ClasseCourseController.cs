@@ -35,6 +35,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(ClassesCourses))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
             if (classeCourseToCreate == null) return BadRequest(ModelState);
@@ -57,6 +58,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(404)]
         [ProducesResponseType(409)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CopySession([FromBody] CopySessionDto dto)
         {
             if (dto == null) return BadRequest(ModelState);
@@ -181,6 +183,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
+        [Authorize(Policy = "NotDemo")]   // malgré son nom, réécrit toute la séance : c'est du catalogue
         public IActionResult UpdateACourse([FromBody] ClasseCourseDto classesCourses)
         {
             if (classesCourses == null) return BadRequest(ModelState);
@@ -202,6 +205,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public async Task<IActionResult> AssignProfToClasseCourse([FromBody] ProfCCoursesIdDto profCourseIds)
         {
             if (profCourseIds == null) return BadRequest(ModelState);

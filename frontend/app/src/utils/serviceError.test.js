@@ -6,17 +6,21 @@ const httpError = (status, data) => ({ response: { status, data } });
 describe("fail — formats d'erreur du back", () => {
   it("lit { message }", () => {
     expect(fail(httpError(409, { message: "Candidature déjà existante." }))).toEqual({
-      success: false, status: 409, code: undefined, message: "Candidature déjà existante.",
+      success: false,
+      status: 409,
+      code: undefined,
+      message: "Candidature déjà existante.",
     });
   });
 
-  it("lit le ModelState { \"\": [...] }", () => {
+  it('lit le ModelState { "": [...] }', () => {
     expect(fail(httpError(422, { "": ["L'étudiant existe déjà."] })).message).toBe("L'étudiant existe déjà.");
   });
 
   it("lit le ProblemDetails { title }", () => {
-    expect(fail(httpError(400, { title: "One or more validation errors occurred." })).message)
-      .toBe("One or more validation errors occurred.");
+    expect(fail(httpError(400, { title: "One or more validation errors occurred." })).message).toBe(
+      "One or more validation errors occurred.",
+    );
   });
 
   it("préfère le premier message de validation au titre générique", () => {
@@ -24,8 +28,9 @@ describe("fail — formats d'erreur du back", () => {
       title: "One or more validation errors occurred.",
       errors: { PhoneNumber: ["Numéro de téléphone invalide (format international, ex. +15145550123)."] },
     };
-    expect(fail(httpError(400, data)).message)
-      .toBe("Numéro de téléphone invalide (format international, ex. +15145550123).");
+    expect(fail(httpError(400, data)).message).toBe(
+      "Numéro de téléphone invalide (format international, ex. +15145550123).",
+    );
   });
 
   it("lit une réponse texte", () => {
@@ -45,7 +50,8 @@ describe("fail — formats d'erreur du back", () => {
 
   it("signale un serveur injoignable (pas de réponse)", () => {
     expect(fail(new Error("Network Error"))).toEqual({
-      success: false, message: "Impossible de contacter le serveur",
+      success: false,
+      message: "Impossible de contacter le serveur",
     });
   });
 });

@@ -1,9 +1,9 @@
 // Sessions universitaires (modèle québécois) : mêmes dates chaque année, seule l'année change.
 // Mois de 1 à 12 (lisible), convertis en Date locale uniquement au calcul.
 export const SESSIONS = [
-  { key: "Hiver",   start: { month: 1, day: 5 },  end: { month: 4,  day: 27 } },
-  { key: "Été",     start: { month: 5, day: 2 },  end: { month: 8,  day: 15 } },
-  { key: "Automne", start: { month: 9, day: 2 },  end: { month: 12, day: 20 } },
+  { key: "Hiver", start: { month: 1, day: 5 }, end: { month: 4, day: 27 } },
+  { key: "Été", start: { month: 5, day: 2 }, end: { month: 8, day: 15 } },
+  { key: "Automne", start: { month: 9, day: 2 }, end: { month: 12, day: 20 } },
 ];
 
 // ── Règles du calendrier d'une session ───────────────────────────────────────
@@ -38,7 +38,10 @@ export const getSessionCalendar = (key, year) => {
     ...range,
     opensAt: addMonths(range.start, -REGISTRATION_OPENS_MONTHS_BEFORE),
     modificationDeadline: addDays(range.start, MODIFICATION_DEADLINE_DAYS),
-    withdrawalDeadline: addDays(range.start, Math.round(daysBetween(range.start, range.end) * WITHDRAWAL_DEADLINE_RATIO)),
+    withdrawalDeadline: addDays(
+      range.start,
+      Math.round(daysBetween(range.start, range.end) * WITHDRAWAL_DEADLINE_RATIO),
+    ),
   };
 };
 
@@ -60,9 +63,9 @@ export const getSessionPhase = (calendar, date = new Date()) => {
 // Session en cours à cette date, ou null entre deux sessions (vacances)
 export const getSessionAt = (date = new Date()) => {
   const day = startOfDay(date);
-  return SESSIONS
-    .map((s) => getSessionRange(s.key, day.getFullYear()))
-    .find((r) => r.start <= day && day <= r.end) ?? null;
+  return (
+    SESSIONS.map((s) => getSessionRange(s.key, day.getFullYear())).find((r) => r.start <= day && day <= r.end) ?? null
+  );
 };
 
 // Prochaines sessions qui commencent APRÈS cette date (les n premières), en passant d'une année à l'autre
@@ -80,8 +83,7 @@ export const getUpcomingSessions = (date = new Date(), n = 1) => {
 };
 
 // Session en cours si on est dedans, sinon la prochaine (utile pendant les vacances)
-export const getCurrentOrNextSession = (date = new Date()) =>
-  getSessionAt(date) ?? getUpcomingSessions(date, 1)[0];
+export const getCurrentOrNextSession = (date = new Date()) => getSessionAt(date) ?? getUpcomingSessions(date, 1)[0];
 
 // Sessions ouvertes à l'inscription à cette date (1 ou 2), dans l'ordre chronologique.
 // Les calendriers renvoyés contiennent les dates limites, pour les afficher.

@@ -3,8 +3,12 @@ import { assignmentStatus, canEndAssignment, fmtIsoDate, periodLabel } from "./a
 
 describe("assignment — statut et période", () => {
   it("traduit les 4 statuts du back", () => {
-    expect(["Upcoming", "Active", "Grace", "Ended"].map((s) => assignmentStatus(s).label))
-      .toEqual(["À venir", "En poste", "Délai de grâce", "Terminé"]);
+    expect(["Upcoming", "Active", "Grace", "Ended"].map((s) => assignmentStatus(s).label)).toEqual([
+      "À venir",
+      "En poste",
+      "Délai de grâce",
+      "Terminé",
+    ]);
   });
 
   it("seules une attribution à venir ou en cours peuvent être terminées", () => {
