@@ -12,10 +12,10 @@ resource "aws_internet_gateway" "this" {
 }
 
 resource "aws_subnet" "public_sub" {
-  vpc_id                    = aws_vpc.this.id
-  cidr_block                = var.public_subnet_cidr
-  availability_zone         = var.availability_zone
-  map_public_ip_on_launch   = true   # ← important pour qu'une instance dedans ait une IP publique
+  vpc_id                  = aws_vpc.this.id
+  cidr_block              = var.public_subnet_cidr
+  availability_zone       = var.availability_zone
+  map_public_ip_on_launch = true # ← important pour qu'une instance dedans ait une IP publique
 
   tags = merge(var.tags, { Name = "${var.name}-public-subnet" })
 }
@@ -41,5 +41,5 @@ resource "aws_route_table" "public_rt" {
 
 resource "aws_route_table_association" "public_assoc" {
   subnet_id      = aws_subnet.public_sub.id
-  route_table_id = aws_route_table.public_rt .id
+  route_table_id = aws_route_table.public_rt.id
 }
