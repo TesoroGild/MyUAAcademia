@@ -1,8 +1,16 @@
 import { describe, it, expect } from "vitest";
 import {
-  getSessionRange, getSessionCalendar, getSessionPhase, getSessionAt,
-  getUpcomingSessions, getCurrentOrNextSession, getRegistrationSessions, sessionLabel,
-  getPreviousSession, getRecentSessions, sessionHeaderLabel,
+  getSessionRange,
+  getSessionCalendar,
+  getSessionPhase,
+  getSessionAt,
+  getUpcomingSessions,
+  getCurrentOrNextSession,
+  getRegistrationSessions,
+  sessionLabel,
+  getPreviousSession,
+  getRecentSessions,
+  sessionHeaderLabel,
 } from "./sessions.util";
 import { getCopyTargets, getCopySources, getStaffRegistrationSessions } from "./sessions.util";
 
@@ -28,19 +36,19 @@ describe("sessions.util — dates sans année codée en dur", () => {
 describe("sessions.util — calendrier d'une session (modèle québécois)", () => {
   it("calcule les trois dates limites de Hiver 2027", () => {
     const cal = getSessionCalendar("Hiver", 2027);
-    expect(ymd(cal.opensAt)).toEqual([2026, 9, 5]);                // 4 mois avant le 5 janvier
-    expect(ymd(cal.modificationDeadline)).toEqual([2027, 1, 19]);  // 14 jours après le début
-    expect(ymd(cal.withdrawalDeadline)).toEqual([2027, 3, 13]);    // 60 % de 112 jours ≈ 67 jours
+    expect(ymd(cal.opensAt)).toEqual([2026, 9, 5]); // 4 mois avant le 5 janvier
+    expect(ymd(cal.modificationDeadline)).toEqual([2027, 1, 19]); // 14 jours après le début
+    expect(ymd(cal.withdrawalDeadline)).toEqual([2027, 3, 13]); // 60 % de 112 jours ≈ 67 jours
   });
 
   it.each([
-    [d(2026, 9, 4),  "notOpen"],
-    [d(2026, 9, 5),  "registration"],  // ouverture
-    [d(2027, 1, 19), "registration"],  // dernier jour sans frais
+    [d(2026, 9, 4), "notOpen"],
+    [d(2026, 9, 5), "registration"], // ouverture
+    [d(2027, 1, 19), "registration"], // dernier jour sans frais
     [d(2027, 1, 20), "withdrawal"],
-    [d(2027, 3, 13), "withdrawal"],    // dernier jour d'abandon
+    [d(2027, 3, 13), "withdrawal"], // dernier jour d'abandon
     [d(2027, 3, 14), "locked"],
-    [d(2027, 4, 27), "locked"],        // dernier jour de la session
+    [d(2027, 4, 27), "locked"], // dernier jour de la session
     [d(2027, 4, 28), "finished"],
   ])("Hiver 2027 le %s → %s", (date, phase) => {
     expect(getSessionPhase(getSessionCalendar("Hiver", 2027), date)).toBe(phase);
@@ -49,17 +57,21 @@ describe("sessions.util — calendrier d'une session (modèle québécois)", () 
 
 describe("sessions.util — sessions ouvertes à l'inscription", () => {
   it("a toujours au moins une session ouverte, tous les jours de l'année", () => {
-    for (let day = d(2026, 1, 1); day <= d(2027, 12, 31); day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+    for (
+      let day = d(2026, 1, 1);
+      day <= d(2027, 12, 31);
+      day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+    ) {
       expect(getRegistrationSessions(day).length, day.toDateString()).toBeGreaterThan(0);
     }
   });
 
   it.each([
-    [d(2026, 7, 1),  ["Automne 2026"]],
-    [d(2026, 9, 10), ["Automne 2026", "Hiver 2027"]],  // on modifie encore l'automne, on s'inscrit déjà à l'hiver
-    [d(2026, 12, 25), ["Hiver 2027"]],                 // vacances de Noël : l'hiver de l'année suivante
+    [d(2026, 7, 1), ["Automne 2026"]],
+    [d(2026, 9, 10), ["Automne 2026", "Hiver 2027"]], // on modifie encore l'automne, on s'inscrit déjà à l'hiver
+    [d(2026, 12, 25), ["Hiver 2027"]], // vacances de Noël : l'hiver de l'année suivante
     [d(2027, 1, 10), ["Hiver 2027", "Été 2027"]],
-    [d(2027, 3, 1),  ["Été 2027"]],
+    [d(2027, 3, 1), ["Été 2027"]],
   ])("%s → %j", (date, expected) => {
     expect(getRegistrationSessions(date).map(sessionLabel)).toEqual(expected);
   });
@@ -67,9 +79,9 @@ describe("sessions.util — sessions ouvertes à l'inscription", () => {
 
 describe("sessions.util — session en cours et à venir", () => {
   it.each([
-    [d(2026, 1, 5),   "Hiver"],
-    [d(2026, 4, 27),  "Hiver"],
-    [d(2026, 7, 1),   "Été"],
+    [d(2026, 1, 5), "Hiver"],
+    [d(2026, 4, 27), "Hiver"],
+    [d(2026, 7, 1), "Été"],
     [d(2026, 12, 20), "Automne"],
   ])("%s → %s", (date, session) => {
     expect(getSessionAt(date)).toMatchObject({ session, year: date.getFullYear() });
@@ -133,15 +145,24 @@ describe("sessions.util — copie de session", () => {
 
   it("session de départ : les 6 dernières sessions, jusqu'à la courante", () => {
     expect(labels(getCopySources(d(2026, 12, 2)))).toEqual([
-      "Hiver 2025", "Été 2025", "Automne 2025", "Hiver 2026", "Été 2026", "Automne 2026",
+      "Hiver 2025",
+      "Été 2025",
+      "Automne 2025",
+      "Hiver 2026",
+      "Été 2026",
+      "Automne 2026",
     ]);
   });
 });
 
 describe("sessions.util — inscription par le personnel", () => {
   it("toutes les sessions non terminées, jusqu'à l'année prochaine", () => {
-    expect(getStaffRegistrationSessions(d(2026, 12, 2)).map(sessionLabel))
-      .toEqual(["Automne 2026", "Hiver 2027", "Été 2027", "Automne 2027"]);
+    expect(getStaffRegistrationSessions(d(2026, 12, 2)).map(sessionLabel)).toEqual([
+      "Automne 2026",
+      "Hiver 2027",
+      "Été 2027",
+      "Automne 2027",
+    ]);
   });
 
   it("une session n'est plus proposée le lendemain de sa fin", () => {

@@ -18,6 +18,7 @@ namespace MyUAAcademiaB.Data
         public DbSet<Courses> Courses { get; set; }
         public DbSet<Employees> Employees { get; set; }
         public DbSet<EmployeesContracts> EmployeesContracts { get; set; }
+        public DbSet<DemoLoginDaily> DemoLoginDailies { get; set; }
         public DbSet<Programs> Programs { get; set; }
         public DbSet<StudentFiles> StudentFiles { get; set; }
         public DbSet<Users> Users { get; set; }
@@ -26,6 +27,10 @@ namespace MyUAAcademiaB.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            /*DEMO*/
+            modelBuilder.Entity<DemoLoginDaily>()
+                .HasKey(d => new { d.Day, d.Role });
+
             /*BILLS*/
             modelBuilder.Entity<Bills>()
                 .HasKey(bi => new { bi.SessionStudy, bi.YearStudy, bi.PermanentCode });//, bi.ProgramTitle

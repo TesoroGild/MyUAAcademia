@@ -43,6 +43,24 @@ namespace units.Repositories
             UserRole = UserRole.Professor
         };
 
+        // Portée d'un compte démo : tous les codes doivent désigner des étudiants démo
+        [Fact]
+        public void AreDemoStudents_TrueOnlyWhenEveryCodeIsADemoStudent_IgnoringCase()
+        {
+            using var ctx = NewContext();
+            var demo = Student("DEMO-STU-001", "demo@myua.ca");
+            demo.IsDemo = true;
+            ctx.Users.AddRange(demo, Student("STU-1", "wei.chen@myua.ca"));
+            ctx.SaveChanges();
+
+            var repo = new UserRepository(ctx, null!);
+
+            repo.AreDemoStudents(["demo-stu-001"]).Should().BeTrue();
+            repo.AreDemoStudents(["DEMO-STU-001", "STU-1"]).Should().BeFalse();   // un vrai étudiant dans le lot
+            repo.AreDemoStudents(["INCONNU"]).Should().BeFalse();
+            repo.AreDemoStudents(["DEMO-STU-001", "DEMO-STU-001", null, " "]).Should().BeTrue();
+        }
+
         // L'unicité vaut pour les deux tables : un étudiant et un employé ne partagent jamais une adresse
         [Fact]
         public void ProfessionalEmailExists_ChecksStudentsAndEmployees_IgnoringCase()

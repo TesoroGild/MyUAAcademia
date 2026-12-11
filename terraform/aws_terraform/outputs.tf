@@ -25,11 +25,11 @@ output "ecr_repository_url" {
 }
 
 output "aws_front_s3" {
-    value = module.front_static_bucket.bucket_id
+  value = module.front_static_bucket.bucket_id
 }
 
 output "aws_back_s3" {
-    value = module.back_eb_bucket.bucket_id
+  value = module.back_eb_bucket.bucket_id
 }
 
 output "vpc_id" {

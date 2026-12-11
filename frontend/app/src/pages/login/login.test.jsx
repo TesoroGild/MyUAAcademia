@@ -26,7 +26,7 @@ const renderLogin = (type, state) => {
   render(
     <MemoryRouter initialEntries={[{ pathname: `/login/${type}`, state }]}>
       <Login type={type} onLogin={onLogin} />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
   return { onLogin };
 };

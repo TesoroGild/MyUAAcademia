@@ -6,12 +6,18 @@ import { copySessionS } from "../../../services/course.service";
 vi.mock("../../../services/course.service", () => ({ copySessionS: vi.fn() }));
 
 // Seule Date est simulée : nous sommes le 2 décembre 2026
-beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 2)); });
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2));
+});
 afterAll(() => vi.useRealTimers());
 beforeEach(() => vi.clearAllMocks());
 
 const optionTexts = (label) =>
-  within(screen.getByLabelText(label)).getAllByRole("option").map((o) => o.textContent).filter((t) => t !== "Sélectionner");
+  within(screen.getByLabelText(label))
+    .getAllByRole("option")
+    .map((o) => o.textContent)
+    .filter((t) => t !== "Sélectionner");
 
 const copy = () => {
   fireEvent.click(screen.getByText("Copier les séances"));
@@ -49,14 +55,25 @@ describe("Copie de session — envoi", () => {
   });
 
   it("envoie les sessions (année en texte), garde les professeurs par défaut, affiche le résumé et recharge", async () => {
-    copySessionS.mockResolvedValue({ success: true, copied: 40, withoutProfessor: 2, skipped: ["INF1070 (Lundi 09:30, CS-2050)"] });
+    copySessionS.mockResolvedValue({
+      success: true,
+      copied: 40,
+      withoutProfessor: 2,
+      skipped: ["INF1070 (Lundi 09:30, CS-2050)"],
+    });
     const onCopied = vi.fn();
     render(<SessionCopyPanel onCopied={onCopied} />);
     copy();
 
-    await waitFor(() => expect(copySessionS).toHaveBeenCalledWith({
-      fromSession: "Hiver", fromYear: "2026", toSession: "Hiver", toYear: "2027", keepProfessors: true,
-    }));
+    await waitFor(() =>
+      expect(copySessionS).toHaveBeenCalledWith({
+        fromSession: "Hiver",
+        fromYear: "2026",
+        toSession: "Hiver",
+        toYear: "2027",
+        keepProfessors: true,
+      }),
+    );
     expect(await screen.findByText(/40 séance\(s\) copiée\(s\)/)).toHaveTextContent("dont 2 sans professeur");
     expect(screen.getByText("INF1070 (Lundi 09:30, CS-2050)")).toBeInTheDocument();
     expect(onCopied).toHaveBeenCalledTimes(1);

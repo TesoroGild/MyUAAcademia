@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - 'feature/**'
+      - 'feat/**'
       - 'fix/**'
     paths:
       - 'frontend/app/**'
@@ -41,6 +42,10 @@ jobs:
       # 4. Lancer le Lint
       - name: Run Lint
         run: npm run lint
+
+      # 4 bis. Vérifier la mise en forme (Prettier)
+      - name: Check formatting
+        run: npm run format:check
 
       # 5. Lancer les tests Vitest
       - name: Run Vitest

@@ -7,7 +7,10 @@ backend/.vs
 backend/.sonarqube
 *.csproj.lscache
 
-.vscode
+# .vscode : seuls les réglages partagés de l'équipe sont suivis
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 .vs
 .sonarqube
 
@@ -18,3 +21,6 @@ terraform/**/.terraform/
 terraform/**/.terraform.lock.hcl
 terraform/**/terraform.tfvars
 terraform/**/*.tfvars
+backend/src/Uploads/
+
+node_modules/

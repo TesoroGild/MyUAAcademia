@@ -20,7 +20,8 @@ namespace MyUAAcademiaB.Controllers
     [ApiController]
     public class AuthController(IAuthService authService, IMapper mapper, IEmployeeInterface employeeInterface,
         IUserInterface userInterface, JwtService jwtService, IConfiguration configuration,
-        IUserProgramService userProgramService, IEmployeeService employeeService) : ControllerBase
+        IUserProgramService userProgramService, IEmployeeService employeeService,
+        IDemoStatsInterface demoStats, ISessionCalendar sessionCalendar, ILogger<AuthController> logger) : ControllerBase
     {
         private readonly IAuthService _authService = authService;
         private readonly IMapper _mapper = mapper;
@@ -30,6 +31,9 @@ namespace MyUAAcademiaB.Controllers
         private readonly IConfiguration _configuration = configuration;
         private readonly IUserProgramService _userProgramService = userProgramService;
         private readonly IEmployeeService _employeeService = employeeService;
+        private readonly IDemoStatsInterface _demoStats = demoStats;
+        private readonly ISessionCalendar _sessionCalendar = sessionCalendar;   // « aujourd'hui » en heure de Toronto
+        private readonly ILogger<AuthController> _logger = logger;
 
         private StudentCoDto MapStudentWithPhase(Users user)
         {
@@ -121,6 +125,26 @@ namespace MyUAAcademiaB.Controllers
             }
         }
 
+        // Statistiques de la démo : connexions réussies par jour et par rôle. Vrai compte admin seulement.
+        [HttpGet("demo-stats")]
+        [ProducesResponseType(200)]
+        [Authorize(Roles = nameof(UserRole.Admin))]
+        [Authorize(Policy = "NotDemo")]
+        public IActionResult GetDemoStats([FromQuery] int days = 30)
+        {
+            days = Math.Clamp(days, 1, 365);
+            var from = _sessionCalendar.Today().AddDays(-(days - 1));
+            var rows = _demoStats.GetSince(from);
+
+            return Ok(new
+            {
+                from,
+                total = rows.Sum(r => r.Count),
+                byRole = rows.GroupBy(r => r.Role).ToDictionary(g => g.Key, g => g.Sum(r => r.Count)),
+                daily = rows.Select(r => new { day = r.Day, role = r.Role, count = r.Count })
+            });
+        }
+
         [HttpPost("demo-login")]
         [EnableRateLimiting("demo")]
         [ProducesResponseType(200)]
@@ -144,6 +168,7 @@ namespace MyUAAcademiaB.Controllers
                     return this.Forbidden(access.DeniedCode!, access.Message!);
 
                 SetSessionCookie(_jwtService.GenerateToken(employee.Code, access.Role, employee.IsDemo));
+                RecordDemoLogin(dto.Role);
                 return Ok(_mapper.Map<EmployeeCoDto>(employee));
             }
 
@@ -151,6 +176,7 @@ namespace MyUAAcademiaB.Controllers
             if (student is { IsDemo: true })
             {
                 SetSessionCookie(_jwtService.GenerateToken(student.PermanentCode, student.UserRole, student.IsDemo));
+                RecordDemoLogin(dto.Role);
                 return Ok(MapStudentWithPhase(student));
             }
 
@@ -275,12 +301,29 @@ namespace MyUAAcademiaB.Controllers
         // ── Helpers communs aux routes en double (employé / étudiant) ─────────
 
         private const string DemoResetMessage = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.";
+        private const string AdminResetMessage = "Le mot de passe d'un compte admin ne se réinitialise pas par « Mot de passe oublié ». Contactez l'administrateur du système.";
 
         // prelogin / prelogin2 : compte démo refusé, sinon jeton de réinitialisation (10 min) sur le chemin /api/Auth/reset
+        // Compteur de visites de la démo : ne doit jamais faire échouer la connexion
+        private void RecordDemoLogin(string role)
+        {
+            try
+            {
+                _demoStats.RecordLogin(_sessionCalendar.Today(), role.Trim().ToLowerInvariant());
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Connexion démo non comptée ({Role})", role);
+            }
+        }
+
         private IActionResult IssueResetCookie(string code, UserRole role, bool isDemo, object response)
         {
             if (isDemo)
                 return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            if (role == UserRole.Admin)
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, AdminResetMessage);
 
             Response.Cookies.Append("RESET_TOKEN", _jwtService.GenerateResetToken(code, role), new CookieOptions
             {
@@ -348,14 +391,20 @@ namespace MyUAAcademiaB.Controllers
                 return Unauthorized(new { message = "Token invalide." });
 
             var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
+
             if (studentToken != forStudent)
                 return Unauthorized(new { message = "Token invalide." });
 
+            var employee = forStudent ? null : _employeeInterface.GetEmployee(userCodeFromToken);
             var isDemo = forStudent
                 ? _userInterface.GetUser(userCodeFromToken) is { IsDemo: true }
-                : _employeeInterface.GetEmployee(userCodeFromToken) is { IsDemo: true };
+                : employee is { IsDemo: true };
+
             if (isDemo)
                 return this.Forbidden(ForbiddenCodes.DemoAccount, DemoResetMessage);
+
+            if (employee is { UserRole: UserRole.Admin })
+                return this.Forbidden(ForbiddenCodes.ForbiddenRole, AdminResetMessage);
 
             resetPasswordCredentials.UserCode = userCodeFromToken;
             resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);

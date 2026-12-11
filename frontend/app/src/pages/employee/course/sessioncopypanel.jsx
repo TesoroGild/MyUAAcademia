@@ -3,7 +3,8 @@ import { HiCheck, HiExclamation, HiX, HiClipboardCopy } from "react-icons/hi";
 import { copySessionS } from "../../../services/course.service";
 import { getCopySources, getCopyTargets, sessionLabel } from "../../../utils/sessions.util";
 
-const selectCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 w-full bg-white";
+const selectCls =
+  "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 w-full bg-white";
 
 // Le back renvoie déjà un message en français : ces textes ne servent que de secours
 const FALLBACK = {
@@ -15,14 +16,17 @@ const FALLBACK = {
 };
 
 const toKey = ({ session, year }) => `${session}|${year}`;
-const fromKey = (key) => { const [session, year] = key.split("|"); return { session, year }; };
+const fromKey = (key) => {
+  const [session, year] = key.split("|");
+  return { session, year };
+};
 const labelOf = (key) => sessionLabel(fromKey(key));
 
 const Banner = ({ type, children }) => {
   const style = {
     success: "bg-green-50 border-green-200 text-green-700",
     warning: "bg-amber-50 border-amber-200 text-amber-700",
-    error:   "bg-red-50 border-red-200 text-red-700",
+    error: "bg-red-50 border-red-200 text-red-700",
   }[type];
   const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
   return (
@@ -36,7 +40,9 @@ const Banner = ({ type, children }) => {
 // Résumé affiché après une copie réussie
 const Result = ({ result }) => {
   if (result.copied === 0) {
-    return <Banner type="warning">Rien à copier : toutes les séances existent déjà dans la session d&apos;arrivée.</Banner>;
+    return (
+      <Banner type="warning">Rien à copier : toutes les séances existent déjà dans la session d&apos;arrivée.</Banner>
+    );
   }
   return (
     <div className="flex flex-col gap-2">
@@ -48,7 +54,9 @@ const Result = ({ result }) => {
         <Banner type="warning">
           <p className="font-medium">{result.skipped.length} séance(s) sautée(s) : salle déjà prise à ce créneau</p>
           <ul className="list-disc ml-5 mt-1 text-xs">
-            {result.skipped.map((s) => <li key={s}>{s}</li>)}
+            {result.skipped.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
           </ul>
         </Banner>
       )}
@@ -77,7 +85,11 @@ const SessionCopyPanel = ({ onCopied }) => {
 
   const fromOptions = sources.filter((k) => k !== to);
 
-  const reset = () => { setConfirming(false); setResult(null); setError(null); };
+  const reset = () => {
+    setConfirming(false);
+    setResult(null);
+    setError(null);
+  };
 
   const changeTo = (key) => {
     setTo(key);
@@ -85,7 +97,10 @@ const SessionCopyPanel = ({ onCopied }) => {
     reset();
   };
 
-  const changeFrom = (key) => { setFrom(key); reset(); };
+  const changeFrom = (key) => {
+    setFrom(key);
+    reset();
+  };
 
   const submit = async () => {
     setIsLoading(true);
@@ -94,8 +109,10 @@ const SessionCopyPanel = ({ onCopied }) => {
     const f = fromKey(from);
     const t = fromKey(to);
     const res = await copySessionS({
-      fromSession: f.session, fromYear: String(f.year),
-      toSession:   t.session, toYear:   String(t.year),
+      fromSession: f.session,
+      fromYear: String(f.year),
+      toSession: t.session,
+      toYear: String(t.year),
       keepProfessors,
     });
     setIsLoading(false);
@@ -113,23 +130,36 @@ const SessionCopyPanel = ({ onCopied }) => {
       <div>
         <p className="text-sm font-semibold text-slate-900">Copier une session</p>
         <p className="text-xs text-slate-400 mt-0.5">
-          Reprend les séances d&apos;une session précédente pour préparer une nouvelle session. Vous pourrez ensuite les ajuster.
+          Reprend les séances d&apos;une session précédente pour préparer une nouvelle session. Vous pourrez ensuite les
+          ajuster.
         </p>
       </div>
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="copy-from" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Session de départ</label>
+          <label htmlFor="copy-from" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+            Session de départ
+          </label>
           <select id="copy-from" className={selectCls} value={from} onChange={(e) => changeFrom(e.target.value)}>
             <option value="">Sélectionner</option>
-            {fromOptions.map((k) => <option key={k} value={k}>{labelOf(k)}</option>)}
+            {fromOptions.map((k) => (
+              <option key={k} value={k}>
+                {labelOf(k)}
+              </option>
+            ))}
           </select>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="copy-to" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Session d&apos;arrivée</label>
+          <label htmlFor="copy-to" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+            Session d&apos;arrivée
+          </label>
           <select id="copy-to" className={selectCls} value={to} onChange={(e) => changeTo(e.target.value)}>
             <option value="">Sélectionner</option>
-            {targets.map((k) => <option key={k} value={k}>{labelOf(k)}</option>)}
+            {targets.map((k) => (
+              <option key={k} value={k}>
+                {labelOf(k)}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -144,16 +174,22 @@ const SessionCopyPanel = ({ onCopied }) => {
 
       {confirming ? (
         <div className="flex flex-col gap-3 bg-blue-50 border border-blue-100 rounded-lg p-4">
-          <p className="text-sm text-blue-900">Copier les séances de {labelOf(from)} vers {labelOf(to)} ?</p>
+          <p className="text-sm text-blue-900">
+            Copier les séances de {labelOf(from)} vers {labelOf(to)} ?
+          </p>
           <div className="flex gap-2">
             <button
-              type="button" onClick={submit} disabled={isLoading}
+              type="button"
+              onClick={submit}
+              disabled={isLoading}
               className="bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-sm font-medium rounded-lg px-4 py-2"
             >
               {isLoading ? "Copie en cours..." : "Confirmer"}
             </button>
             <button
-              type="button" onClick={() => setConfirming(false)} disabled={isLoading}
+              type="button"
+              onClick={() => setConfirming(false)}
+              disabled={isLoading}
               className="border border-slate-300 text-slate-700 text-sm font-medium rounded-lg px-4 py-2"
             >
               Annuler
@@ -162,7 +198,9 @@ const SessionCopyPanel = ({ onCopied }) => {
         </div>
       ) : (
         <button
-          type="button" onClick={() => setConfirming(true)} disabled={!from || !to}
+          type="button"
+          onClick={() => setConfirming(true)}
+          disabled={!from || !to}
           className="flex items-center justify-center gap-2 bg-blue-800 hover:bg-blue-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-sm font-medium rounded-lg py-2.5"
         >
           <HiClipboardCopy className="w-4 h-4" /> Copier les séances

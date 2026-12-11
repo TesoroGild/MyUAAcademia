@@ -42,21 +42,28 @@ describe("copySessionS", () => {
   it("envoie les paramètres à la bonne route et renvoie le résumé du back", async () => {
     axios.post.mockResolvedValue({ data: { success: true, copied: 40, withoutProfessor: 2, skipped: [] } });
     const res = await copySessionS(params);
-    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/ClasseCourse\/copy-session$/), params, { withCredentials: true });
+    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/ClasseCourse\/copy-session$/), params, {
+      withCredentials: true,
+    });
     expect(res).toEqual({ success: true, copied: 40, withoutProfessor: 2, skipped: [] });
   });
 
   it("garde le code d'une erreur du back", async () => {
-    axios.post.mockRejectedValue({ response: { status: 409, data: { code: "TARGET_SESSION_CLOSED", message: "Session commencée." } } });
+    axios.post.mockRejectedValue({
+      response: { status: 409, data: { code: "TARGET_SESSION_CLOSED", message: "Session commencée." } },
+    });
     expect(await copySessionS(params)).toMatchObject({ success: false, status: 409, code: "TARGET_SESSION_CLOSED" });
   });
 });
 
 describe("getProgramSessionCoursesS", () => {
   it("garde le code d'une erreur du back", async () => {
-    axios.post.mockRejectedValue({ response: { status: 400, data: { code: "UNKNOWN_SESSION", message: "Session inconnue." } } });
-    expect(await getProgramSessionCoursesS({ programTitle: "INF", sessionCourse: "Hiver", yearCourse: "2027" }))
-      .toMatchObject({ success: false, status: 400, code: "UNKNOWN_SESSION" });
+    axios.post.mockRejectedValue({
+      response: { status: 400, data: { code: "UNKNOWN_SESSION", message: "Session inconnue." } },
+    });
+    expect(
+      await getProgramSessionCoursesS({ programTitle: "INF", sessionCourse: "Hiver", yearCourse: "2027" }),
+    ).toMatchObject({ success: false, status: 400, code: "UNKNOWN_SESSION" });
   });
 });
 
@@ -64,8 +71,12 @@ describe("séances : routes protégées", () => {
   it("envoient le cookie de session", async () => {
     axios.get.mockResolvedValue({ data: [] });
     await getClassesCoursesS();
-    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course$/), { withCredentials: true });
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course$/), {
+      withCredentials: true,
+    });
     await getClassesCoursesByProgramS("INF-BAC");
-    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course\/INF-BAC$/), { withCredentials: true });
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course\/INF-BAC$/), {
+      withCredentials: true,
+    });
   });
 });

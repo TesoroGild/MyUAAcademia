@@ -40,9 +40,9 @@ describe("Inscription à un programme — filtre de niveau", () => {
 describe("Inscription à un programme — succès partiel", () => {
   it("garde sélectionnés seulement les étudiants refusés, avec le message du back", async () => {
     createApplicationsForStudentS.mockImplementation(({ permanentCode }) =>
-      Promise.resolve(permanentCode === "AAA1"
-        ? { success: true }
-        : { success: false, message: "Candidature déjà existante." })
+      Promise.resolve(
+        permanentCode === "AAA1" ? { success: true } : { success: false, message: "Candidature déjà existante." },
+      ),
     );
     render(<Inscription user={{}} />);
 
@@ -51,7 +51,9 @@ describe("Inscription à un programme — succès partiel", () => {
     fireEvent.click(screen.getByText("Bruno Roy"));
     fireEvent.click(screen.getByText("Confirmer l'inscription"));
 
-    expect(await screen.findByText(/1 réussie\(s\), 1 refusée\(s\) — BBB2 : Candidature déjà existante\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/1 réussie\(s\), 1 refusée\(s\) — BBB2 : Candidature déjà existante\./),
+    ).toBeInTheDocument();
     expect(createApplicationsForStudentS).toHaveBeenCalledWith({ permanentCode: "AAA1", titles: ["INF"] });
     expect(createApplicationsForStudentS).toHaveBeenCalledWith({ permanentCode: "BBB2", titles: ["INF"] });
     expect(screen.getByText("1 étudiant(s) sélectionné(s)")).toBeInTheDocument();

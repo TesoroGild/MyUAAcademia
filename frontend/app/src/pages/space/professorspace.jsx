@@ -3,9 +3,9 @@ import Sidebar from "../sidebar/sidebar";
 import { HiPencilAlt, HiEye } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import profPicture from "../../assets/img/Professor.jpg";
-import { Link } from 'react-router-dom'
+import { Link } from "react-router-dom";
 import { sessionHeaderLabel } from "../../utils/sessions.util";
- 
+
 // Données fictives — à brancher sur ton API
 const MOCK_COURSES = [
   {
@@ -33,31 +33,26 @@ const MOCK_COURSES = [
     graded: 0,
   },
 ];
- 
+
 const ProfessorSpace = ({ user }) => {
   const firstName = user?.firstName ?? "Professeur";
- 
+
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
- 
       {/* Sidebar */}
       <Sidebar user={user} profilePic={profPicture} />
- 
+
       {/* Main */}
       <main className="flex-1 overflow-y-auto">
- 
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
-            <p className="text-sm font-semibold text-slate-900">
-              Bonjour, {firstName} 👋
-            </p>
+            <p className="text-sm font-semibold text-slate-900">Bonjour, {firstName} 👋</p>
             <p className="text-xs text-slate-400">{sessionHeaderLabel()}</p>
           </div>
         </div>
- 
+
         <div className="p-8 flex flex-col gap-8">
- 
           {/* ── Stats ── */}
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -80,17 +75,15 @@ const ProfessorSpace = ({ user }) => {
               <span className="text-xs text-slate-400">entrées manquantes</span>
             </div>
           </div>
- 
+
           {/* ── Cours ── */}
           <section>
-            <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">
-              Mes cours
-            </h2>
+            <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-4">Mes cours</h2>
             <div className="flex flex-col gap-4">
               {MOCK_COURSES.map((course) => {
                 const progress = Math.round((course.graded / course.students) * 100);
                 const allGraded = course.graded === course.students;
- 
+
                 return (
                   <div
                     key={course.sigle}
@@ -111,12 +104,14 @@ const ProfessorSpace = ({ user }) => {
                       </div>
                       <span className="text-xs text-slate-400 shrink-0">{course.students} étudiants</span>
                     </div>
- 
+
                     {/* Barre de progression notes */}
                     <div>
                       <div className="flex justify-between text-xs text-slate-400 mb-1.5">
                         <span>Notes saisies</span>
-                        <span>{course.graded} / {course.students}</span>
+                        <span>
+                          {course.graded} / {course.students}
+                        </span>
                       </div>
                       <div className="w-full bg-slate-100 rounded-full h-1.5">
                         <div
@@ -125,7 +120,7 @@ const ProfessorSpace = ({ user }) => {
                         />
                       </div>
                     </div>
- 
+
                     {/* Actions */}
                     <div className="flex gap-2 pt-1">
                       <Link
@@ -149,11 +144,10 @@ const ProfessorSpace = ({ user }) => {
               })}
             </div>
           </section>
- 
         </div>
       </main>
     </div>
   );
 };
- 
+
 export default ProfessorSpace;

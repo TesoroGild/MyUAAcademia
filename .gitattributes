@@ -1,0 +1,15 @@
+# Fins de ligne : le dépôt stocke toujours des LF.
+* text=auto
+
+# Front (Prettier exige LF) et scripts shell (CRLF casse bash) : LF aussi sur le disque, même sous Windows
+frontend/** text eol=lf
+*.sh text eol=lf
+.husky/* text eol=lf
+*.json text eol=lf
+*.js text eol=lf
+
+# Binaires : jamais de conversion
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary

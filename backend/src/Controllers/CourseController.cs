@@ -26,6 +26,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Courses))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CreateCourse([FromBody] CourseDto courseTocreate)
         {
             if (courseTocreate == null) return BadRequest(ModelState);

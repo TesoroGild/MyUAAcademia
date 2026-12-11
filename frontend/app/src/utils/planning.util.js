@@ -8,7 +8,11 @@ export const getMondayOf = (d) => {
   return r;
 };
 
-export const addDays = (d, n) => { const r = new Date(d); r.setDate(r.getDate() + n); return r; };
+export const addDays = (d, n) => {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+};
 
 // Une séance appartient à une session précise : même nom ET même année (Hiver 2026 ≠ Hiver 2027)
 export const isInSession = (course, session) =>
@@ -25,7 +29,10 @@ export const weekBounds = (session) => ({ first: getMondayOf(session.start), las
 
 // "09:30" ou "9h30" → minutes depuis minuit
 export const toMinutes = (t) => {
-  const [h, m] = String(t ?? "").replace("h", ":").split(":").map(Number);
+  const [h, m] = String(t ?? "")
+    .replace("h", ":")
+    .split(":")
+    .map(Number);
   return (h || 0) * 60 + (m || 0);
 };
 

@@ -1,13 +1,25 @@
 import { currentPrograms, facultyOptions, departmentOptions, matchesOrg } from "./studentPrograms.util";
 
-const INF  = { title: "BAC-INF",  faculty: "Sciences", department: "Informatique",  status: "Enrolled", hasFinished: false };
-const MATH = { title: "CERT-MAT", faculty: "Sciences", department: "Mathématiques", status: "Pending",  hasFinished: false };
-const DRT  = { title: "BAC-DRT",  faculty: "Droit",    department: "Droit civil",   status: "Enrolled", hasFinished: true };
+const INF = {
+  title: "BAC-INF",
+  faculty: "Sciences",
+  department: "Informatique",
+  status: "Enrolled",
+  hasFinished: false,
+};
+const MATH = {
+  title: "CERT-MAT",
+  faculty: "Sciences",
+  department: "Mathématiques",
+  status: "Pending",
+  hasFinished: false,
+};
+const DRT = { title: "BAC-DRT", faculty: "Droit", department: "Droit civil", status: "Enrolled", hasFinished: true };
 
-const WEI  = { permanentCode: "W", programs: [INF, MATH] };
-const ANA  = { permanentCode: "A", programs: [DRT] };
+const WEI = { permanentCode: "W", programs: [INF, MATH] };
+const ANA = { permanentCode: "A", programs: [DRT] };
 const NONE = { permanentCode: "N", programs: [] };
-const OLD  = { permanentCode: "O", programs: null };   // routes où le back ne charge pas les programmes
+const OLD = { permanentCode: "O", programs: null }; // routes où le back ne charge pas les programmes
 
 describe("currentPrograms", () => {
   it("garde les inscriptions en cours, pas les candidatures ni les diplômes", () => {

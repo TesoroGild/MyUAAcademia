@@ -1,7 +1,11 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import Subscribe from "./subscribe";
-import { getAvailableCoursesS, getStudentSessionCoursesS, enrollStudentsInCoursesS } from "../../services/course.service";
+import {
+  getAvailableCoursesS,
+  getStudentSessionCoursesS,
+  enrollStudentsInCoursesS,
+} from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
 
 vi.mock("../sidebar/sidebar", () => ({ default: () => null }));
@@ -14,7 +18,16 @@ vi.mock("../../services/program.service", () => ({ getStudentProgramsS: vi.fn() 
 
 const user = { permanentCode: "ABCD12345678" };
 const PROGRAMS = [{ title: "INF", programName: "Informatique", status: "Enrolled" }];
-const COURSE = { id: 7, sigle: "INF101", fullName: "Programmation", credits: 3, jours: "lundi", startTime: "09:00", endTime: "12:00", programTitle: "INF" };
+const COURSE = {
+  id: 7,
+  sigle: "INF101",
+  fullName: "Programmation",
+  credits: 3,
+  jours: "lundi",
+  startTime: "09:00",
+  endTime: "12:00",
+  programTitle: "INF",
+};
 
 // Seule Date est simulée, pour placer la page à une date précise
 const at = (y, m, d) => vi.setSystemTime(new Date(y, m - 1, d));
@@ -33,9 +46,13 @@ describe("Inscription aux cours — année et sessions ouvertes", () => {
     at(2026, 12, 10);
     render(<Subscribe user={user} />);
     expect(await screen.findByText("Session Hiver 2027")).toBeInTheDocument();
-    await waitFor(() => expect(getStudentSessionCoursesS).toHaveBeenCalledWith({
-      permanentCode: "ABCD12345678", yearCourse: "2027", sessionCourse: "Hiver",
-    }));
+    await waitFor(() =>
+      expect(getStudentSessionCoursesS).toHaveBeenCalledWith({
+        permanentCode: "ABCD12345678",
+        yearCourse: "2027",
+        sessionCourse: "Hiver",
+      }),
+    );
     expect(getAvailableCoursesS).toHaveBeenCalledWith({ sessionCourse: "Hiver", yearCourse: "2027" }, "ABCD12345678");
     expect(screen.getByText(/sans frais jusqu.au 19 janvier/)).toBeInTheDocument();
   });
@@ -44,9 +61,11 @@ describe("Inscription aux cours — année et sessions ouvertes", () => {
     at(2026, 9, 10);
     render(<Subscribe user={user} />);
     fireEvent.click(await screen.findByText("Hiver 2027"));
-    await waitFor(() => expect(getStudentSessionCoursesS).toHaveBeenLastCalledWith(
-      expect.objectContaining({ yearCourse: "2027", sessionCourse: "Hiver" })
-    ));
+    await waitFor(() =>
+      expect(getStudentSessionCoursesS).toHaveBeenLastCalledWith(
+        expect.objectContaining({ yearCourse: "2027", sessionCourse: "Hiver" }),
+      ),
+    );
     expect(screen.getByText("Automne 2026")).toBeInTheDocument();
   });
 
@@ -66,9 +85,14 @@ describe("Inscription aux cours — envoi", () => {
     fireEvent.click(await screen.findByText("Ajouter"));
     fireEvent.click(screen.getByText("Confirmer l'inscription"));
 
-    await waitFor(() => expect(enrollStudentsInCoursesS).toHaveBeenCalledWith({
-      cCourseIdsToAdd: [7], cCourseIdsToDrop: [], permanentCodes: ["ABCD12345678"], programTitle: "INF",
-    }));
+    await waitFor(() =>
+      expect(enrollStudentsInCoursesS).toHaveBeenCalledWith({
+        cCourseIdsToAdd: [7],
+        cCourseIdsToDrop: [],
+        permanentCodes: ["ABCD12345678"],
+        programTitle: "INF",
+      }),
+    );
     expect(await screen.findByText("Modifications enregistrées.")).toBeInTheDocument();
   });
 
@@ -78,9 +102,12 @@ describe("Inscription aux cours — envoi", () => {
     ["créneau qui touche sans chevaucher", "12:00", "15:00", false],
   ])("conflit avec un cours déjà suivi : %s", async (_, startTime, endTime, conflict) => {
     at(2026, 12, 10);
-    getStudentSessionCoursesS.mockResolvedValue({ success: true, courses: [
-      { id: 1, courseSigle: "MAT100", classeName: "A-101", jours: "lundi", startTime: "09:00", endTime: "12:00" },
-    ] });
+    getStudentSessionCoursesS.mockResolvedValue({
+      success: true,
+      courses: [
+        { id: 1, courseSigle: "MAT100", classeName: "A-101", jours: "lundi", startTime: "09:00", endTime: "12:00" },
+      ],
+    });
     getAvailableCoursesS.mockResolvedValue([{ ...COURSE, jours: "Lundi", startTime, endTime }]);
     render(<Subscribe user={user} />);
     fireEvent.click(await screen.findByText("Ajouter"));
@@ -94,7 +121,11 @@ describe("Inscription aux cours — envoi", () => {
 
   it("affiche le message du back pour un refus 409 (ex. conflit détecté côté serveur)", async () => {
     at(2026, 12, 10);
-    enrollStudentsInCoursesS.mockResolvedValue({ success: false, code: "SCHEDULE_CONFLICT", message: "Conflit avec MAT100 (lundi 09:00)." });
+    enrollStudentsInCoursesS.mockResolvedValue({
+      success: false,
+      code: "SCHEDULE_CONFLICT",
+      message: "Conflit avec MAT100 (lundi 09:00).",
+    });
     render(<Subscribe user={user} />);
     fireEvent.click(await screen.findByText("Ajouter"));
     fireEvent.click(screen.getByText("Confirmer l'inscription"));

@@ -2,30 +2,31 @@ import { useNavigate } from "react-router-dom";
 import logo2 from "../../assets/img/UA_Logo2.jpg";
 
 const ROLE_HOME = {
-  student:   "/studentspace",
+  student: "/studentspace",
   professor: "/professorspace",
-  employee:  "/adminspace",
-  admin:     "/adminspace",
+  employee: "/adminspace",
+  admin: "/adminspace",
 };
 
 const Notfound = () => {
-  const navigate  = useNavigate();
-  const userRole  = localStorage.getItem("userRole")?.toLowerCase();
+  const navigate = useNavigate();
+  const userRole = localStorage.getItem("userRole")?.toLowerCase();
   const isLoggedIn = !!localStorage.getItem("justLoggedIn");
 
-  const homeRoute = isLoggedIn && userRole ? ROLE_HOME[userRole] ?? "/home" : "/home";
+  const homeRoute = isLoggedIn && userRole ? (ROLE_HOME[userRole] ?? "/home") : "/home";
   const homeLabel = isLoggedIn
-    ? userRole === "student"   ? "Retour à mon espace étudiant"
-    : userRole === "professor" ? "Retour à mon espace professeur"
-    :                            "Retour à mon espace admin"
+    ? userRole === "student"
+      ? "Retour à mon espace étudiant"
+      : userRole === "professor"
+        ? "Retour à mon espace professeur"
+        : "Retour à mon espace admin"
     : "Retour à l'accueil";
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4">
-
       {/* Logo */}
       <div className="mb-10">
-        <img src={logo2} alt="UA Logo" className="h-10 w-auto object-contain opacity-60"/>
+        <img src={logo2} alt="UA Logo" className="h-10 w-auto object-contain opacity-60" />
       </div>
 
       {/* Numéro */}
@@ -36,8 +37,7 @@ const Notfound = () => {
       <p className="text-sm text-slate-500 text-center max-w-sm mb-8">
         {isLoggedIn
           ? "Cette page n'existe pas ou vous n'avez pas accès à cette ressource. Il est possible que votre session ait expiré."
-          : "Cette page n'existe pas ou n'est plus disponible."
-        }
+          : "Cette page n'existe pas ou n'est plus disponible."}
       </p>
 
       {/* Actions */}
@@ -82,7 +82,6 @@ const Notfound = () => {
           .
         </p>
       )}
-
     </div>
   );
 };

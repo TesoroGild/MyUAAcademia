@@ -13,27 +13,79 @@ vi.mock("react-router-dom", async () => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
-const INF  = (status) => ({ title: "BAC-INF",  faculty: "Sciences", department: "Informatique",  status, hasFinished: false });
-const MATH = (status) => ({ title: "CERT-MAT", faculty: "Sciences", department: "Mathématiques", status, hasFinished: false });
-const DRT  = (status) => ({ title: "BAC-DRT",  faculty: "Droit",    department: "Droit civil",   status, hasFinished: false });
+const INF = (status) => ({
+  title: "BAC-INF",
+  faculty: "Sciences",
+  department: "Informatique",
+  status,
+  hasFinished: false,
+});
+const MATH = (status) => ({
+  title: "CERT-MAT",
+  faculty: "Sciences",
+  department: "Mathématiques",
+  status,
+  hasFinished: false,
+});
+const DRT = (status) => ({ title: "BAC-DRT", faculty: "Droit", department: "Droit civil", status, hasFinished: false });
 
 const STUDENTS = [
-  { permanentCode: "ADM1", lastName: "Admis",   firstName: "A", dossierStatus: "admitted", counts: { total: 1, pending: 0 }, programs: [INF("Enrolled")] },
-  { permanentCode: "NEW2", lastName: "Recent",  firstName: "B", dossierStatus: "toProcess", appliedAt: "2026-11-20", counts: { total: 1, pending: 1 }, programs: [DRT("Pending")] },
-  { permanentCode: "OLD3", lastName: "Ancien",  firstName: "C", dossierStatus: "toProcess", appliedAt: "2026-10-01", counts: { total: 3, pending: 2 }, programs: [MATH("Pending"), DRT("Pending"), INF("Refused")] },
-  { permanentCode: "REF4", lastName: "Refuse",  firstName: "D", dossierStatus: "refused",   counts: { total: 1, pending: 0 }, programs: [DRT("Refused")] },
-  { permanentCode: "NON5", lastName: "Aucune",  firstName: "E", dossierStatus: "none",      counts: { total: 0, pending: 0 }, programs: [] },
+  {
+    permanentCode: "ADM1",
+    lastName: "Admis",
+    firstName: "A",
+    dossierStatus: "admitted",
+    counts: { total: 1, pending: 0 },
+    programs: [INF("Enrolled")],
+  },
+  {
+    permanentCode: "NEW2",
+    lastName: "Recent",
+    firstName: "B",
+    dossierStatus: "toProcess",
+    appliedAt: "2026-11-20",
+    counts: { total: 1, pending: 1 },
+    programs: [DRT("Pending")],
+  },
+  {
+    permanentCode: "OLD3",
+    lastName: "Ancien",
+    firstName: "C",
+    dossierStatus: "toProcess",
+    appliedAt: "2026-10-01",
+    counts: { total: 3, pending: 2 },
+    programs: [MATH("Pending"), DRT("Pending"), INF("Refused")],
+  },
+  {
+    permanentCode: "REF4",
+    lastName: "Refuse",
+    firstName: "D",
+    dossierStatus: "refused",
+    counts: { total: 1, pending: 0 },
+    programs: [DRT("Refused")],
+  },
+  {
+    permanentCode: "NON5",
+    lastName: "Aucune",
+    firstName: "E",
+    dossierStatus: "none",
+    counts: { total: 0, pending: 0 },
+    programs: [],
+  },
 ];
 
 const codesInOrder = () =>
-  screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => within(r).getAllByRole("cell")[0].textContent);
 
 const renderList = (state) => {
   getStudentsS.mockResolvedValue(STUDENTS);
   render(
     <MemoryRouter initialEntries={[{ pathname: "/employee/student/list", state }]}>
       <StudentsList user={{}} />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 };
 
@@ -97,7 +149,9 @@ describe("Liste des étudiants — faculté et département", () => {
     renderList();
     await screen.findByText("OLD3");
     fireEvent.change(screen.getByLabelText("Faculté"), { target: { value: "Droit" } });
-    const options = within(screen.getByLabelText("Département")).getAllByRole("option").map((o) => o.textContent);
+    const options = within(screen.getByLabelText("Département"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
     expect(options).toEqual(["Tous les départements", "Droit civil"]);
   });
 

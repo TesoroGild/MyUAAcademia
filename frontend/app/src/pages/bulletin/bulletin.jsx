@@ -12,25 +12,25 @@ const MENTIONS = [
   { result: "A+, A, A-, tA", label: "Excellent" },
   { result: "B+, B, B-, tB", label: "Très bien" },
   { result: "C+, C, C-, tC", label: "Bien" },
-  { result: "D+, D",         label: "Passable" },
-  { result: "E",             label: "Échec" },
-  { result: "EXE",           label: "Exemption" },
-  { result: "H",             label: "Hors programme" },
-  { result: "I",             label: "Incomplet" },
-  { result: "K",             label: "Exemption (reconnaissance des acquis)" },
-  { result: "L",             label: "Échoué, repris et réussi" },
-  { result: "R",             label: "Résultat reporté" },
-  { result: "S",             label: "Exigence satisfaite" },
-  { result: "*",             label: "Résultat non disponible" },
-  { result: "**",            label: "Activité sans crédit universitaire" },
-  { result: "#",             label: "Délai autorisé pour la remise du résultat" },
+  { result: "D+, D", label: "Passable" },
+  { result: "E", label: "Échec" },
+  { result: "EXE", label: "Exemption" },
+  { result: "H", label: "Hors programme" },
+  { result: "I", label: "Incomplet" },
+  { result: "K", label: "Exemption (reconnaissance des acquis)" },
+  { result: "L", label: "Échoué, repris et réussi" },
+  { result: "R", label: "Résultat reporté" },
+  { result: "S", label: "Exigence satisfaite" },
+  { result: "*", label: "Résultat non disponible" },
+  { result: "**", label: "Activité sans crédit universitaire" },
+  { result: "#", label: "Délai autorisé pour la remise du résultat" },
 ];
 
 const GPA_TABLE = [
-  ["A+ = 4.3", "A = 4.0",  "A− = 3.7"],
-  ["B+ = 3.3", "B = 3.0",  "B− = 2.7"],
-  ["C+ = 2.3", "C = 2.0",  "C− = 1.7"],
-  ["D+ = 1.3", "D = 1.0",  ""],
+  ["A+ = 4.3", "A = 4.0", "A− = 3.7"],
+  ["B+ = 3.3", "B = 3.0", "B− = 2.7"],
+  ["C+ = 2.3", "C = 2.0", "C− = 1.7"],
+  ["D+ = 1.3", "D = 1.0", ""],
   ["S = Exigence satisfaite", "", ""],
 ];
 
@@ -38,23 +38,27 @@ const GPA_TABLE = [
 const MentionBadge = ({ mention }) => {
   if (!mention) return <span className="text-slate-400 text-xs">—</span>;
   const isFailure = mention === "E";
-  const isGood    = ["A+","A","A-","B+","B","B-"].includes(mention);
+  const isGood = ["A+", "A", "A-", "B+", "B", "B-"].includes(mention);
   const cls = isFailure
     ? "bg-red-50 text-red-700 border-red-100"
     : isGood
-    ? "bg-green-50 text-green-700 border-green-100"
-    : "bg-slate-100 text-slate-600 border-slate-200";
-  return (
-    <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${cls}`}>{mention}</span>
-  );
+      ? "bg-green-50 text-green-700 border-green-100"
+      : "bg-slate-100 text-slate-600 border-slate-200";
+  return <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${cls}`}>{mention}</span>;
 };
 
 // ── Modal légende ─────────────────────────────────────────────────────────────
 const LegendModal = ({ open, onClose }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
           <h2 className="text-base font-semibold text-slate-900">Signification des notes et mentions</h2>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 transition-colors">
@@ -90,7 +94,9 @@ const LegendModal = ({ open, onClose }) => {
                 {GPA_TABLE.map((row, i) => (
                   <tr key={i} className={i % 2 === 1 ? "bg-slate-50" : ""}>
                     {row.map((cell, j) => (
-                      <td key={j} className="py-2 px-3 text-xs font-mono text-slate-700">{cell}</td>
+                      <td key={j} className="py-2 px-3 text-xs font-mono text-slate-700">
+                        {cell}
+                      </td>
                     ))}
                   </tr>
                 ))}
@@ -121,7 +127,10 @@ const ProgramDropdown = ({ programs, selected, onSelect }) => {
           {programs.map((p) => (
             <button
               key={p}
-              onClick={() => { onSelect(p); setOpen(false); }}
+              onClick={() => {
+                onSelect(p);
+                setOpen(false);
+              }}
               className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-slate-50 ${selected === p ? "text-blue-800 font-medium" : "text-slate-700"}`}
             >
               {p}
@@ -146,24 +155,29 @@ const Bulletin = ({ user }) => {
   const [legendOpen, setLegendOpen] = useState(false);
 
   const userCode = studentDisplay || user?.permanentCode;
-  const loadBulletin = useCallback(async (programTitle) => {
-    try {
-      const res = await getStudentBulletinS(userCode);
-      const bulletins = res.bulletins ?? [];
-      const filtered = programTitle
-        ? bulletins.filter((b) => !b.programTitle || b.programTitle === programTitle)
-        : bulletins;
+  const loadBulletin = useCallback(
+    async (programTitle) => {
+      try {
+        const res = await getStudentBulletinS(userCode);
+        const bulletins = res.bulletins ?? [];
+        const filtered = programTitle
+          ? bulletins.filter((b) => !b.programTitle || b.programTitle === programTitle)
+          : bulletins;
 
-      const credits = filtered.reduce((acc, b) => {
-        if (b.mention && b.mention !== "E") return acc + (b.credits || 0);
-        return acc;
-      }, 0);
+        const credits = filtered.reduce((acc, b) => {
+          if (b.mention && b.mention !== "E") return acc + (b.credits || 0);
+          return acc;
+        }, 0);
 
-      setAllBulletins((prev) => ({ ...prev, [programTitle ?? "_"]: filtered }));
-      setTotalCredit(credits);
-      setAverage(res.average ?? 0);
-    } catch (e) { console.error(e); }
-  }, [userCode])
+        setAllBulletins((prev) => ({ ...prev, [programTitle ?? "_"]: filtered }));
+        setTotalCredit(credits);
+        setAverage(res.average ?? 0);
+      } catch (e) {
+        console.error(e);
+      }
+    },
+    [userCode],
+  );
 
   useEffect(() => {
     const fetchAll = async () => {
@@ -195,7 +209,7 @@ const Bulletin = ({ user }) => {
   };
 
   const currentBulletins = allBulletins[selectedProgram ?? "_"] ?? [];
-  const cumulativeAverage = (average * 5 / 100).toFixed(2);
+  const cumulativeAverage = ((average * 5) / 100).toFixed(2);
 
   // Regroupement par session/année
   const grouped = currentBulletins.reduce((acc, b) => {
@@ -231,7 +245,6 @@ const Bulletin = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
-
           {/* ── Stats ── */}
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -240,7 +253,9 @@ const Bulletin = ({ user }) => {
             </div>
             <div className="bg-white border border-blue-200 rounded-xl p-5">
               <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">Moyenne cumulative</span>
-              <p className="text-3xl font-bold text-blue-800 mt-1">{cumulativeAverage} <span className="text-base font-normal text-slate-400">/ 5.0</span></p>
+              <p className="text-3xl font-bold text-blue-800 mt-1">
+                {cumulativeAverage} <span className="text-base font-normal text-slate-400">/ 5.0</span>
+              </p>
             </div>
           </div>
 
@@ -256,21 +271,36 @@ const Bulletin = ({ user }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100">
-                      <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Sigle</th>
-                      <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Titre</th>
-                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Crédits</th>
-                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Note</th>
-                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Mention</th>
+                      <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                        Sigle
+                      </th>
+                      <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                        Titre
+                      </th>
+                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                        Crédits
+                      </th>
+                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                        Note
+                      </th>
+                      <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                        Mention
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {courses.map((r, i) => (
-                      <tr key={i} className={`border-b border-slate-50 last:border-0 ${i % 2 === 1 ? "bg-slate-50/50" : ""}`}>
+                      <tr
+                        key={i}
+                        className={`border-b border-slate-50 last:border-0 ${i % 2 === 1 ? "bg-slate-50/50" : ""}`}
+                      >
                         <td className="py-3 px-5 font-mono text-xs font-semibold text-slate-700">{r.sigle}</td>
                         <td className="py-3 px-5 text-slate-700">{r.fullName}</td>
                         <td className="py-3 px-5 text-center text-slate-600">{r.credits ?? "—"}</td>
                         <td className="py-3 px-5 text-center font-semibold text-slate-900">{r.grade ?? "—"}</td>
-                        <td className="py-3 px-5 text-center"><MentionBadge mention={r.mention} /></td>
+                        <td className="py-3 px-5 text-center">
+                          <MentionBadge mention={r.mention} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -7,12 +7,35 @@ import { getAssignmentsS, endAssignmentS } from "../services/employee.service";
 vi.mock("../services/employee.service", () => ({ getAssignmentsS: vi.fn(), endAssignmentS: vi.fn() }));
 
 const EMP = { code: "E1", firstName: "Ana", lastName: "Alpha", userRole: "Professor" };
-const CURRENT = { empCode: "E1", firstName: "Ana", lastName: "Alpha", contractCode: "C100", jobTitle: "Professeure", grantedRole: "Professor",
-  department: "Informatique", realStartingDate: "2026-09-01", realEndDate: "2027-04-27", realSalary: "80000", status: "Active" };
-const NEXT = { ...CURRENT, contractCode: "C200", jobTitle: "Directrice", grantedRole: "Director", realStartingDate: "2027-05-01", realEndDate: null, status: "Upcoming" };
+const CURRENT = {
+  empCode: "E1",
+  firstName: "Ana",
+  lastName: "Alpha",
+  contractCode: "C100",
+  jobTitle: "Professeure",
+  grantedRole: "Professor",
+  department: "Informatique",
+  realStartingDate: "2026-09-01",
+  realEndDate: "2027-04-27",
+  realSalary: "80000",
+  status: "Active",
+};
+const NEXT = {
+  ...CURRENT,
+  contractCode: "C200",
+  jobTitle: "Directrice",
+  grantedRole: "Director",
+  realStartingDate: "2027-05-01",
+  realEndDate: null,
+  status: "Upcoming",
+};
 
 const renderPanel = (employee = EMP, onChanged = vi.fn()) =>
-  render(<MemoryRouter><EmployeeContractPanel employee={employee} onClose={vi.fn()} onChanged={onChanged} /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <EmployeeContractPanel employee={employee} onClose={vi.fn()} onChanged={onChanged} />
+    </MemoryRouter>,
+  );
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -24,7 +47,10 @@ describe("Panneau « Voir le contrat »", () => {
     expect(screen.getByText("Professeure (C100)")).toBeInTheDocument();
     expect(screen.getByText("Prochain contrat")).toBeInTheDocument();
     expect(screen.getByText("Directrice (C200)")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Attribuer un contrat" })).toHaveAttribute("href", "/employee/contracts/assign?emp=E1");
+    expect(screen.getByRole("link", { name: "Attribuer un contrat" })).toHaveAttribute(
+      "href",
+      "/employee/contracts/assign?emp=E1",
+    );
     expect(screen.getByRole("link", { name: /Voir la fiche/ })).toHaveAttribute("href", "/employee/E1");
     expect(getAssignmentsS).toHaveBeenCalledWith("E1");
   });

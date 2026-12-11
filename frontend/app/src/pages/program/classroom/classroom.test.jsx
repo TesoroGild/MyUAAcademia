@@ -8,11 +8,22 @@ vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/course.service", () => ({ getClassroomsS: vi.fn(), createClassroomS: vi.fn() }));
 
 const ROOMS = Array.from({ length: 30 }, (_, i) => ({
-  classeName: `A-${i + 1}`, typeOfClasse: i % 3 ? "Classe" : "Laboratoire", capacity: 20 + i,
+  classeName: `A-${i + 1}`,
+  typeOfClasse: i % 3 ? "Classe" : "Laboratoire",
+  capacity: 20 + i,
 }));
 
-const renderPage = () => render(<MemoryRouter><Classroom user={{ code: "ADM" }} /></MemoryRouter>);
-const firstCodes = () => screen.getAllByRole("row").slice(1, 3).map((r) => within(r).getAllByRole("cell")[0].textContent);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Classroom user={{ code: "ADM" }} />
+    </MemoryRouter>,
+  );
+const firstCodes = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1, 3)
+    .map((r) => within(r).getAllByRole("cell")[0].textContent);
 
 beforeEach(() => getClassroomsS.mockResolvedValue(ROOMS));
 
@@ -36,6 +47,9 @@ describe("Salles — liste longue", () => {
   it("chaque salle mène à son planning", async () => {
     renderPage();
     await screen.findByText("1 à 25 sur 30 salle(s)");
-    expect(screen.getByRole("link", { name: "Planning de la salle A-1" })).toHaveAttribute("href", "/adminplanning?room=A-1");
+    expect(screen.getByRole("link", { name: "Planning de la salle A-1" })).toHaveAttribute(
+      "href",
+      "/adminplanning?room=A-1",
+    );
   });
 });

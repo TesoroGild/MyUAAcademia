@@ -1,7 +1,7 @@
 export const PROGRAM_STATUS = {
-  Pending:  "Pending",
+  Pending: "Pending",
   Accepted: "Accepted",
-  Refused:  "Refused",
+  Refused: "Refused",
   Enrolled: "Enrolled",
   Declined: "Declined",
 };

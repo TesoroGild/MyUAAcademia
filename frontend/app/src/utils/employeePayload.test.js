@@ -2,7 +2,13 @@ import { describe, it, expect } from "vitest";
 import { buildEmployeePayload } from "./employeePayload.util";
 
 const CONTRACT = { code: "C1", jobTitle: "Professeure" };
-const FORM = { firstname: "Marie", lastname: "Dupont", realStartingDate: "2027-01-05", realEndDate: "", realSalary: "78000" };
+const FORM = {
+  firstname: "Marie",
+  lastname: "Dupont",
+  realStartingDate: "2027-01-05",
+  realEndDate: "",
+  realSalary: "78000",
+};
 
 describe("Création d'employé — corps envoyé au back", () => {
   it("fin réelle vide : contrat sans date de fin (null), jamais omise", () => {

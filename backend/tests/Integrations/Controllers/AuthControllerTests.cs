@@ -41,6 +41,8 @@ namespace integrations.Controllers
                 .Callback<ResetPasswordCredentials>(c => _updated = c).ReturnsAsync(1);
         }
 
+        private readonly Mock<IDemoStatsInterface> _demoStatsMock = new();
+
         private HttpClient CreateClient(bool demoEnabled = true) =>
             _factory.WithWebHostBuilder(builder =>
             {
@@ -55,6 +57,7 @@ namespace integrations.Controllers
                     services.AddScoped<IUserInterface>(_ => _userInterfaceMock.Object);
                     services.AddScoped<IUserProgramInterface>(_ => _userProgramInterfaceMock.Object);
                     services.AddScoped<IAuthService>(_ => _authServiceMock.Object);
+                    services.AddScoped<IDemoStatsInterface>(_ => _demoStatsMock.Object);
                 });
             }).CreateClient();
 
@@ -624,6 +627,103 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             VerifyNothingUpdated();
+        }
+
+        // ── Compte admin : jamais par « Mot de passe oublié » ─────────────────
+
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task Prelogin_RealAdmin_Returns403_AndNeverIssuesAResetCookie()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployeeForReset(It.IsAny<ResetCredentialsDto>()))
+                .Returns(DemoEmployee("emp1", UserRole.Admin, isDemo: false));
+
+            var response = await CreateClient().PostAsJsonAsync("/api/Auth/prelogin", new { code = "emp1", email = "admin@example.com" });
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
+            body.Should().Contain("FORBIDDEN_ROLE");
+            CookieOf(response, "RESET_TOKEN").Should().BeNull();
+        }
+
+        // Jeton émis avant le correctif (ou fabriqué) : refusé quand même
+        [Fact]
+        [Trait("Category", "Security")]
+        public async Task ResetPassword_AdminAccount_Returns403_AndChangesNothing()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("emp1")).Returns(DemoEmployee("emp1", UserRole.Admin, isDemo: false));
+            var token = ResetToken("emp1", UserRole.Admin);
+
+            var response = await PutReset(CreateClient(), "/api/Auth/reset/password", $"RESET_TOKEN={token}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("FORBIDDEN_ROLE");
+            VerifyNothingUpdated();
+        }
+
+
+        // ── Compteur de la démo ────────────────────────────────────────────────
+
+        [Fact]
+        public async Task DemoLogin_Success_RecordsTheRole()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-ADM-001")).Returns(DemoEmployee("DEMO-ADM-001", UserRole.Admin));
+
+            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "Admin" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _demoStatsMock.Verify(x => x.RecordLogin(It.IsAny<DateOnly>(), "admin"), Times.Once);
+        }
+
+        // Le compteur ne doit jamais empêcher la connexion
+        [Fact]
+        public async Task DemoLogin_CounterFails_StillLogsIn()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-ADM-001")).Returns(DemoEmployee("DEMO-ADM-001", UserRole.Admin));
+            _demoStatsMock.Setup(x => x.RecordLogin(It.IsAny<DateOnly>(), It.IsAny<string>())).Throws(new InvalidOperationException("base indisponible"));
+
+            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "admin" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            SessionCookie(response).Should().NotBeNull();
+        }
+
+        [Fact]
+        public async Task DemoLogin_Refused_RecordsNothing()
+        {
+            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "inconnu" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            _demoStatsMock.Verify(x => x.RecordLogin(It.IsAny<DateOnly>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task DemoStats_RealAdmin_ReturnsTotalsByRole()
+        {
+            _demoStatsMock.Setup(x => x.GetSince(It.IsAny<DateOnly>())).Returns(new List<DemoLoginDaily>
+            {
+                new() { Day = new DateOnly(2026, 12, 9), Role = "professor", Count = 3 },
+                new() { Day = new DateOnly(2026, 12, 10), Role = "professor", Count = 2 },
+                new() { Day = new DateOnly(2026, 12, 10), Role = "student", Count = 1 }
+            });
+
+            var response = await CreateClient().SendAsync(TestRequests.Create(HttpMethod.Get, "/api/Auth/demo-stats", "Admin", false, "emp1"));
+            var body = await response.Content.ReadAsStringAsync();
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            body.Should().Contain("\"total\":6").And.Contain("\"professor\":5").And.Contain("\"student\":1");
+        }
+
+        [Theory]
+        [Trait("Category", "Security")]
+        [InlineData("Admin", true, "DEMO_ACCOUNT")]
+        [InlineData("Director", false, "FORBIDDEN_ROLE")]
+        public async Task DemoStats_DemoAdminOrOtherRole_Returns403(string role, bool demo, string code)
+        {
+            var response = await CreateClient().SendAsync(TestRequests.Create(HttpMethod.Get, "/api/Auth/demo-stats", role, demo, "X-1"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await response.Content.ReadAsStringAsync()).Should().Contain(code);
         }
     }
 }

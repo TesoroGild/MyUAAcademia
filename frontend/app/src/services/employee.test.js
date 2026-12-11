@@ -9,13 +9,22 @@ describe("suspendEmployeeS", () => {
   it("envoie le code et l'état voulu à PUT /Employee/suspend, renvoie l'employé à jour", async () => {
     axios.put.mockResolvedValue({ data: { code: "E1", isSuspended: true } });
     const res = await suspendEmployeeS("E1", true);
-    expect(axios.put).toHaveBeenCalledWith(expect.stringMatching(/\/Employee\/suspend$/), { code: "E1", isSuspended: true }, { withCredentials: true });
+    expect(axios.put).toHaveBeenCalledWith(
+      expect.stringMatching(/\/Employee\/suspend$/),
+      { code: "E1", isSuspended: true },
+      { withCredentials: true },
+    );
     expect(res).toEqual({ success: true, employee: { code: "E1", isSuspended: true } });
   });
 
   it("garde le code d'un refus du back", async () => {
     axios.put.mockRejectedValue({ response: { status: 403, data: { code: "FORBIDDEN_ROLE", message: "Refusé." } } });
-    expect(await suspendEmployeeS("ADM", true)).toEqual({ success: false, status: 403, code: "FORBIDDEN_ROLE", message: "Refusé." });
+    expect(await suspendEmployeeS("ADM", true)).toEqual({
+      success: false,
+      status: 403,
+      code: "FORBIDDEN_ROLE",
+      message: "Refusé.",
+    });
   });
 });
 
@@ -23,25 +32,40 @@ describe("attributions", () => {
   it("liste toutes les attributions, ou celles d'un employé", async () => {
     axios.get.mockResolvedValue({ data: [{ empCode: "E1" }] });
     expect(await getAssignmentsS()).toEqual({ success: true, assignments: [{ empCode: "E1" }] });
-    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/Employee\/contracts$/), { withCredentials: true });
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/Employee\/contracts$/), {
+      withCredentials: true,
+    });
     await getAssignmentsS("E1");
-    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/Employee\/E1\/contracts$/), { withCredentials: true });
+    expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/Employee\/E1\/contracts$/), {
+      withCredentials: true,
+    });
   });
 
   it("attribue un contrat et garde le code d'un chevauchement", async () => {
     const body = { contractCode: "C1", realStartingDate: "2027-01-05", realSalary: "78000" };
     axios.post.mockResolvedValue({ data: { empCode: "E1", contractCode: "C1", status: "Upcoming" } });
-    expect(await assignContractS("E1", body)).toEqual({ success: true, assignment: { empCode: "E1", contractCode: "C1", status: "Upcoming" } });
-    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/Employee\/E1\/contracts$/), body, { withCredentials: true });
+    expect(await assignContractS("E1", body)).toEqual({
+      success: true,
+      assignment: { empCode: "E1", contractCode: "C1", status: "Upcoming" },
+    });
+    expect(axios.post).toHaveBeenCalledWith(expect.stringMatching(/\/Employee\/E1\/contracts$/), body, {
+      withCredentials: true,
+    });
 
-    axios.post.mockRejectedValue({ response: { status: 409, data: { code: "CONTRACT_OVERLAP", message: "Chevauchement." } } });
+    axios.post.mockRejectedValue({
+      response: { status: 409, data: { code: "CONTRACT_OVERLAP", message: "Chevauchement." } },
+    });
     expect(await assignContractS("E1", body)).toMatchObject({ success: false, status: 409, code: "CONTRACT_OVERLAP" });
   });
 
   it("termine une attribution", async () => {
     axios.put.mockResolvedValue({ data: { contractCode: "C1", realEndDate: "2027-03-31" } });
     const res = await endAssignmentS("E1", "C1", "2027-03-31");
-    expect(axios.put).toHaveBeenCalledWith(expect.stringMatching(/\/Employee\/E1\/contracts\/C1\/end$/), { realEndDate: "2027-03-31" }, { withCredentials: true });
+    expect(axios.put).toHaveBeenCalledWith(
+      expect.stringMatching(/\/Employee\/E1\/contracts\/C1\/end$/),
+      { realEndDate: "2027-03-31" },
+      { withCredentials: true },
+    );
     expect(res).toEqual({ success: true, assignment: { contractCode: "C1", realEndDate: "2027-03-31" } });
   });
 });

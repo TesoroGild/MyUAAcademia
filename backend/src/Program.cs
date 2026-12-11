@@ -121,6 +121,7 @@ builder.Services.AddScoped<IClasseCourseInterface, ClasseCourseRepository>();
 builder.Services.AddScoped<ICourseInterface, CourseRepository>();
 builder.Services.AddScoped<IProgramInterface, ProgramRepository>();
 builder.Services.AddScoped<IUserInterface, UserRepository>();
+builder.Services.AddScoped<IDemoStatsInterface, DemoStatsRepository>();
 builder.Services.AddScoped<IUserCourseInterface, UserCourseRepository>();
 builder.Services.AddScoped<IUserProgramInterface, UserProgramRepository>();
 builder.Services.AddScoped<IContractInterface, ContractRepository>();
@@ -296,17 +297,31 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 // ══════════════════════════════════════════
+// HSTS d'un an : la version Vercel appelle l'API Render sans CloudFront, c'est donc à l'API de l'envoyer
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
 var app = builder.Build(); // séparation config / pipeline
 // ══════════════════════════════════════════
 
-// Force .NET to use the forwarded headers (X-Forwarded-For, X-Forwarded-Proto) when behind a reverse proxy
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+// En-têtes du proxy (IP du visiteur, HTTPS) : ForwardedHeaders__ForwardLimit = nombre de proxys devant l'API
+app.UseForwardedHeaders(ProxyHeaders.Options(app.Configuration));
+
+// nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions
+app.Use(async (context, next) =>
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return Task.CompletedTask;
+    });
+    await next();
 });
 
 // 12. Error handling
 app.UseExceptionHandler();
+
+// HSTS hors développement (envoyé seulement sur HTTPS, d'où l'importance de X-Forwarded-Proto ci-dessus)
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 
 // 13. Swagger UI
 app.UseSwagger();
@@ -376,6 +391,11 @@ if (!app.Environment.IsEnvironment("Testing"))
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
         scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
+
+        // Mot de passe du compte admin par la configuration (le compte institutionnel n'a pas d'autre moyen)
+        var adminPassword = AdminPasswordBootstrap.Apply(db, scope.ServiceProvider.GetRequiredService<IAuthService>(), app.Configuration);
+        if (adminPassword is { } result)
+            app.Logger.LogWarning("{Result}", result.Message);
     }
 }
 

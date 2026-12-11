@@ -1,10 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  MIN_PASSWORD_LENGTH,
-  PASSWORD_RULES,
-  allPasswordRulesPassed,
-  getPasswordStrength,
-} from "./password.util";
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULES, allPasswordRulesPassed, getPasswordStrength } from "./password.util";
 
 const rule = (id) => PASSWORD_RULES.find((r) => r.id === id);
 
@@ -32,11 +27,11 @@ describe("passwordRules — règles", () => {
 
 describe("passwordRules — force", () => {
   it.each([
-    ["abc", "Faible"],          // aucune règle
-    ["abcdefghij", "Faible"],   // longueur seule
-    ["Abcdefghij", "Moyen"],    // longueur + majuscule
-    ["Abcdefghi1", "Bien"],     // + chiffre
-    ["Secure123!", "Fort"],     // toutes
+    ["abc", "Faible"], // aucune règle
+    ["abcdefghij", "Faible"], // longueur seule
+    ["Abcdefghij", "Moyen"], // longueur + majuscule
+    ["Abcdefghi1", "Bien"], // + chiffre
+    ["Secure123!", "Fort"], // toutes
   ])("« %s » → %s", (pwd, label) => {
     expect(getPasswordStrength(pwd).label).toBe(label);
   });

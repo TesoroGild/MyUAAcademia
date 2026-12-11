@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useTableControls, compareValues } from "./useTableControls";
 
-const ROWS = Array.from({ length: 60 }, (_, i) => ({ code: `INF${i + 1}`, name: i % 2 ? "Économie" : "Algèbre", credits: (i % 4) + 1 }));
+const ROWS = Array.from({ length: 60 }, (_, i) => ({
+  code: `INF${i + 1}`,
+  name: i % 2 ? "Économie" : "Algèbre",
+  credits: (i % 4) + 1,
+}));
 const KEYS = ["code", "name"];
 
 describe("compareValues", () => {
@@ -32,7 +36,9 @@ describe("useTableControls", () => {
   });
 
   it("un tri ou une nouvelle liste ramènent à la page 1", () => {
-    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), { initialProps: { rows: ROWS } });
+    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), {
+      initialProps: { rows: ROWS },
+    });
     act(() => result.current.setPage(2));
     act(() => result.current.toggleSort("code"));
     expect(result.current.page).toBe(1);
@@ -42,7 +48,9 @@ describe("useTableControls", () => {
   });
 
   it("garde la page choisie juste après l'arrivée des lignes", () => {
-    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), { initialProps: { rows: [] } });
+    const { result, rerender } = renderHook(({ rows }) => useTableControls(rows, { searchKeys: KEYS }), {
+      initialProps: { rows: [] },
+    });
     rerender({ rows: ROWS });
     act(() => result.current.setPage(2));
     expect(result.current.page).toBe(2);
@@ -70,8 +78,13 @@ describe("useTableControls", () => {
   });
 
   it("une valeur de tri calculée (sortValues)", () => {
-    const rows = [{ first: "Zoé", last: "Alpha" }, { first: "Ana", last: "Zeta" }];
-    const { result } = renderHook(() => useTableControls(rows, { sortValues: { name: (r) => `${r.last} ${r.first}` } }));
+    const rows = [
+      { first: "Zoé", last: "Alpha" },
+      { first: "Ana", last: "Zeta" },
+    ];
+    const { result } = renderHook(() =>
+      useTableControls(rows, { sortValues: { name: (r) => `${r.last} ${r.first}` } }),
+    );
     act(() => result.current.toggleSort("name"));
     expect(result.current.pageRows[0].last).toBe("Alpha");
   });
