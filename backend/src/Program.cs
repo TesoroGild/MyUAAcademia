@@ -303,17 +303,8 @@ builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
 var app = builder.Build(); // séparation config / pipeline
 // ══════════════════════════════════════════
 
-// Force .NET to use the forwarded headers (X-Forwarded-For, X-Forwarded-Proto) when behind a reverse proxy
-// Par défaut, ASP.NET ne croit que le proxy 127.0.0.1 : derrière Render ou Elastic Beanstalk, l'IP lue était
-// celle du proxy (limitation partagée par tous les visiteurs) et la requête paraissait en HTTP (pas de HSTS).
-// Sans risque d'usurpation : avec ForwardLimit = 1, seule la dernière IP, ajoutée par le proxy, est retenue.
-var forwardedHeaders = new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-};
-forwardedHeaders.KnownNetworks.Clear();
-forwardedHeaders.KnownProxies.Clear();
-app.UseForwardedHeaders(forwardedHeaders);
+// En-têtes du proxy (IP du visiteur, HTTPS) : ForwardedHeaders__ForwardLimit = nombre de proxys devant l'API
+app.UseForwardedHeaders(ProxyHeaders.Options(app.Configuration));
 
 // nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions
 app.Use(async (context, next) =>

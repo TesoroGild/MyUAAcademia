@@ -26,6 +26,7 @@ Visit statistics never contain personal data: the query string is dropped and an
 | `ResetKey` | Password reset signing secret |
 | `ResetIssuer` | Password reset issuer |
 | `AWS_SECRETS_ENABLED` | `true` to load application secrets from AWS Secrets Manager at startup |
+| `ForwardedHeaders__ForwardLimit` | Number of proxies in front of the API, used to read the visitor's real IP from `X-Forwarded-For` (rate limiting). `1` by default (Render), `2` on AWS (CloudFront, then the Elastic Beanstalk nginx). Too low shares the limit between visitors; too high lets a visitor choose their own IP. |
 | `Demo:Enabled` | Turns demo login on or off |
 | `Demo:Accounts` | Demo account credentials per role (secrets only) |
 

@@ -141,6 +141,13 @@ resource "aws_elastic_beanstalk_environment" "this" {
     value     = "true"
   }
 
+  # CloudFront puis nginx d'Elastic Beanstalk : deux proxys devant l'API, pour lire la vraie IP du visiteur
+  setting {
+    namespace = "aws:elasticbeanstalk:application:environment"
+    name      = "ForwardedHeaders__ForwardLimit"
+    value     = "2"
+  }
+
   tags = var.tags
 }
 
