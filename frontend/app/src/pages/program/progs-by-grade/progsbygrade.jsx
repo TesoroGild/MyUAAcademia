@@ -6,19 +6,19 @@ import { getProgramsByGradeS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
 
 const GRADE_CONFIG = {
-  Certificate: { color: "bg-slate-100 text-slate-700 border-slate-200",  accent: "border-slate-400"  },
-  BTS:         { color: "bg-teal-50 text-teal-700 border-teal-100",       accent: "border-teal-500"   },
-  Bachelor:    { color: "bg-blue-50 text-blue-700 border-blue-100",       accent: "border-blue-600"   },
-  Master:      { color: "bg-violet-50 text-violet-700 border-violet-100", accent: "border-violet-600" },
-  Doctorate:   { color: "bg-amber-50 text-amber-700 border-amber-100",    accent: "border-amber-500"  },
+  Certificate: { color: "bg-slate-100 text-slate-700 border-slate-200", accent: "border-slate-400" },
+  BTS: { color: "bg-teal-50 text-teal-700 border-teal-100", accent: "border-teal-500" },
+  Bachelor: { color: "bg-blue-50 text-blue-700 border-blue-100", accent: "border-blue-600" },
+  Master: { color: "bg-violet-50 text-violet-700 border-violet-100", accent: "border-violet-600" },
+  Doctorate: { color: "bg-amber-50 text-amber-700 border-amber-100", accent: "border-amber-500" },
 };
 
 const ProgramsByGrade = () => {
-  const { grade }   = useParams();
-  const navigate    = useNavigate();
+  const { grade } = useParams();
+  const navigate = useNavigate();
   const [gradePrograms, setGradePrograms] = useState([]);
-  const [openId, setOpenId]               = useState(null);
-  const [isLoading, setIsLoading]         = useState(false);
+  const [openId, setOpenId] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   const config = GRADE_CONFIG[grade] ?? GRADE_CONFIG.Certificate;
 
@@ -28,13 +28,13 @@ const ProgramsByGrade = () => {
       try {
         const result = await getProgramsByGradeS(grade);
         if (result.success) setGradePrograms(result.programs);
-      } catch (e) { 
-        console.error(e); 
-      } finally { 
-        setIsLoading(false); 
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoading(false);
       }
     };
-    
+
     if (grade) getProgramsByGrade();
   }, [grade]);
 
@@ -53,7 +53,6 @@ const ProgramsByGrade = () => {
 
   return (
     <div className="min-h-screen bg-slate-50">
-
       {/* ── Header public ── */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
@@ -79,21 +78,18 @@ const ProgramsByGrade = () => {
           <span className={`inline-block text-xs font-semibold border px-3 py-1 rounded-full mb-4 ${config.color}`}>
             {gradeLabel(grade)}
           </span>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">
-            Nos programmes en {gradeLabel(grade)}
-          </h1>
+          <h1 className="text-3xl font-bold text-slate-900 mb-2">Nos programmes en {gradeLabel(grade)}</h1>
           <p className="text-slate-500 text-sm">
-            {isLoading ? "Chargement..." : `${gradePrograms.length} programme${gradePrograms.length > 1 ? "s" : ""} disponible${gradePrograms.length > 1 ? "s" : ""}`}
+            {isLoading
+              ? "Chargement..."
+              : `${gradePrograms.length} programme${gradePrograms.length > 1 ? "s" : ""} disponible${gradePrograms.length > 1 ? "s" : ""}`}
           </p>
         </div>
       </div>
 
       {/* ── Liste des programmes ── */}
       <div className="max-w-5xl mx-auto px-6 py-10">
-
-        {isLoading && (
-          <div className="text-sm text-slate-400 text-center py-12">Chargement des programmes...</div>
-        )}
+        {isLoading && <div className="text-sm text-slate-400 text-center py-12">Chargement des programmes...</div>}
 
         {!isLoading && gradePrograms.length === 0 && (
           <div className="text-sm text-slate-400 text-center py-12">
@@ -109,7 +105,9 @@ const ProgramsByGrade = () => {
                 <div
                   key={program.title}
                   className={`bg-white border rounded-xl overflow-hidden transition-all ${
-                    isOpen ? `border-l-4 ${config.accent} border-t border-r border-b border-slate-200` : "border-slate-200 hover:border-slate-300"
+                    isOpen
+                      ? `border-l-4 ${config.accent} border-t border-r border-b border-slate-200`
+                      : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
                   {/* En-tête accordéon */}
@@ -120,19 +118,22 @@ const ProgramsByGrade = () => {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${config.color}`}>
+                          <span
+                            className={`text-xs font-semibold border px-2 py-0.5 rounded-full shrink-0 ${config.color}`}
+                          >
                             {program.title}
                           </span>
-                          <p className="text-sm font-semibold text-slate-900 truncate">
-                            {program.programName}
-                          </p>
+                          <p className="text-sm font-semibold text-slate-900 truncate">{program.programName}</p>
                         </div>
-                        <p className="text-xs text-slate-400 mt-1">{program.faculty} · {program.department}</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {program.faculty} · {program.department}
+                        </p>
                       </div>
-                      {isOpen
-                        ? <HiChevronUp className="w-5 h-5 text-slate-400 shrink-0" />
-                        : <HiChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
-                      }
+                      {isOpen ? (
+                        <HiChevronUp className="w-5 h-5 text-slate-400 shrink-0" />
+                      ) : (
+                        <HiChevronDown className="w-5 h-5 text-slate-400 shrink-0" />
+                      )}
                     </button>
 
                     {/* Bouton admission toujours visible */}

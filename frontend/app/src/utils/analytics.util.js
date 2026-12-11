@@ -19,8 +19,7 @@ export const analyticsPath = (pathname = "/") => {
 };
 
 // Le code de site ne s'applique qu'au build de production
-export const analyticsCode = (env = import.meta.env) =>
-  (env.PROD && env.VITE_GOATCOUNTER_CODE) || null;
+export const analyticsCode = (env = import.meta.env) => (env.PROD && env.VITE_GOATCOUNTER_CODE) || null;
 
 // Pages vues avant l'arrivée du script (chargé en asynchrone). Si un bloqueur l'empêche
 // de charger, elles restent ici sans erreur, dans la limite de MAX_PENDING.
@@ -50,4 +49,6 @@ export const trackPageView = (pathname, win = window) => {
 };
 
 // Pour les tests
-export const resetAnalyticsQueue = () => { pending.length = 0; };
+export const resetAnalyticsQueue = () => {
+  pending.length = 0;
+};

@@ -2,10 +2,20 @@ import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HiCheck, HiExclamation, HiX, HiPlus, HiTrash, HiChevronDown, HiAcademicCap } from "react-icons/hi";
-import { getAvailableCoursesS, getStudentSessionCoursesS, enrollStudentsInCoursesS } from "../../services/course.service";
+import {
+  getAvailableCoursesS,
+  getStudentSessionCoursesS,
+  enrollStudentsInCoursesS,
+} from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
-import { getRegistrationSessions, getSessionAt, getSessionCalendar, getSessionPhase, sessionLabel } from "../../utils/sessions.util";
+import {
+  getRegistrationSessions,
+  getSessionAt,
+  getSessionCalendar,
+  getSessionPhase,
+  sessionLabel,
+} from "../../utils/sessions.util";
 import { registrationAlert, CLOSED_SESSION_CODES } from "../../utils/registrationErrors.util";
 
 const MAX_COURSES = 5;
@@ -29,12 +39,12 @@ const fmtDay = (date) => date.toLocaleDateString("fr-CA", { day: "numeric", mont
 // ── Toast inline ──────────────────────────────────────────────────────────────
 const InlineAlert = ({ type, message, onClose }) => {
   const styles = {
-    error:   "bg-red-50 border-red-200 text-red-700",
+    error: "bg-red-50 border-red-200 text-red-700",
     warning: "bg-amber-50 border-amber-200 text-amber-700",
     success: "bg-green-50 border-green-200 text-green-700",
   };
   const icons = {
-    error:   <HiX className="w-4 h-4 shrink-0" />,
+    error: <HiX className="w-4 h-4 shrink-0" />,
     warning: <HiExclamation className="w-4 h-4 shrink-0" />,
     success: <HiCheck className="w-4 h-4 shrink-0" />,
   };
@@ -42,7 +52,11 @@ const InlineAlert = ({ type, message, onClose }) => {
     <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${styles[type]}`}>
       {icons[type]}
       <span className="flex-1">{message}</span>
-      {onClose && <button onClick={onClose} className="ml-2 opacity-60 hover:opacity-100"><HiX className="w-3.5 h-3.5" /></button>}
+      {onClose && (
+        <button onClick={onClose} className="ml-2 opacity-60 hover:opacity-100">
+          <HiX className="w-3.5 h-3.5" />
+        </button>
+      )}
     </div>
   );
 };
@@ -63,7 +77,10 @@ const ProgramDropdown = ({ programs, selected, onSelect }) => {
       {open && (
         <div className="absolute top-full left-0 mt-1 z-20 bg-white border border-slate-200 rounded-xl shadow-lg min-w-[240px] py-1">
           <button
-            onClick={() => { onSelect(null); setOpen(false); }}
+            onClick={() => {
+              onSelect(null);
+              setOpen(false);
+            }}
             className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-slate-50 ${!selected ? "text-blue-800 font-medium" : "text-slate-700"}`}
           >
             Tous les programmes
@@ -71,7 +88,10 @@ const ProgramDropdown = ({ programs, selected, onSelect }) => {
           {programs.map((p) => (
             <button
               key={p.title}
-              onClick={() => { onSelect(p); setOpen(false); }}
+              onClick={() => {
+                onSelect(p);
+                setOpen(false);
+              }}
               className={`w-full text-left px-4 py-3 text-sm transition-colors hover:bg-slate-50 ${selected?.title === p.title ? "text-blue-800 font-medium" : "text-slate-700"}`}
             >
               <p className="font-medium">{p.title}</p>
@@ -100,15 +120,15 @@ const Subscribe = ({ user }) => {
     return getSessionPhase(calendar) === "withdrawal" ? calendar : null;
   }, []);
 
-  const [coursesAvailable, setCoursesAvailable]     = useState([]);
-  const [filteredCourses, setFilteredCourses]       = useState([]);
-  const [userCourses, setUserCourses]               = useState([]);
-  const [programs, setPrograms]                     = useState([]); // objets { title, programName }
-  const [selectedProgram, setSelectedProgram]       = useState(null); // objet ou null
-  const [cart, setCart]                             = useState([]);      // { ccourseId, sigle, fullName, credits, jours, startTime, endTime }
-  const [alerts, setAlerts]                         = useState([]);      // { id, type, message }
-  const [isLoading, setIsLoading]                   = useState(false);
-  const [cartToDrop, setCartToDrop]                 = useState([]);
+  const [coursesAvailable, setCoursesAvailable] = useState([]);
+  const [filteredCourses, setFilteredCourses] = useState([]);
+  const [userCourses, setUserCourses] = useState([]);
+  const [programs, setPrograms] = useState([]); // objets { title, programName }
+  const [selectedProgram, setSelectedProgram] = useState(null); // objet ou null
+  const [cart, setCart] = useState([]); // { ccourseId, sigle, fullName, credits, jours, startTime, endTime }
+  const [alerts, setAlerts] = useState([]); // { id, type, message }
+  const [isLoading, setIsLoading] = useState(false);
+  const [cartToDrop, setCartToDrop] = useState([]);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -134,7 +154,10 @@ const Subscribe = ({ user }) => {
         if (enrolled.length > 1) setSelectedProgram(enrolled[0]);
       }
 
-      if (!sc) { setCoursesAvailable([]); return; }
+      if (!sc) {
+        setCoursesAvailable([]);
+        return;
+      }
 
       // Seulement les cours de la session choisie
       const availablePeriods = { sessionCourse: sc, yearCourse: String(selectedSession.year) };
@@ -147,21 +170,22 @@ const Subscribe = ({ user }) => {
       setIsLoading(false);
     }
   }, [user, selectedSession]);
-  
+
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   useEffect(() => {
     const filterByProgram = (program) => {
-    if (!program) { setFilteredCourses(coursesAvailable); return; }
-    setFilteredCourses(
-      coursesAvailable.filter((c) =>
-        c.programTitle?.toLowerCase() === program.title?.toLowerCase()
-      )
-    );
-  };
-  
+      if (!program) {
+        setFilteredCourses(coursesAvailable);
+        return;
+      }
+      setFilteredCourses(
+        coursesAvailable.filter((c) => c.programTitle?.toLowerCase() === program.title?.toLowerCase()),
+      );
+    };
+
     filterByProgram(selectedProgram);
   }, [selectedProgram, coursesAvailable]);
 
@@ -172,9 +196,7 @@ const Subscribe = ({ user }) => {
   };
   const removeAlert = (id) => setAlerts((a) => a.filter((x) => x.id !== id));
 
-  const activeUserCourses = userCourses.filter(
-    (uc) => !cartToDrop.find((ctd) => ctd.ccourseId === uc.id)
-  );
+  const activeUserCourses = userCourses.filter((uc) => !cartToDrop.find((ctd) => ctd.ccourseId === uc.id));
 
   // Changer de session vide les sélections en cours
   const selectSession = (label) => {
@@ -206,15 +228,18 @@ const Subscribe = ({ user }) => {
       addAlert("error", `Conflit d'horaire avec ${conflict.sigle} (${conflict.jours} ${conflict.startTime}).`);
       return;
     }
-    setCart((prev) => [...prev, {
-      ccourseId: course.id,
-      sigle: course.sigle,
-      fullName: course.fullName,
-      credits: course.credits,
-      jours: course.jours,
-      startTime: course.startTime,
-      endTime: course.endTime,
-    }]);
+    setCart((prev) => [
+      ...prev,
+      {
+        ccourseId: course.id,
+        sigle: course.sigle,
+        fullName: course.fullName,
+        credits: course.credits,
+        jours: course.jours,
+        startTime: course.startTime,
+        endTime: course.endTime,
+      },
+    ]);
   };
 
   const removeFromCart = (ccourseId) => {
@@ -222,16 +247,19 @@ const Subscribe = ({ user }) => {
   };
 
   const dropCourse = (course) => {
-    setCartToDrop((prev) => [...prev, {
-      ccourseId: course.id,
-      sigle: course.sigle,
-      fullName: course.fullName,
-      credits: course.credits,
-      jours: course.jours,
-      startTime: course.startTime,
-      endTime: course.endTime,
-    }])
-  }
+    setCartToDrop((prev) => [
+      ...prev,
+      {
+        ccourseId: course.id,
+        sigle: course.sigle,
+        fullName: course.fullName,
+        credits: course.credits,
+        jours: course.jours,
+        startTime: course.startTime,
+        endTime: course.endTime,
+      },
+    ]);
+  };
 
   const removeFromDropCart = (ccourseId) => {
     setCartToDrop((prev) => prev.filter((c) => c.ccourseId !== ccourseId));
@@ -263,13 +291,11 @@ const Subscribe = ({ user }) => {
   };
 
   const displayedCourses = filteredCourses.filter(
-    (c) =>
-      !userCourses.find((uc) => uc.courseSigle === c.sigle) &&
-      !cart.find((cc) => cc.sigle === c.sigle)
+    (c) => !userCourses.find((uc) => uc.courseSigle === c.sigle) && !cart.find((cc) => cc.sigle === c.sigle),
   );
 
   //const totalCartCredits = cart.reduce((acc, c) => acc + (c.credits || 0), 0);
-  const canEnroll        = userCourses.length < MAX_COURSES;
+  const canEnroll = userCourses.length < MAX_COURSES;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
@@ -280,12 +306,13 @@ const Subscribe = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
             <p className="text-sm font-semibold text-slate-900">Inscription aux cours</p>
-            <p className="text-xs text-slate-400">{selectedSession ? `Session ${sessionLabel(selectedSession)}` : "Aucune session ouverte"}</p>
+            <p className="text-xs text-slate-400">
+              {selectedSession ? `Session ${sessionLabel(selectedSession)}` : "Aucune session ouverte"}
+            </p>
           </div>
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-6xl">
-
           {/* ── Alertes ── */}
           {alerts.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -306,7 +333,9 @@ const Subscribe = ({ user }) => {
                     key={label}
                     onClick={() => selectSession(label)}
                     className={`flex flex-col items-start border rounded-lg px-4 py-2 text-left transition-colors ${
-                      active ? "bg-blue-50 border-blue-200 text-blue-800" : "bg-white border-slate-200 text-slate-500 hover:border-blue-700"
+                      active
+                        ? "bg-blue-50 border-blue-200 text-blue-800"
+                        : "bg-white border-slate-200 text-slate-500 hover:border-blue-700"
                     }`}
                   >
                     <span className="flex items-center gap-2 text-sm font-medium">
@@ -349,7 +378,9 @@ const Subscribe = ({ user }) => {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <p className="text-sm font-semibold text-slate-900">Mes cours inscrits</p>
-              <span className="text-xs font-medium text-slate-500">{activeUserCourses.length} / {MAX_COURSES}</span>
+              <span className="text-xs font-medium text-slate-500">
+                {activeUserCourses.length} / {MAX_COURSES}
+              </span>
             </div>
             {activeUserCourses.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-slate-400">Aucun cours actif.</p>
@@ -360,9 +391,11 @@ const Subscribe = ({ user }) => {
                     <tr key={c.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="py-3 px-5 font-mono text-xs font-bold text-blue-700 w-24">{c.courseSigle}</td>
                       <td className="py-3 px-5 text-slate-600">{c.classeName}</td>
-                      <td className="py-3 px-5 text-slate-400 text-xs">{c.jours} · {c.startTime}–{c.endTime}</td>
+                      <td className="py-3 px-5 text-slate-400 text-xs">
+                        {c.jours} · {c.startTime}–{c.endTime}
+                      </td>
                       <td className="py-3 px-5 text-right">
-                        <button 
+                        <button
                           onClick={() => dropCourse(c)}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
                           title="Retirer ce cours (sans frais)"
@@ -388,10 +421,14 @@ const Subscribe = ({ user }) => {
                 <tbody>
                   {cartToDrop.map((c) => (
                     <tr key={c.ccourseId} className="bg-red-50/30">
-                      <td className="py-3 px-5 font-mono text-xs font-bold text-red-700 w-24 line-through opacity-60">{c.sigle}</td>
-                      <td className="py-3 px-5 text-red-800/70 text-xs italic">Retrait sans frais, effectif après confirmation.</td>
+                      <td className="py-3 px-5 font-mono text-xs font-bold text-red-700 w-24 line-through opacity-60">
+                        {c.sigle}
+                      </td>
+                      <td className="py-3 px-5 text-red-800/70 text-xs italic">
+                        Retrait sans frais, effectif après confirmation.
+                      </td>
                       <td className="py-3 px-5 text-right">
-                        <button 
+                        <button
                           onClick={() => removeFromDropCart(c.ccourseId)}
                           className="text-xs font-semibold text-red-800 underline hover:no-underline"
                         >
@@ -412,11 +449,7 @@ const Subscribe = ({ user }) => {
               {programs.length > 1 && (
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-slate-400 font-medium">Programme :</span>
-                  <ProgramDropdown
-                    programs={programs}
-                    selected={selectedProgram}
-                    onSelect={setSelectedProgram}
-                  />
+                  <ProgramDropdown programs={programs} selected={selectedProgram} onSelect={setSelectedProgram} />
                 </div>
               )}
 
@@ -424,7 +457,9 @@ const Subscribe = ({ user }) => {
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-100">
                   <p className="text-sm font-semibold text-slate-900">Cours disponibles</p>
-                  <p className="text-xs text-slate-400 mt-0.5">Cliquez sur + pour ajouter un cours à votre sélection.</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Cliquez sur + pour ajouter un cours à votre sélection.
+                  </p>
                 </div>
                 {isLoading ? (
                   <p className="px-5 py-4 text-sm text-slate-400">Chargement...</p>
@@ -434,20 +469,33 @@ const Subscribe = ({ user }) => {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-100">
-                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Sigle</th>
-                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Titre</th>
-                        <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Crédits</th>
-                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">Horaire</th>
+                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                          Sigle
+                        </th>
+                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                          Titre
+                        </th>
+                        <th className="text-center py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                          Crédits
+                        </th>
+                        <th className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">
+                          Horaire
+                        </th>
                         <th className="py-3 px-5" />
                       </tr>
                     </thead>
                     <tbody>
                       {displayedCourses.map((c, i) => (
-                        <tr key={i} className={`border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors ${i % 2 === 1 ? "bg-slate-50/40" : ""}`}>
+                        <tr
+                          key={i}
+                          className={`border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors ${i % 2 === 1 ? "bg-slate-50/40" : ""}`}
+                        >
                           <td className="py-3 px-5 font-mono text-xs font-semibold text-slate-700">{c.sigle}</td>
                           <td className="py-3 px-5 text-slate-700">{c.fullName}</td>
                           <td className="py-3 px-5 text-center text-slate-500">{c.credits}</td>
-                          <td className="py-3 px-5 text-slate-500 text-xs">{c.jours} · {c.startTime}–{c.endTime}</td>
+                          <td className="py-3 px-5 text-slate-500 text-xs">
+                            {c.jours} · {c.startTime}–{c.endTime}
+                          </td>
                           <td className="py-3 px-5 text-right">
                             <button
                               onClick={() => addToCart(c)}
@@ -469,31 +517,42 @@ const Subscribe = ({ user }) => {
                 <div className="px-5 py-4 border-b border-slate-100 bg-blue-50/30">
                   <p className="text-sm font-semibold text-slate-900">Résumé des modifications</p>
                 </div>
-    
+
                 {/* Liste des nouveaux cours à ajouter */}
                 {cart.length > 0 ? (
                   <div className="divide-y divide-slate-50">
-                      {cart.map((c) => (
-                        <div key={c.ccourseId} className="px-5 py-3 flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <span className="bg-green-100 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded">AJOUT</span>
-                            <span className="font-mono text-xs font-bold">{c.sigle}</span>
-                            <span className="text-xs text-slate-500">{c.fullName}</span>
-                          </div>
-                          <button onClick={() => removeFromCart(c.ccourseId)} className="text-slate-300 hover:text-red-500">
-                            <HiX className="w-4 h-4" />
-                          </button>
+                    {cart.map((c) => (
+                      <div key={c.ccourseId} className="px-5 py-3 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <span className="bg-green-100 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                            AJOUT
+                          </span>
+                          <span className="font-mono text-xs font-bold">{c.sigle}</span>
+                          <span className="text-xs text-slate-500">{c.fullName}</span>
                         </div>
-                      ))}
+                        <button
+                          onClick={() => removeFromCart(c.ccourseId)}
+                          className="text-slate-300 hover:text-red-500"
+                        >
+                          <HiX className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ) : cartToDrop.length === 0 && (
-                  <p className="px-5 py-6 text-center text-sm text-slate-400 italic">Aucune modification en attente.</p>
+                ) : (
+                  cartToDrop.length === 0 && (
+                    <p className="px-5 py-6 text-center text-sm text-slate-400 italic">
+                      Aucune modification en attente.
+                    </p>
+                  )
                 )}
 
                 <div className="px-5 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                   <div className="text-xs text-slate-500">
                     {cart.length > 0 && <span>+{cart.length} inscription(s) </span>}
-                    {cartToDrop.length > 0 && <span className="text-red-600 ml-2">-{cartToDrop.length} retrait(s)</span>}
+                    {cartToDrop.length > 0 && (
+                      <span className="text-red-600 ml-2">-{cartToDrop.length} retrait(s)</span>
+                    )}
                   </div>
                   <button
                     onClick={registerCourses}
@@ -509,9 +568,11 @@ const Subscribe = ({ user }) => {
           )}
 
           {!canEnroll && (
-            <InlineAlert type="warning" message={`Vous avez atteint le maximum de ${MAX_COURSES} cours pour cette session.`} />
+            <InlineAlert
+              type="warning"
+              message={`Vous avez atteint le maximum de ${MAX_COURSES} cours pour cette session.`}
+            />
           )}
-
         </div>
       </main>
     </div>

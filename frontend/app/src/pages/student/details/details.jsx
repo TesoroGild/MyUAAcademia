@@ -1,6 +1,4 @@
-import {
-  HiCheck, HiExclamation, HiX, HiOutlineEye, HiOutlinePencilAlt,
-} from "react-icons/hi";
+import { HiCheck, HiExclamation, HiX, HiOutlineEye, HiOutlinePencilAlt } from "react-icons/hi";
 import logo from "../../../assets/img/UA_Logo.png";
 import userPicture from "../../../assets/img/User_Icon.png";
 import Sidebar from "../../sidebar/sidebar";
@@ -38,16 +36,27 @@ const StudentDetails = ({ user }) => {
   const navigate = useNavigate();
   const userToDisplay = location.state?.userInProcess;
   const isAdmin = ADMIN_ROLES.includes(user?.userRole?.toLowerCase());
-  const isStudent  = user?.userRole?.toLowerCase() === "student";
+  const isStudent = user?.userRole?.toLowerCase() === "student";
   // Correction de l'état civil : registrariat seulement (le rôle secrétaire n'est pas encore défini côté front)
   const canEditIdentity = ["admin", "director"].includes(user?.userRole?.toLowerCase());
   const targetCode = isStudent ? user.permanentCode : permanentcode;
 
   const [student, setStudent] = useState({
-    firstName: "", lastName: "", sexe: "", userRole: "",
-    phoneNumber: "", department: "", faculty: "", lvlDegree: "",
-    birthDay: "", nas: "", permanentCode: "", personalEmail: "",
-    professionalEmail: "", nationality: "", streetAddress: "",
+    firstName: "",
+    lastName: "",
+    sexe: "",
+    userRole: "",
+    phoneNumber: "",
+    department: "",
+    faculty: "",
+    lvlDegree: "",
+    birthDay: "",
+    nas: "",
+    permanentCode: "",
+    personalEmail: "",
+    professionalEmail: "",
+    nationality: "",
+    streetAddress: "",
   });
   const [files, setFiles] = useState([]);
   const [programs, setPrograms] = useState([]);
@@ -69,13 +78,15 @@ const StudentDetails = ({ user }) => {
     try {
       const result = await getStudentProgramsS(targetCode);
       if (result.success) setPrograms(result.programs);
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      console.error(e);
+    }
   }, [targetCode]);
 
   useEffect(() => {
     const getStudent = async (code) => {
       if (!code) return;
-      
+
       // getStudentS ne lève pas d'exception : en cas d'échec il renvoie { success: false, message }
       const result = await getStudentS(code);
       if (result?.success === false) console.error(result.message);
@@ -92,7 +103,7 @@ const StudentDetails = ({ user }) => {
       }
     };
 
-    if (userToDisplay) setStudent(userToDisplay); 
+    if (userToDisplay) setStudent(userToDisplay);
     else getStudent(targetCode);
     getFiles();
     loadPrograms();
@@ -104,43 +115,58 @@ const StudentDetails = ({ user }) => {
     {
       title: "Coordonnées",
       fields: [
-        { id: "phoneNumber",   label: "Téléphone", type: "phone" },
+        { id: "phoneNumber", label: "Téléphone", type: "phone" },
         { id: "personalEmail", label: "Courriel personnel", type: "email" },
         { id: "streetAddress", label: "Adresse" },
-        { id: "nas",           label: "NAS", type: "nas", hint: "9 chiffres" },
+        { id: "nas", label: "NAS", type: "nas", hint: "9 chiffres" },
       ],
     },
-    ...(canEditIdentity ? [{
-      title: "Identité",
-      hint: "Correction sur justificatif. Le code permanent ne change pas ; le courriel scolaire suit le nom.",
-      fields: [
-        { id: "lastName",    label: "Nom", required: true },
-        { id: "firstName",   label: "Prénom", required: true },
-        { id: "birthDay",    label: "Date de naissance", type: "date", required: true },
-        { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS, required: true },
-        { id: "nationality", label: "Nationalité", required: true },
-        { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
-      ],
-    }] : []),
-    ...(isStudent ? [{
-      title: "Mot de passe",
-      fields: [{ id: "pwd", label: "Nouveau mot de passe", type: "password", hint: "Laisser vide pour ne pas le modifier" }],
-    }] : []),
+    ...(canEditIdentity
+      ? [
+          {
+            title: "Identité",
+            hint: "Correction sur justificatif. Le code permanent ne change pas ; le courriel scolaire suit le nom.",
+            fields: [
+              { id: "lastName", label: "Nom", required: true },
+              { id: "firstName", label: "Prénom", required: true },
+              { id: "birthDay", label: "Date de naissance", type: "date", required: true },
+              { id: "sexe", label: "Sexe", type: "select", options: SEXE_OPTIONS, required: true },
+              { id: "nationality", label: "Nationalité", required: true },
+              { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
+            ],
+          },
+        ]
+      : []),
+    ...(isStudent
+      ? [
+          {
+            title: "Mot de passe",
+            fields: [
+              {
+                id: "pwd",
+                label: "Nouveau mot de passe",
+                type: "password",
+                hint: "Laisser vide pour ne pas le modifier",
+              },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const initUpdForm = () => {
     setProfileModForm({
-      phoneNumber:   student.phoneNumber || "",
+      phoneNumber: student.phoneNumber || "",
       personalEmail: student.personalEmail || "",
       streetAddress: student.streetAddress || "",
-      nas:           student.nas ? String(student.nas) : "",
-      lastName:      student.lastName || "",
-      firstName:     student.firstName || "",
-      birthDay:      student.birthDay || "",
-      sexe:          student.sexe || "",
-      nationality:   student.nationality || "",
-      legalStatus:   student.legalStatus || "",
-      pwd:           "",
+      nas: student.nas ? String(student.nas) : "",
+      lastName: student.lastName || "",
+      firstName: student.firstName || "",
+      birthDay: student.birthDay || "",
+      sexe: student.sexe || "",
+      nationality: student.nationality || "",
+      legalStatus: student.legalStatus || "",
+      pwd: "",
     });
     setEditError(null);
     setOpenModal(true);
@@ -175,14 +201,12 @@ const StudentDetails = ({ user }) => {
     );
   }
 
-  const pending  = programs.filter((p) => p.status === PROGRAM_STATUS.Pending);
+  const pending = programs.filter((p) => p.status === PROGRAM_STATUS.Pending);
   const enrolled = currentPrograms(programs);
 
-  const decide = (title, status) =>
-    setDecisions((d) => ({ ...d, [title]: status }));   // plus de mutation de l'objet
+  const decide = (title, status) => setDecisions((d) => ({ ...d, [title]: status })); // plus de mutation de l'objet
 
-  const acceptAll = () =>
-    setDecisions(Object.fromEntries(pending.map((p) => [p.title, PROGRAM_STATUS.Accepted])));
+  const acceptAll = () => setDecisions(Object.fromEntries(pending.map((p) => [p.title, PROGRAM_STATUS.Accepted])));
 
   const submitDecisions = async () => {
     const payload = Object.entries(decisions).map(([title, status]) => ({ title, status }));
@@ -196,7 +220,9 @@ const StudentDetails = ({ user }) => {
       } else {
         showToast("error", result.message);
       }
-    } catch { showToast("warning"); }
+    } catch {
+      showToast("warning");
+    }
   };
 
   return (
@@ -207,10 +233,15 @@ const StudentDetails = ({ user }) => {
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
           <div>
-            <p className="text-sm font-semibold text-slate-900">{student.firstName} {student.lastName}</p>
+            <p className="text-sm font-semibold text-slate-900">
+              {student.firstName} {student.lastName}
+            </p>
             <p className="text-xs text-slate-400">{targetCode}</p>
           </div>
-          <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+          <button
+            onClick={initUpdForm}
+            className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+          >
             <HiOutlinePencilAlt className="w-4 h-4" />
             Modifier le profil
           </button>
@@ -219,18 +250,16 @@ const StudentDetails = ({ user }) => {
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
           {/* Toasts */}
           <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
-              {warnToast && (
-                  <Toast>
-                    <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-500">
-                        <HiExclamation className="h-5 w-5" />
-                    </div>
-                      <div className="ml-3 text-sm font-normal">
-                        Impossible de contacter le serveur. Veuillez réessayer.
-                    </div>
-                    <ToastToggle />
-                  </Toast>
-              )}
-              {/*errorToast.show && (
+            {warnToast && (
+              <Toast>
+                <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-500">
+                  <HiExclamation className="h-5 w-5" />
+                </div>
+                <div className="ml-3 text-sm font-normal">Impossible de contacter le serveur. Veuillez réessayer.</div>
+                <ToastToggle />
+              </Toast>
+            )}
+            {/*errorToast.show && (
                 <Toast>
                   <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-500">
                       <HiX className="h-5 w-5" />
@@ -243,7 +272,9 @@ const StudentDetails = ({ user }) => {
 
           {/* ── CARTE RECTO — Identité ── */}
           <section>
-            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Carte étudiante — Recto</h2>
+            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+              Carte étudiante — Recto
+            </h2>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               {/* Bandeau bleu */}
               <div className="bg-blue-800 h-2 w-full" />
@@ -274,14 +305,18 @@ const StudentDetails = ({ user }) => {
               </div>
               <div className="border-t border-slate-100 px-6 py-3 bg-slate-50 flex gap-1 items-center">
                 <div className="w-2 h-2 rounded-full bg-blue-800" />
-                <span className="text-xs text-slate-400 tracking-wide">Academia — Carte officielle d&apos;étudiant</span>
+                <span className="text-xs text-slate-400 tracking-wide">
+                  Academia — Carte officielle d&apos;étudiant
+                </span>
               </div>
             </div>
           </section>
 
           {/* ── CARTE VERSO — Informations académiques ── */}
           <section>
-            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Carte étudiante — Verso</h2>
+            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+              Carte étudiante — Verso
+            </h2>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-slate-700 h-2 w-full" />
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
@@ -290,16 +325,21 @@ const StudentDetails = ({ user }) => {
               </div>
               {/* Un étudiant peut suivre plusieurs programmes : une ligne par programme en cours */}
               <div className="px-6 pb-6">
-                <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">Programme(s) en cours</span>
+                <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">
+                  Programme(s) en cours
+                </span>
                 {enrolled.length === 0 ? (
                   <p className="text-sm text-slate-500 mt-1">Aucun programme en cours</p>
                 ) : (
                   <ul className="mt-2 flex flex-col gap-2">
                     {enrolled.map((p) => (
-                      <li key={p.title} className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-1 border border-slate-100 rounded-lg px-4 py-2.5">
-                        <InfoRow label="Programme"   value={p.programName ? `${p.title} · ${p.programName}` : p.title} />
-                        <InfoRow label="Niveau"      value={gradeLabel(p.grade)} />
-                        <InfoRow label="Faculté"     value={p.faculty} />
+                      <li
+                        key={p.title}
+                        className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-1 border border-slate-100 rounded-lg px-4 py-2.5"
+                      >
+                        <InfoRow label="Programme" value={p.programName ? `${p.title} · ${p.programName}` : p.title} />
+                        <InfoRow label="Niveau" value={gradeLabel(p.grade)} />
+                        <InfoRow label="Faculté" value={p.faculty} />
                         <InfoRow label="Département" value={p.department} />
                       </li>
                     ))}
@@ -323,8 +363,11 @@ const StudentDetails = ({ user }) => {
               <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Documents joints</h2>
               <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-2">
                 {files.map((file) => (
-                  <button key={file.fileName} onClick={() => setPreviewFile(file.fileName)}
-                    className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors text-left">
+                  <button
+                    key={file.fileName}
+                    onClick={() => setPreviewFile(file.fileName)}
+                    className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors text-left"
+                  >
                     <HiOutlineEye className="w-4 h-4 shrink-0" />
                     {file.fileName}
                   </button>
@@ -337,24 +380,28 @@ const StudentDetails = ({ user }) => {
             <section>
               <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Candidatures</h2>
               <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col gap-4">
-
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {programs.map((p) => {
                     const isPending = p.status === PROGRAM_STATUS.Pending;
-                    const choice    = decisions[p.title];
+                    const choice = decisions[p.title];
                     return (
-                      <div key={p.title} className={`border rounded-xl p-4 transition-colors ${
-                        choice === PROGRAM_STATUS.Accepted ? "border-blue-300 bg-blue-50" :
-                        choice === PROGRAM_STATUS.Refused  ? "border-red-300 bg-red-50" :
-                        "border-slate-200 bg-slate-50"
-                      }`}>
+                      <div
+                        key={p.title}
+                        className={`border rounded-xl p-4 transition-colors ${
+                          choice === PROGRAM_STATUS.Accepted
+                            ? "border-blue-300 bg-blue-50"
+                            : choice === PROGRAM_STATUS.Refused
+                              ? "border-red-300 bg-red-50"
+                              : "border-slate-200 bg-slate-50"
+                        }`}
+                      >
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <p className="text-sm font-semibold text-slate-900">{p.title}</p>
                           <StatusBadge status={choice ?? p.status} />
                         </div>
                         <p className="text-xs text-slate-500 mb-1">{p.programName}</p>
                         <div className="grid grid-cols-2 gap-2 mb-3">
-                          <InfoRow label="Niveau"  value={gradeLabel(p.grade)} />
+                          <InfoRow label="Niveau" value={gradeLabel(p.grade)} />
                           <InfoRow label="Faculté" value={p.faculty} />
                           <InfoRow label="Département" value={p.department} />
                         </div>
@@ -369,7 +416,9 @@ const StudentDetails = ({ user }) => {
                             <button
                               onClick={() => decide(p.title, PROGRAM_STATUS.Refused)}
                               className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
-                                choice === PROGRAM_STATUS.Refused ? "bg-red-500 text-white border-red-500" : "bg-white text-slate-500 border-slate-200 hover:border-red-300"
+                                choice === PROGRAM_STATUS.Refused
+                                  ? "bg-red-500 text-white border-red-500"
+                                  : "bg-white text-slate-500 border-slate-200 hover:border-red-300"
                               }`}
                             >
                               <HiX className="w-4 h-4" /> Refuser
@@ -377,7 +426,9 @@ const StudentDetails = ({ user }) => {
                             <button
                               onClick={() => decide(p.title, PROGRAM_STATUS.Accepted)}
                               className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
-                                choice === PROGRAM_STATUS.Accepted ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-500 border-slate-200 hover:border-blue-300"
+                                choice === PROGRAM_STATUS.Accepted
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : "bg-white text-slate-500 border-slate-200 hover:border-blue-300"
                               }`}
                             >
                               <HiCheck className="w-4 h-4" /> Accepter
@@ -392,11 +443,16 @@ const StudentDetails = ({ user }) => {
                 {/* Documents */}
                 {isAdmin && files.length > 0 && (
                   <div className="border border-slate-200 rounded-xl p-4">
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Documents joints</p>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
+                      Documents joints
+                    </p>
                     <div className="flex flex-col gap-2">
                       {files.map((file) => (
-                        <button key={file.fileName} onClick={() => setPreviewFile(file.fileName)}
-                          className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors">
+                        <button
+                          key={file.fileName}
+                          onClick={() => setPreviewFile(file.fileName)}
+                          className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 hover:underline transition-colors"
+                        >
                           <HiOutlineEye className="w-4 h-4 shrink-0" />
                           {file.fileName}
                         </button>
@@ -416,20 +472,23 @@ const StudentDetails = ({ user }) => {
                       Confirmer les décisions
                     </button>
                     {pending.length > 1 && (
-                      <button onClick={acceptAll}
-                        className="text-sm font-medium text-blue-700 border border-blue-200 hover:border-blue-400 px-4 py-2.5 rounded-lg transition-colors">
+                      <button
+                        onClick={acceptAll}
+                        className="text-sm font-medium text-blue-700 border border-blue-200 hover:border-blue-400 px-4 py-2.5 rounded-lg transition-colors"
+                      >
                         Tout accepter
                       </button>
                     )}
                     {toasts.success && <span className="text-xs text-green-700">Décisions enregistrées.</span>}
-                    {toasts.warning && <span className="text-xs text-orange-600">Impossible de contacter le serveur.</span>}
-                    {toasts.error   && <span className="text-xs text-red-600">{toasts.errorMsg}</span>}
+                    {toasts.warning && (
+                      <span className="text-xs text-orange-600">Impossible de contacter le serveur.</span>
+                    )}
+                    {toasts.error && <span className="text-xs text-red-600">{toasts.errorMsg}</span>}
                   </div>
                 )}
               </div>
             </section>
           )}
-
         </div>
       </main>
 

@@ -2,29 +2,28 @@ import { useNavigate } from "react-router-dom";
 import logo2 from "../../assets/img/UA_Logo2.jpg";
 
 const ROLE_HOME = {
-  student:   "/studentspace",
+  student: "/studentspace",
   professor: "/professorspace",
   //employee:  "/adminspace",
-  admin:     "/adminspace",
+  admin: "/adminspace",
 };
 
 const ROLE_LABEL = {
-  student:   "étudiant",
+  student: "étudiant",
   professor: "professeur",
-  employee:  "employé",
-  admin:     "administrateur",
+  employee: "employé",
+  admin: "administrateur",
 };
 
 const Forbidden = () => {
-  const navigate  = useNavigate();
-  const userRole  = localStorage.getItem("userRole")?.toLowerCase();
-  const homeRoute = userRole ? ROLE_HOME[userRole] ?? "/home" : "/home";
+  const navigate = useNavigate();
+  const userRole = localStorage.getItem("userRole")?.toLowerCase();
+  const homeRoute = userRole ? (ROLE_HOME[userRole] ?? "/home") : "/home";
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4">
-
       <div className="mb-10">
-        <img src={logo2} alt="UA Logo" className="h-10 w-auto object-contain opacity-60"/>
+        <img src={logo2} alt="UA Logo" className="h-10 w-auto object-contain opacity-60" />
       </div>
 
       <p className="text-8xl font-black text-slate-200 select-none leading-none mb-4">403</p>
@@ -33,8 +32,7 @@ const Forbidden = () => {
       <p className="text-sm text-slate-500 text-center max-w-sm mb-8">
         {userRole
           ? `Votre compte ${ROLE_LABEL[userRole] ?? userRole} n'a pas les droits nécessaires pour accéder à cette page.`
-          : "Vous n'avez pas les droits nécessaires pour accéder à cette page."
-        }
+          : "Vous n'avez pas les droits nécessaires pour accéder à cette page."}
       </p>
 
       <div className="flex flex-col sm:flex-row items-center gap-3">

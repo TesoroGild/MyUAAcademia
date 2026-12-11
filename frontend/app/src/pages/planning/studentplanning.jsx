@@ -8,14 +8,26 @@ import { getCurrentOrNextSession, getSessionAt, sessionLabel } from "../../utils
 // ── Config ───────────────────────────────────────────────────────────────────
 const today = new Date();
 
-const DAYS   = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
-const HOURS  = Array.from({ length: 13 }, (_, i) => i + 8); // 8h → 20h
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
+const HOURS = Array.from({ length: 13 }, (_, i) => i + 8); // 8h → 20h
 
 // Correspondance jours texte → index (0 = lundi)
 const DAY_MAP = {
-  lundi: 0, mardi: 1, mercredi: 2, jeudi: 3, vendredi: 4,
-  monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4,
-  lun: 0, mar: 1, mer: 2, jeu: 3, ven: 4,
+  lundi: 0,
+  mardi: 1,
+  mercredi: 2,
+  jeudi: 3,
+  vendredi: 4,
+  monday: 0,
+  tuesday: 1,
+  wednesday: 2,
+  thursday: 3,
+  friday: 4,
+  lun: 0,
+  mar: 1,
+  mer: 2,
+  jeu: 3,
+  ven: 4,
 };
 
 const parseTime = (t) => {
@@ -40,8 +52,7 @@ const addDays = (date, n) => {
   return d;
 };
 
-const fmtDate = (date) =>
-  date.toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
+const fmtDate = (date) => date.toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
 
 // Couleurs des cours (rotation)
 const COLORS = [
@@ -57,12 +68,10 @@ const StudentPlanning = ({ user }) => {
   // Session en cours, ou la prochaine pendant les vacances (l'étudiant y est peut-être déjà inscrit).
   // useMemo : un objet stable, sinon l'effet de chargement tournerait en boucle.
   const activeSession = useMemo(() => getCurrentOrNextSession(today), []);
-  const isUpcoming    = !getSessionAt(today);
+  const isUpcoming = !getSessionAt(today);
 
   const [courses, setCourses] = useState([]);
-  const [weekStart, setWeekStart] = useState(() =>
-    getMondayOf(new Date(Math.max(activeSession.start, today)))
-  );
+  const [weekStart, setWeekStart] = useState(() => getMondayOf(new Date(Math.max(activeSession.start, today))));
 
   useEffect(() => {
     const loadCourses = async (session) => {
@@ -73,16 +82,17 @@ const StudentPlanning = ({ user }) => {
           sessionCourse: session,
         });
         if (res.success) setCourses(res.courses);
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+      }
     };
 
     if (activeSession) loadCourses(activeSession.session);
   }, [user, activeSession]);
 
-
   // Bornes de navigation
   const sessionStart = activeSession ? getMondayOf(activeSession.start) : getMondayOf(today);
-  const sessionEnd   = activeSession ? activeSession.end                 : addDays(today, 90);
+  const sessionEnd = activeSession ? activeSession.end : addDays(today, 90);
 
   const canPrev = weekStart > sessionStart;
   const canNext = addDays(weekStart, 7) <= sessionEnd;
@@ -92,24 +102,22 @@ const StudentPlanning = ({ user }) => {
 
   // Jours affichés (lun → ven)
   const weekDays = DAYS.map((_, i) => addDays(weekStart, i));
-  const isToday  = (date) => date.toDateString() === today.toDateString();
+  const isToday = (date) => date.toDateString() === today.toDateString();
 
   // Mapping cours → couleur fixe
-  const colorMap = Object.fromEntries(
-    courses.map((c, i) => [c.courseSigle, COLORS[i % COLORS.length]])
-  );
+  const colorMap = Object.fromEntries(courses.map((c, i) => [c.courseSigle, COLORS[i % COLORS.length]]));
 
   // Positionne un cours dans la grille
   const getCourseBlock = (course, dayIdx) => {
-    const dayKey  = (course.jours ?? "").toLowerCase().trim();
+    const dayKey = (course.jours ?? "").toLowerCase().trim();
     const cDayIdx = DAY_MAP[dayKey] ?? -1;
     if (cDayIdx !== dayIdx) return null;
 
     const start = parseTime(course.startTime);
-    const end   = parseTime(course.endTime);
+    const end = parseTime(course.endTime);
     if (!start || !end || start < 8 || end > 21) return null;
 
-    const top    = (start - 8) * 56; // 56px par heure
+    const top = (start - 8) * 56; // 56px par heure
     const height = (end - start) * 56;
     return { top, height };
   };
@@ -152,7 +160,8 @@ const StudentPlanning = ({ user }) => {
         {!activeSession && (
           <div className="p-8">
             <div className="bg-amber-50 border border-amber-200 text-amber-700 rounded-xl px-5 py-4 text-sm">
-              Aucune session active en ce moment. Le calendrier sera disponible à l&apos;ouverture de la prochaine session.
+              Aucune session active en ce moment. Le calendrier sera disponible à l&apos;ouverture de la prochaine
+              session.
             </div>
           </div>
         )}
@@ -160,7 +169,6 @@ const StudentPlanning = ({ user }) => {
         {activeSession && (
           <div className="p-6 overflow-x-auto">
             <div className="min-w-[640px]">
-
               {/* ── En-têtes jours ── */}
               <div className="grid grid-cols-[56px_repeat(5,1fr)] mb-1">
                 <div /> {/* colonne heures */}
@@ -168,9 +176,7 @@ const StudentPlanning = ({ user }) => {
                   <div
                     key={i}
                     className={`text-center py-2 text-xs font-semibold rounded-lg mx-0.5 ${
-                      isToday(d)
-                        ? "bg-blue-800 text-white"
-                        : "text-slate-500"
+                      isToday(d) ? "bg-blue-800 text-white" : "text-slate-500"
                     }`}
                   >
                     <div>{DAYS[i]}</div>
@@ -183,7 +189,6 @@ const StudentPlanning = ({ user }) => {
 
               {/* ── Grille ── */}
               <div className="grid grid-cols-[56px_repeat(5,1fr)] border border-slate-200 rounded-xl overflow-hidden bg-white">
-
                 {/* Colonne heures */}
                 <div className="border-r border-slate-100">
                   {HOURS.map((h) => (
@@ -196,7 +201,6 @@ const StudentPlanning = ({ user }) => {
                 {/* Colonnes jours */}
                 {weekDays.map((_, dayIdx) => (
                   <div key={dayIdx} className="relative border-r border-slate-100 last:border-0">
-
                     {/* Lignes horizontales */}
                     {HOURS.map((h) => (
                       <div key={h} className="h-14 border-b border-slate-50 last:border-0" />
@@ -218,26 +222,29 @@ const StudentPlanning = ({ user }) => {
                             <p className="text-xs leading-tight truncate opacity-80 mt-0.5">{course.fullName}</p>
                           )}
                           {block.height > 60 && (
-                            <p className="text-xs opacity-60 mt-0.5">{course.startTime}–{course.endTime}</p>
+                            <p className="text-xs opacity-60 mt-0.5">
+                              {course.startTime}–{course.endTime}
+                            </p>
                           )}
                         </div>
                       );
                     })}
 
                     {/* Ligne "maintenant" */}
-                    {isToday(weekDays[dayIdx]) && (() => {
-                      const now = today.getHours() + today.getMinutes() / 60;
-                      if (now < 8 || now > 21) return null;
-                      return (
-                        <div
-                          style={{ top: (now - 8) * 56 }}
-                          className="absolute left-0 right-0 flex items-center z-10"
-                        >
-                          <div className="w-2 h-2 rounded-full bg-blue-600 shrink-0 -ml-1" />
-                          <div className="flex-1 h-px bg-blue-500" />
-                        </div>
-                      );
-                    })()}
+                    {isToday(weekDays[dayIdx]) &&
+                      (() => {
+                        const now = today.getHours() + today.getMinutes() / 60;
+                        if (now < 8 || now > 21) return null;
+                        return (
+                          <div
+                            style={{ top: (now - 8) * 56 }}
+                            className="absolute left-0 right-0 flex items-center z-10"
+                          >
+                            <div className="w-2 h-2 rounded-full bg-blue-600 shrink-0 -ml-1" />
+                            <div className="flex-1 h-px bg-blue-500" />
+                          </div>
+                        );
+                      })()}
                   </div>
                 ))}
               </div>
@@ -246,7 +253,10 @@ const StudentPlanning = ({ user }) => {
               {courses.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-4">
                   {courses.map((c) => (
-                    <div key={c.courseSigle} className={`flex items-center gap-1.5 border rounded-full px-3 py-1 text-xs font-medium ${colorMap[c.courseSigle]}`}>
+                    <div
+                      key={c.courseSigle}
+                      className={`flex items-center gap-1.5 border rounded-full px-3 py-1 text-xs font-medium ${colorMap[c.courseSigle]}`}
+                    >
                       <span className="font-mono font-bold">{c.courseSigle}</span>
                       <span className="opacity-70">{c.fullName}</span>
                     </div>
@@ -255,9 +265,7 @@ const StudentPlanning = ({ user }) => {
               )}
 
               {courses.length === 0 && (
-                <p className="mt-6 text-sm text-slate-400 text-center">
-                  Aucun cours inscrit pour cette session.
-                </p>
+                <p className="mt-6 text-sm text-slate-400 text-center">Aucun cours inscrit pour cette session.</p>
               )}
             </div>
           </div>

@@ -36,9 +36,17 @@ describe("planning — semaines", () => {
 describe("planning du personnel — sessions proposées", () => {
   it("précédente, en cours (ou prochaine) et suivante", () => {
     // 3 déc. 2026 : Automne 2026 est en cours
-    expect(getPlanningSessions(new Date(2026, 11, 3)).map(sessionLabel)).toEqual(["Été 2026", "Automne 2026", "Hiver 2027"]);
+    expect(getPlanningSessions(new Date(2026, 11, 3)).map(sessionLabel)).toEqual([
+      "Été 2026",
+      "Automne 2026",
+      "Hiver 2027",
+    ]);
     // 28 déc. 2026 : vacances, la prochaine est Hiver 2027
-    expect(getPlanningSessions(new Date(2026, 11, 28)).map(sessionLabel)).toEqual(["Automne 2026", "Hiver 2027", "Été 2027"]);
+    expect(getPlanningSessions(new Date(2026, 11, 28)).map(sessionLabel)).toEqual([
+      "Automne 2026",
+      "Hiver 2027",
+      "Été 2027",
+    ]);
   });
 });
 

@@ -10,17 +10,34 @@ vi.mock("../../../services/course.service", () => ({ getCoursesS: vi.fn(), creat
 vi.mock("../../../services/program.service", () => ({ getProgramsS: vi.fn() }));
 
 const COURSES = Array.from({ length: 60 }, (_, i) => ({
-  programTitle: i < 40 ? "INF-BAC" : "MAT-BAC", sigle: `C${i + 1}`, fullName: i === 7 ? "Algèbre linéaire" : `Cours ${i + 1}`,
-  price: 300 + i, credits: (i % 4) + 1, winter: true, summer: false, autumn: true,
+  programTitle: i < 40 ? "INF-BAC" : "MAT-BAC",
+  sigle: `C${i + 1}`,
+  fullName: i === 7 ? "Algèbre linéaire" : `Cours ${i + 1}`,
+  price: 300 + i,
+  credits: (i % 4) + 1,
+  winter: true,
+  summer: false,
+  autumn: true,
 }));
 
 const renderPage = (url = "/employee/program/class") =>
-  render(<MemoryRouter initialEntries={[url]}><Class user={{ code: "ADM" }} /></MemoryRouter>);
-const firstSigles = () => screen.getAllByRole("row").slice(1, 4).map((r) => within(r).getAllByRole("cell")[1].textContent);
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Class user={{ code: "ADM" }} />
+    </MemoryRouter>,
+  );
+const firstSigles = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1, 4)
+    .map((r) => within(r).getAllByRole("cell")[1].textContent);
 
 beforeEach(() => {
   getCoursesS.mockResolvedValue(COURSES);
-  getProgramsS.mockResolvedValue([{ title: "INF-BAC", programName: "Informatique" }, { title: "MAT-BAC", programName: "Maths" }]);
+  getProgramsS.mockResolvedValue([
+    { title: "INF-BAC", programName: "Informatique" },
+    { title: "MAT-BAC", programName: "Maths" },
+  ]);
 });
 
 describe("Cours du programme — liste longue", () => {

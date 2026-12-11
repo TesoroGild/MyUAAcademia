@@ -14,7 +14,12 @@ const PROGRAMS = [
   { title: "PHY", programName: "Physique", grade: "Doctorate" },
 ];
 
-const renderPage = () => render(<MemoryRouter><Create user={{ code: "EMP1" }} /></MemoryRouter>);
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <Create user={{ code: "EMP1" }} />
+    </MemoryRouter>,
+  );
 
 describe("Création de dossier — choix du programme", () => {
   beforeEach(() => getProgramsS.mockResolvedValue(PROGRAMS));
@@ -28,8 +33,9 @@ describe("Création de dossier — choix du programme", () => {
     await screen.findByText("INF");
     fireEvent.click(screen.getByRole("button", { name: filter }));
     expect(screen.getByText(expected)).toBeInTheDocument();
-    PROGRAMS.filter((p) => p.title !== expected)
-      .forEach((p) => expect(screen.queryByText(p.title)).not.toBeInTheDocument());
+    PROGRAMS.filter((p) => p.title !== expected).forEach((p) =>
+      expect(screen.queryByText(p.title)).not.toBeInTheDocument(),
+    );
   });
 });
 

@@ -11,10 +11,13 @@ const sortedUnique = (values) => [...new Set(values.filter(Boolean))].sort((a, b
 export const facultyOptions = (people) => sortedUnique(people.flatMap((s) => (s.programs ?? []).map((p) => p.faculty)));
 
 export const departmentOptions = (people, faculty) =>
-  sortedUnique(people.flatMap((s) =>
-    (s.programs ?? []).filter((p) => !faculty || p.faculty === faculty).map((p) => p.department)));
+  sortedUnique(
+    people.flatMap((s) => (s.programs ?? []).filter((p) => !faculty || p.faculty === faculty).map((p) => p.department)),
+  );
 
 // Un étudiant correspond s'il a au moins un programme dans la faculté et le département choisis
 export const matchesOrg = (student, { faculty, department }) =>
   (!faculty && !department) ||
-  (student.programs ?? []).some((p) => (!faculty || p.faculty === faculty) && (!department || p.department === department));
+  (student.programs ?? []).some(
+    (p) => (!faculty || p.faculty === faculty) && (!department || p.department === department),
+  );

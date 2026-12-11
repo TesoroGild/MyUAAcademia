@@ -12,7 +12,7 @@ const renderApp = (code) =>
         <Route path="/" element={<Link to="/admin/student/CHEW7758200122">Dossier</Link>} />
         <Route path="/admin/student/:code" element={<p>Dossier ouvert</p>} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 
 beforeEach(() => {
@@ -21,7 +21,9 @@ beforeEach(() => {
   window.goatcounter = { count: vi.fn() };
 });
 
-afterEach(() => { delete window.goatcounter; });
+afterEach(() => {
+  delete window.goatcounter;
+});
 
 describe("PageViewTracker", () => {
   it("compte chaque changement de page, avec le chemin anonymisé", () => {

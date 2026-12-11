@@ -53,13 +53,13 @@ const ProgramChoice = ({ user, refreshUser }) => {
   const navigate = useNavigate();
   const isActive = user?.phase === "active";
 
-  const [programs, setPrograms]         = useState([]);
-  const [decisions, setDecisions]       = useState({});   // { [title]: "Enrolled" | "Declined" }
-  const [confirming, setConfirming]     = useState(false);
-  const [isLoading, setIsLoading]       = useState(true);
-  const [isSaving, setIsSaving]         = useState(false);
+  const [programs, setPrograms] = useState([]);
+  const [decisions, setDecisions] = useState({}); // { [title]: "Enrolled" | "Declined" }
+  const [confirming, setConfirming] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError]               = useState(null);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -74,21 +74,23 @@ const ProgramChoice = ({ user, refreshUser }) => {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const sorted = useMemo(
     () => [...programs].sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9)),
-    [programs]
+    [programs],
   );
 
   // ── Valeurs dérivées ───────────────────────────────────────────────────────
   const accepted = sorted.filter((p) => p.status === PROGRAM_STATUS.Accepted);
   const liveCount = programs.filter((p) =>
-    [PROGRAM_STATUS.Pending, PROGRAM_STATUS.Accepted, PROGRAM_STATUS.Enrolled].includes(p.status)
+    [PROGRAM_STATUS.Pending, PROGRAM_STATUS.Accepted, PROGRAM_STATUS.Enrolled].includes(p.status),
   ).length;
   const canApply = liveCount < MAX_LIVE_APPLICATIONS;
 
-  const decided       = Object.entries(decisions);
+  const decided = Object.entries(decisions);
   const enrolledCount = decided.filter(([, s]) => s === PROGRAM_STATUS.Enrolled).length;
   const declinedCount = decided.length - enrolledCount;
 
@@ -102,17 +104,18 @@ const ProgramChoice = ({ user, refreshUser }) => {
 
   let banner = null;
   if (!isLoading) {
-    if (accepted.length > 0)               banner = isActive ? BANNERS.pendingResponse : BANNERS.choosing;
+    if (accepted.length > 0) banner = isActive ? BANNERS.pendingResponse : BANNERS.choosing;
     else if (!isActive && programs.some((p) => p.status === PROGRAM_STATUS.Pending)) banner = BANNERS.waiting;
     else if (!isActive && programs.length > 0) banner = BANNERS.refused;
-    else if (!isActive)                    banner = BANNERS.none;
+    else if (!isActive) banner = BANNERS.none;
   }
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const decide = (title, status) =>
     setDecisions((d) => {
       const next = { ...d };
-      if (next[title] === status) delete next[title];   // reclic = on annule le choix
+      if (next[title] === status)
+        delete next[title]; // reclic = on annule le choix
       else next[title] = status;
       return next;
     });
@@ -138,9 +141,9 @@ const ProgramChoice = ({ user, refreshUser }) => {
       const payload = { decisions: decided.map(([title, status]) => ({ title, status })) };
       const res = await respondToApplicationsS(payload);
       if (res.success) {
-        await refreshUser();                       // le back renvoie la phase à jour
+        await refreshUser(); // le back renvoie la phase à jour
         if (!wasActive && enrolledCount > 0) {
-          navigate("/studentspace", { replace: true });   // première inscription : on entre dans l'espace
+          navigate("/studentspace", { replace: true }); // première inscription : on entre dans l'espace
           return;
         }
         setDecisions({});
@@ -175,7 +178,6 @@ const ProgramChoice = ({ user, refreshUser }) => {
   // ── Contenu commun (avec ou sans Sidebar) ──────────────────────────────────
   const content = (
     <div className="flex flex-col gap-5">
-
       {banner && (
         <div className={`flex items-start gap-3 border rounded-xl px-5 py-4 ${banner.cls}`}>
           <banner.icon className="w-5 h-5 shrink-0 mt-0.5" />
@@ -204,17 +206,18 @@ const ProgramChoice = ({ user, refreshUser }) => {
             <HiRefresh className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
             Actualiser
           </button>
-          {!isLoading && (canApply ? (
-            <button
-              onClick={() => navigate("/applications/apply")}
-              className="flex items-center gap-1.5 bg-blue-800 hover:bg-blue-900 text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors"
-            >
-              <HiPlus className="w-3.5 h-3.5" />
-              {programs.length === 0 ? "Choisir mes programmes" : "Postuler à un programme"}
-            </button>
-          ) : (
-            <span className="text-xs text-slate-400">{MAX_LIVE_APPLICATIONS} candidatures en cours maximum</span>
-          ))}
+          {!isLoading &&
+            (canApply ? (
+              <button
+                onClick={() => navigate("/applications/apply")}
+                className="flex items-center gap-1.5 bg-blue-800 hover:bg-blue-900 text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+              >
+                <HiPlus className="w-3.5 h-3.5" />
+                {programs.length === 0 ? "Choisir mes programmes" : "Postuler à un programme"}
+              </button>
+            ) : (
+              <span className="text-xs text-slate-400">{MAX_LIVE_APPLICATIONS} candidatures en cours maximum</span>
+            ))}
         </div>
       </div>
 
@@ -228,16 +231,20 @@ const ProgramChoice = ({ user, refreshUser }) => {
         <div className="grid sm:grid-cols-2 gap-4">
           {sorted.map((p) => {
             const isAccepted = p.status === PROGRAM_STATUS.Accepted;
-            const choice     = decisions[p.title];
+            const choice = decisions[p.title];
             return (
               <div
                 key={p.title}
                 className={`border rounded-xl p-4 transition-colors ${
-                  choice === PROGRAM_STATUS.Enrolled ? "border-green-300 bg-green-50" :
-                  choice === PROGRAM_STATUS.Declined ? "border-slate-300 bg-slate-100" :
-                  isAccepted                         ? "border-blue-300 bg-blue-50/50" :
-                  p.status === PROGRAM_STATUS.Refused ? "border-slate-200 bg-slate-50" :
-                  "border-slate-200 bg-white"
+                  choice === PROGRAM_STATUS.Enrolled
+                    ? "border-green-300 bg-green-50"
+                    : choice === PROGRAM_STATUS.Declined
+                      ? "border-slate-300 bg-slate-100"
+                      : isAccepted
+                        ? "border-blue-300 bg-blue-50/50"
+                        : p.status === PROGRAM_STATUS.Refused
+                          ? "border-slate-200 bg-slate-50"
+                          : "border-slate-200 bg-white"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -247,7 +254,9 @@ const ProgramChoice = ({ user, refreshUser }) => {
                   </div>
                   <StatusBadge status={choice ?? p.status} />
                 </div>
-                <p className="text-xs text-slate-400 mt-2">{gradeLabel(p.grade)} · {p.faculty}</p>
+                <p className="text-xs text-slate-400 mt-2">
+                  {gradeLabel(p.grade)} · {p.faculty}
+                </p>
 
                 {p.status === PROGRAM_STATUS.Refused && p.refusalReason && (
                   <p className="text-xs text-red-600 mt-2">Motif : {p.refusalReason}</p>
@@ -314,8 +323,18 @@ const ProgramChoice = ({ user, refreshUser }) => {
           ) : (
             <div className="flex flex-col gap-3">
               <p className="text-sm text-slate-800">
-                {enrolledCount > 0 && <>Vous suivrez <span className="font-semibold">{enrolledCount}</span> programme{enrolledCount > 1 ? "s" : ""}. </>}
-                {declinedCount > 0 && <>Vous déclinerez <span className="font-semibold">{declinedCount}</span> admission{declinedCount > 1 ? "s" : ""}. </>}
+                {enrolledCount > 0 && (
+                  <>
+                    Vous suivrez <span className="font-semibold">{enrolledCount}</span> programme
+                    {enrolledCount > 1 ? "s" : ""}.{" "}
+                  </>
+                )}
+                {declinedCount > 0 && (
+                  <>
+                    Vous déclinerez <span className="font-semibold">{declinedCount}</span> admission
+                    {declinedCount > 1 ? "s" : ""}.{" "}
+                  </>
+                )}
                 Ces réponses sont définitives.
               </p>
               <div className="flex gap-3">
@@ -371,7 +390,9 @@ const ProgramChoice = ({ user, refreshUser }) => {
             </span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-xs text-slate-500 hidden sm:block">{user?.firstName} {user?.lastName}</span>
+            <span className="text-xs text-slate-500 hidden sm:block">
+              {user?.firstName} {user?.lastName}
+            </span>
             <button onClick={logout} className="text-xs text-slate-400 hover:text-slate-700 transition-colors">
               Se déconnecter
             </button>

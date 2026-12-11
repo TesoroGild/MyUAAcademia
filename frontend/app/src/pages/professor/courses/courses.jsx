@@ -15,7 +15,9 @@ const Breadcrumb = ({ items, onNavigate }) => (
       <span key={i} className="flex items-center gap-1.5">
         {i > 0 && <HiChevronRight className="w-3 h-3 shrink-0" />}
         {i < items.length - 1 ? (
-          <button onClick={() => onNavigate(i)} className="hover:text-blue-700 transition-colors">{item}</button>
+          <button onClick={() => onNavigate(i)} className="hover:text-blue-700 transition-colors">
+            {item}
+          </button>
         ) : (
           <span className="text-slate-700 font-medium">{item}</span>
         )}
@@ -27,57 +29,62 @@ const Breadcrumb = ({ items, onNavigate }) => (
 // ── Page principale ───────────────────────────────────────────────────────────
 const ProfessorCourses = ({ user }) => {
   // "grade" | "program" | "courses" | "students"
-  const [view, setView]                   = useState("grade");
-  const [allCourses, setAllCourses]       = useState([]);   // tous les cours assignés au prof
+  const [view, setView] = useState("grade");
+  const [allCourses, setAllCourses] = useState([]); // tous les cours assignés au prof
   const [selectedGrade, setSelectedGrade] = useState(null);
   const [selectedProgram, setSelectedProgram] = useState(null);
-  const [selectedCourse, setSelectedCourse]   = useState(null);
-  const [students, setStudents]           = useState([]);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [students, setStudents] = useState([]);
   const [searchStudent, setSearchStudent] = useState("");
-  const [isLoading, setIsLoading]         = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => { 
+  useEffect(() => {
     const loadCourses = async () => {
       setIsLoading(true);
       try {
         const res = await getProfCourseS(user.code);
         setAllCourses(res.courses);
-      } catch (e) { 
-        console.error(e); 
-      } finally { 
-        setIsLoading(false); 
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoading(false);
       }
     };
 
-    loadCourses(); 
+    loadCourses();
   }, [user]);
-
 
   const loadStudents = async (programTitle) => {
     setIsLoading(true);
     try {
-      const res  = await getStudentsInProgramS(programTitle);
-      const list = Array.isArray(res) ? res : res?.students ?? res?.data ?? [];
+      const res = await getStudentsInProgramS(programTitle);
+      const list = Array.isArray(res) ? res : (res?.students ?? res?.data ?? []);
       setStudents(list);
-    } catch (e) { console.error(e); }
-    finally { setIsLoading(false); }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Données dérivées
-  const grades   = [...new Set(allCourses.map((c) => gradeLabel(c.grade) ?? c.programGrade).filter(Boolean))];
-  const programs = [...new Set(
-    allCourses
-      .filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === selectedGrade)
-      .map((c) => c.programTitle)
-      .filter(Boolean)
-  )];
-  const courses  = allCourses.filter((c) => c.programTitle === selectedProgram);
+  const grades = [...new Set(allCourses.map((c) => gradeLabel(c.grade) ?? c.programGrade).filter(Boolean))];
+  const programs = [
+    ...new Set(
+      allCourses
+        .filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === selectedGrade)
+        .map((c) => c.programTitle)
+        .filter(Boolean),
+    ),
+  ];
+  const courses = allCourses.filter((c) => c.programTitle === selectedProgram);
 
-  const filteredStudents = students.filter((s) =>
-    !searchStudent ||
-    s.permanentCode?.toUpperCase().includes(searchStudent.toUpperCase()) ||
-    s.lastName?.toUpperCase().includes(searchStudent.toUpperCase())      ||
-    s.firstName?.toUpperCase().includes(searchStudent.toUpperCase())
+  const filteredStudents = students.filter(
+    (s) =>
+      !searchStudent ||
+      s.permanentCode?.toUpperCase().includes(searchStudent.toUpperCase()) ||
+      s.lastName?.toUpperCase().includes(searchStudent.toUpperCase()) ||
+      s.firstName?.toUpperCase().includes(searchStudent.toUpperCase()),
   );
 
   // Navigation
@@ -104,26 +111,35 @@ const ProfessorCourses = ({ user }) => {
   };
 
   const navigateBreadcrumb = (idx) => {
-    if (idx === 0) { setView("grade"); setSelectedGrade(null); setSelectedProgram(null); setSelectedCourse(null); }
-    if (idx === 1) { setView("program"); setSelectedProgram(null); setSelectedCourse(null); }
-    if (idx === 2) { setView("courses"); setSelectedCourse(null); }
+    if (idx === 0) {
+      setView("grade");
+      setSelectedGrade(null);
+      setSelectedProgram(null);
+      setSelectedCourse(null);
+    }
+    if (idx === 1) {
+      setView("program");
+      setSelectedProgram(null);
+      setSelectedCourse(null);
+    }
+    if (idx === 2) {
+      setView("courses");
+      setSelectedCourse(null);
+    }
   };
 
   const breadcrumbs = ["Mes cours"];
-  if (selectedGrade)   breadcrumbs.push(selectedGrade);
+  if (selectedGrade) breadcrumbs.push(selectedGrade);
   if (selectedProgram) breadcrumbs.push(selectedProgram);
-  if (selectedCourse)  breadcrumbs.push(selectedCourse.courseSigle);
+  if (selectedCourse) breadcrumbs.push(selectedCourse.courseSigle);
 
-  const profilePicture = user?.userRole?.toLowerCase() === "professor"
-      ? professorPicture
-      : adminPicture;
+  const profilePicture = user?.userRole?.toLowerCase() === "professor" ? professorPicture : adminPicture;
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={profilePicture} />
 
       <main className="flex-1 overflow-y-auto">
-
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
           <div className="flex items-center gap-4">
@@ -146,7 +162,6 @@ const ProfessorCourses = ({ user }) => {
         </div>
 
         <div className="p-8 max-w-5xl">
-
           {isLoading && <p className="text-sm text-slate-400">Chargement...</p>}
 
           {/* ── Vue 1 : Niveaux ── */}
@@ -160,7 +175,13 @@ const ProfessorCourses = ({ user }) => {
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {grades.map((grade) => {
-                    const count = [...new Set(allCourses.filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === grade).map((c) => c.programTitle))].length;
+                    const count = [
+                      ...new Set(
+                        allCourses
+                          .filter((c) => (gradeLabel(c.grade) ?? c.programGrade) === grade)
+                          .map((c) => c.programTitle),
+                      ),
+                    ].length;
                     return (
                       <button
                         key={grade}
@@ -171,12 +192,18 @@ const ProfessorCourses = ({ user }) => {
                           <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 group-hover:bg-blue-800 group-hover:text-white group-hover:border-blue-800 transition-colors">
                             <HiAcademicCap className="w-5 h-5" />
                           </div>
-                          <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}>
+                          <span
+                            className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${GRADE_BADGE[grade] ?? "bg-slate-100 text-slate-600 border-slate-200"}`}
+                          >
                             {grade}
                           </span>
                         </div>
-                        <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 transition-colors">{grade}</p>
-                        <p className="text-xs text-slate-400 mt-1">{count} programme{count > 1 ? "s" : ""}</p>
+                        <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 transition-colors">
+                          {grade}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {count} programme{count > 1 ? "s" : ""}
+                        </p>
                         <div className="mt-4 flex items-center gap-1 text-blue-700 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity">
                           Voir les programmes <HiChevronRight className="w-3.5 h-3.5" />
                         </div>
@@ -208,7 +235,9 @@ const ProfessorCourses = ({ user }) => {
                           <RiGraduationCapFill className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 transition-colors">{prog}</p>
+                          <p className="text-sm font-semibold text-slate-900 group-hover:text-blue-800 transition-colors">
+                            {prog}
+                          </p>
                           <p className="text-xs text-slate-400 mt-0.5">{progCourses.length} cours</p>
                         </div>
                       </div>
@@ -241,10 +270,16 @@ const ProfessorCourses = ({ user }) => {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-xs font-bold text-slate-700">{course.courseSigle}</span>
-                            <span className="text-xs text-slate-400">{course.sessionCourse} {course.yearCourse}</span>
+                            <span className="text-xs text-slate-400">
+                              {course.sessionCourse} {course.yearCourse}
+                            </span>
                           </div>
-                          <p className="text-sm font-medium text-slate-700 mt-0.5 group-hover:text-blue-800 transition-colors">{course.fullName}</p>
-                          <p className="text-xs text-slate-400 mt-1">{course.classeName} · {course.jours} · {course.startTime}–{course.endTime}</p>
+                          <p className="text-sm font-medium text-slate-700 mt-0.5 group-hover:text-blue-800 transition-colors">
+                            {course.fullName}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-1">
+                            {course.classeName} · {course.jours} · {course.startTime}–{course.endTime}
+                          </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -272,9 +307,14 @@ const ProfessorCourses = ({ user }) => {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-bold text-slate-700">{selectedCourse?.courseSigle}</span>
-                    <span className="text-xs text-slate-400">{selectedCourse?.sessionCourse} {selectedCourse?.yearCourse}</span>
+                    <span className="text-xs text-slate-400">
+                      {selectedCourse?.sessionCourse} {selectedCourse?.yearCourse}
+                    </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{selectedCourse?.classeName} · {selectedCourse?.jours} · {selectedCourse?.startTime}–{selectedCourse?.endTime}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {selectedCourse?.classeName} · {selectedCourse?.jours} · {selectedCourse?.startTime}–
+                    {selectedCourse?.endTime}
+                  </p>
                 </div>
                 <span className="text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-full shrink-0">
                   {students.length} étudiant{students.length > 1 ? "s" : ""}
@@ -292,7 +332,10 @@ const ProfessorCourses = ({ user }) => {
                   className="w-full pl-9 pr-8 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700 transition"
                 />
                 {searchStudent && (
-                  <button onClick={() => setSearchStudent("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                  <button
+                    onClick={() => setSearchStudent("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
                     <HiX className="w-4 h-4" />
                   </button>
                 )}
@@ -307,13 +350,21 @@ const ProfessorCourses = ({ user }) => {
                     <thead>
                       <tr className="border-b border-slate-100">
                         {["Code permanent", "Nom", "Prénom", "Email"].map((h) => (
-                          <th key={h} className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide">{h}</th>
+                          <th
+                            key={h}
+                            className="text-left py-3 px-5 text-xs text-slate-400 font-medium uppercase tracking-wide"
+                          >
+                            {h}
+                          </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredStudents.map((s, i) => (
-                        <tr key={s.permanentCode} className={`border-b border-slate-50 last:border-0 ${i % 2 === 1 ? "bg-slate-50/40" : ""}`}>
+                        <tr
+                          key={s.permanentCode}
+                          className={`border-b border-slate-50 last:border-0 ${i % 2 === 1 ? "bg-slate-50/40" : ""}`}
+                        >
                           <td className="py-3 px-5 font-mono text-xs font-bold text-slate-700">{s.permanentCode}</td>
                           <td className="py-3 px-5 font-medium text-slate-900">{s.lastName}</td>
                           <td className="py-3 px-5 text-slate-700">{s.firstName}</td>
@@ -326,7 +377,6 @@ const ProfessorCourses = ({ user }) => {
               )}
             </div>
           )}
-
         </div>
       </main>
     </div>

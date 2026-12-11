@@ -5,5 +5,9 @@ export const displayPhone = (raw) => (raw ? formatPhoneNumberIntl(raw) || raw : 
 
 export const toE164 = (raw, country = "CA") => {
   if (!raw) return undefined;
-  try { return parsePhoneNumber(raw, country)?.number; } catch { return undefined; }
+  try {
+    return parsePhoneNumber(raw, country)?.number;
+  } catch {
+    return undefined;
+  }
 };

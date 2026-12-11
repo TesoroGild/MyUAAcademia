@@ -11,13 +11,14 @@ import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const inputCls = "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
+const inputCls =
+  "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
 
 const Field = ({ label, error, hint, children }) => (
   <div className="flex flex-col gap-1.5">
     <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</label>
     {children}
-    {hint  && <p className="text-xs text-slate-400">{hint}</p>}
+    {hint && <p className="text-xs text-slate-400">{hint}</p>}
     {error && <p className="text-xs text-red-600">{error}</p>}
   </div>
 );
@@ -25,32 +26,38 @@ const Field = ({ label, error, hint, children }) => (
 const Alert = ({ type, message }) => {
   const s = {
     success: "bg-green-50 border-green-200 text-green-700",
-    error:   "bg-red-50 border-red-200 text-red-700",
+    error: "bg-red-50 border-red-200 text-red-700",
     warning: "bg-amber-50 border-amber-200 text-amber-700",
   }[type];
   const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
   return (
     <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />{message}
+      <Icon className="w-4 h-4 shrink-0" />
+      {message}
     </div>
   );
 };
 
 // Types de salle prédéfinis — à adapter selon ton établissement
-const TYPES = ["Amphithéâtre", "Salle de cours", "Laboratoire informatique", "Laboratoire scientifique", "Salle de séminaire", "Salle de conférence"];
+const TYPES = [
+  "Amphithéâtre",
+  "Salle de cours",
+  "Laboratoire informatique",
+  "Laboratoire scientifique",
+  "Salle de séminaire",
+  "Salle de conférence",
+];
 
 // Badge capacité
 const CapacityBadge = ({ capacity }) => {
   const n = Number(capacity);
   const cls =
-    n >= 100 ? "bg-purple-50 text-purple-700 border-purple-100" :
-    n >= 40  ? "bg-blue-50 text-blue-700 border-blue-100"       :
-               "bg-slate-100 text-slate-600 border-slate-200";
-  return (
-    <span className={`text-xs font-medium border px-2 py-0.5 rounded-full ${cls}`}>
-      {n} places
-    </span>
-  );
+    n >= 100
+      ? "bg-purple-50 text-purple-700 border-purple-100"
+      : n >= 40
+        ? "bg-blue-50 text-blue-700 border-blue-100"
+        : "bg-slate-100 text-slate-600 border-slate-200";
+  return <span className={`text-xs font-medium border px-2 py-0.5 rounded-full ${cls}`}>{n} places</span>;
 };
 
 const ROOM_SEARCH_KEYS = ["classeName", "typeOfClasse"];
@@ -58,17 +65,25 @@ const ROOM_SEARCH_KEYS = ["classeName", "typeOfClasse"];
 // ── Page principale ───────────────────────────────────────────────────────────
 const Classroom = ({ user }) => {
   const [classroomList, setClassroomList] = useState([]);
-  const [panel, setPanel]       = useState(null);   // null | "create" | "edit" | "close"
+  const [panel, setPanel] = useState(null); // null | "create" | "edit" | "close"
   const [selected, setSelected] = useState(null);
-  const [alert, setAlert]       = useState(null);
+  const [alert, setAlert] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [filterType, setFilterType] = useState("");
 
-  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors },
+  } = useForm({
     defaultValues: { classeName: "", capacity: "", typeOfClasse: "" },
   });
 
-  useEffect(() => { getClassrooms(); }, []);
+  useEffect(() => {
+    getClassrooms();
+  }, []);
 
   const showAlert = (type, message) => {
     setAlert({ type, message });
@@ -76,7 +91,11 @@ const Classroom = ({ user }) => {
   };
 
   const getClassrooms = async () => {
-    try { setClassroomList(await getClassroomsS()); } catch (e) { console.error(e); }
+    try {
+      setClassroomList(await getClassroomsS());
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const openCreate = () => {
@@ -87,8 +106,8 @@ const Classroom = ({ user }) => {
 
   const openEdit = (room) => {
     setSelected(room);
-    setValue("classeName",   room.classeName);
-    setValue("capacity",     room.capacity);
+    setValue("classeName", room.classeName);
+    setValue("capacity", room.capacity);
     setValue("typeOfClasse", room.typeOfClasse);
     setPanel("edit");
   };
@@ -98,7 +117,10 @@ const Classroom = ({ user }) => {
     setPanel("close");
   };
 
-  const closePanel = () => { setPanel(null); setSelected(null); };
+  const closePanel = () => {
+    setPanel(null);
+    setSelected(null);
+  };
 
   const onSubmit = async (data) => {
     // Doublon (création seulement)
@@ -109,11 +131,11 @@ const Classroom = ({ user }) => {
     setIsLoading(true);
     try {
       const payload = { ...data, employeeCode: user?.code };
-      const result  = await createClassroomS(payload);
+      const result = await createClassroomS(payload);
       if (result) {
-        showAlert("success", panel === "create"
-          ? `Salle "${data.classeName}" ajoutée.`
-          : `Salle "${data.classeName}" mise à jour.`
+        showAlert(
+          "success",
+          panel === "create" ? `Salle "${data.classeName}" ajoutée.` : `Salle "${data.classeName}" mise à jour.`,
         );
         await getClassrooms();
         closePanel();
@@ -130,9 +152,12 @@ const Classroom = ({ user }) => {
   // Filtre par type, puis recherche, tri et pagination
   const byType = useMemo(
     () => (filterType ? classroomList.filter((r) => r.typeOfClasse === filterType) : classroomList),
-    [classroomList, filterType]
+    [classroomList, filterType],
   );
-  const table = useTableControls(byType, { searchKeys: ROOM_SEARCH_KEYS, initialSort: { key: "classeName", dir: "asc" } });
+  const table = useTableControls(byType, {
+    searchKeys: ROOM_SEARCH_KEYS,
+    initialSort: { key: "classeName", dir: "asc" },
+  });
 
   // Stats rapides
   const totalCapacity = classroomList.reduce((acc, r) => acc + Number(r.capacity || 0), 0);
@@ -143,15 +168,17 @@ const Classroom = ({ user }) => {
       <Sidebar user={user} profilePic={adminPicture} />
 
       <main className="flex-1 flex overflow-hidden">
-
         {/* ── Colonne liste ── */}
-        <div className={`flex flex-col overflow-hidden transition-all duration-200 ${panel ? "w-1/2 border-r border-slate-200" : "w-full"}`}>
-
+        <div
+          className={`flex flex-col overflow-hidden transition-all duration-200 ${panel ? "w-1/2 border-r border-slate-200" : "w-full"}`}
+        >
           {/* Top bar */}
           <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
             <div>
               <p className="text-sm font-semibold text-slate-900">Gestion des salles</p>
-              <p className="text-xs text-slate-400">{classroomList.length} salle{classroomList.length > 1 ? "s" : ""} · {totalCapacity} places au total</p>
+              <p className="text-xs text-slate-400">
+                {classroomList.length} salle{classroomList.length > 1 ? "s" : ""} · {totalCapacity} places au total
+              </p>
             </div>
             <button
               onClick={openCreate}
@@ -162,11 +189,20 @@ const Classroom = ({ user }) => {
             </button>
           </div>
 
-          {alert && <div className="px-8 pt-4"><Alert type={alert.type} message={alert.message} /></div>}
+          {alert && (
+            <div className="px-8 pt-4">
+              <Alert type={alert.type} message={alert.message} />
+            </div>
+          )}
 
           {/* Stats + filtre */}
           <div className="px-8 pt-4 pb-2 flex flex-wrap items-center gap-4 shrink-0">
-            <SearchInput value={table.query} onChange={table.setQuery} placeholder="Rechercher une salle" className="w-64" />
+            <SearchInput
+              value={table.query}
+              onChange={table.setQuery}
+              placeholder="Rechercher une salle"
+              className="w-64"
+            />
             {/* Mini stats par type */}
             <div className="flex gap-2 flex-wrap flex-1">
               {types.map((t) => {
@@ -196,17 +232,33 @@ const Classroom = ({ user }) => {
           {/* Liste */}
           <div className="flex-1 overflow-y-auto px-8 py-2">
             {table.total === 0 ? (
-              <div className="flex items-center justify-center h-32 text-slate-400 text-sm">
-                Aucune salle trouvée.
-              </div>
+              <div className="flex items-center justify-center h-32 text-slate-400 text-sm">Aucune salle trouvée.</div>
             ) : (
               <div className="bg-white border border-slate-200 rounded-xl">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-white z-[1]">
                     <tr className="border-b border-slate-100">
-                      <SortableHeader label="Code"     sortKey="classeName"   sort={table.sort} onSort={table.toggleSort} className="px-5" />
-                      <SortableHeader label="Type"     sortKey="typeOfClasse" sort={table.sort} onSort={table.toggleSort} className="px-5" />
-                      <SortableHeader label="Capacité" sortKey="capacity"     sort={table.sort} onSort={table.toggleSort} className="px-5" />
+                      <SortableHeader
+                        label="Code"
+                        sortKey="classeName"
+                        sort={table.sort}
+                        onSort={table.toggleSort}
+                        className="px-5"
+                      />
+                      <SortableHeader
+                        label="Type"
+                        sortKey="typeOfClasse"
+                        sort={table.sort}
+                        onSort={table.toggleSort}
+                        className="px-5"
+                      />
+                      <SortableHeader
+                        label="Capacité"
+                        sortKey="capacity"
+                        sort={table.sort}
+                        onSort={table.toggleSort}
+                        className="px-5"
+                      />
                       <th className="py-3 px-5" />
                     </tr>
                   </thead>
@@ -215,18 +267,27 @@ const Classroom = ({ user }) => {
                       <tr
                         key={room.classeName}
                         className={`border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-colors ${
-                          selected?.classeName === room.classeName ? "bg-blue-50/40" : i % 2 === 1 ? "bg-slate-50/30" : ""
+                          selected?.classeName === room.classeName
+                            ? "bg-blue-50/40"
+                            : i % 2 === 1
+                              ? "bg-slate-50/30"
+                              : ""
                         }`}
                       >
                         <td className="py-3 px-5 font-mono text-xs font-bold text-slate-800">{room.classeName}</td>
                         <td className="py-3 px-5 text-slate-600">{room.typeOfClasse}</td>
-                        <td className="py-3 px-5"><CapacityBadge capacity={room.capacity} /></td>
+                        <td className="py-3 px-5">
+                          <CapacityBadge capacity={room.capacity} />
+                        </td>
                         <td className="py-3 px-5">
                           <div className="flex items-center gap-1 justify-end">
                             {/* Planning de la salle, par session */}
-                            <Link to={`/adminplanning?room=${encodeURIComponent(room.classeName)}`} title="Planning de la salle"
+                            <Link
+                              to={`/adminplanning?room=${encodeURIComponent(room.classeName)}`}
+                              title="Planning de la salle"
                               aria-label={`Planning de la salle ${room.classeName}`}
-                              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-500 text-xs font-medium transition-colors">
+                              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-500 text-xs font-medium transition-colors"
+                            >
                               <HiCalendar className="w-3.5 h-3.5" />
                               Planning
                             </Link>
@@ -250,8 +311,15 @@ const Classroom = ({ user }) => {
                     ))}
                   </tbody>
                 </table>
-                <TablePagination page={table.page} pageCount={table.pageCount} pageSize={table.pageSize} total={table.total}
-                  onPage={table.setPage} onPageSize={table.setPageSize} label="salle(s)" />
+                <TablePagination
+                  page={table.page}
+                  pageCount={table.pageCount}
+                  pageSize={table.pageSize}
+                  total={table.total}
+                  onPage={table.setPage}
+                  onPageSize={table.setPageSize}
+                  label="salle(s)"
+                />
               </div>
             )}
           </div>
@@ -263,21 +331,26 @@ const Classroom = ({ user }) => {
             <div className="h-16 border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
               <p className="text-sm font-semibold text-slate-900">
                 {panel === "create" && "Nouvelle salle"}
-                {panel === "edit"   && `Modifier — ${selected?.classeName}`}
-                {panel === "close"  && `Fermer — ${selected?.classeName}`}
+                {panel === "edit" && `Modifier — ${selected?.classeName}`}
+                {panel === "close" && `Fermer — ${selected?.classeName}`}
               </p>
-              <button onClick={closePanel} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors">
+              <button
+                onClick={closePanel}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors"
+              >
                 <HiX className="w-4 h-4" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-8 py-6">
-
               {/* ── Formulaire Créer / Modifier ── */}
               {(panel === "create" || panel === "edit") && (
                 <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-
-                  <Field label="Code de la salle" error={errors.classeName?.message} hint="ex. A-1420, PK-R610, SH-3620">
+                  <Field
+                    label="Code de la salle"
+                    error={errors.classeName?.message}
+                    hint="ex. A-1420, PK-R610, SH-3620"
+                  >
                     <input
                       type="text"
                       placeholder="ex. A-1420"
@@ -290,7 +363,11 @@ const Classroom = ({ user }) => {
                   <Field label="Type de salle" error={errors.typeOfClasse?.message}>
                     <select className={inputCls} {...register("typeOfClasse", { required: "Le type est requis." })}>
                       <option value="">Sélectionner</option>
-                      {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                      {TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
                     </select>
                   </Field>
 
@@ -315,7 +392,11 @@ const Classroom = ({ user }) => {
                     >
                       {isLoading ? "Enregistrement..." : panel === "create" ? "Ajouter la salle" : "Enregistrer"}
                     </button>
-                    <button type="button" onClick={closePanel} className="px-4 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors">
+                    <button
+                      type="button"
+                      onClick={closePanel}
+                      className="px-4 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors"
+                    >
                       Annuler
                     </button>
                   </div>
@@ -328,16 +409,22 @@ const Classroom = ({ user }) => {
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
                     <p className="text-sm font-semibold text-amber-800 mb-1">Fermer temporairement cette salle</p>
                     <p className="text-sm text-amber-700">
-                      La salle <strong>{selected.classeName}</strong> ne sera plus disponible pour la planification des séances.
-                      Cette action est réversible.
+                      La salle <strong>{selected.classeName}</strong> ne sera plus disponible pour la planification des
+                      séances. Cette action est réversible.
                     </p>
                   </div>
 
                   <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-2">
                     <p className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Détails</p>
-                    <p className="text-sm text-slate-700"><span className="text-slate-400">Code :</span> {selected.classeName}</p>
-                    <p className="text-sm text-slate-700"><span className="text-slate-400">Type :</span> {selected.typeOfClasse}</p>
-                    <p className="text-sm text-slate-700"><span className="text-slate-400">Capacité :</span> {selected.capacity} places</p>
+                    <p className="text-sm text-slate-700">
+                      <span className="text-slate-400">Code :</span> {selected.classeName}
+                    </p>
+                    <p className="text-sm text-slate-700">
+                      <span className="text-slate-400">Type :</span> {selected.typeOfClasse}
+                    </p>
+                    <p className="text-sm text-slate-700">
+                      <span className="text-slate-400">Capacité :</span> {selected.capacity} places
+                    </p>
                   </div>
 
                   <div className="flex gap-3">
@@ -351,7 +438,10 @@ const Classroom = ({ user }) => {
                     >
                       Confirmer la fermeture
                     </button>
-                    <button onClick={closePanel} className="px-4 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors">
+                    <button
+                      onClick={closePanel}
+                      className="px-4 border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg text-sm transition-colors"
+                    >
                       Annuler
                     </button>
                   </div>

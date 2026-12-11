@@ -24,12 +24,7 @@ class ErrorBoundaryClass extends Component {
 
   render() {
     if (this.state.hasError) {
-      return (
-        <this.props.fallback
-          error={this.state.error}
-          onReset={() => this.reset()}
-        />
-      );
+      return <this.props.fallback error={this.state.error} onReset={() => this.reset()} />;
     }
     return this.props.children;
   }
@@ -37,17 +32,17 @@ class ErrorBoundaryClass extends Component {
 
 // ── Fallback UI ───────────────────────────────────────────────────────────────
 const ErrorFallback = ({ error, onReset }) => {
-  const navigate   = useNavigate();
-  const userRole   = localStorage.getItem("userRole")?.toLowerCase();
+  const navigate = useNavigate();
+  const userRole = localStorage.getItem("userRole")?.toLowerCase();
 
   const ROLE_HOME = {
-    student:   "/studentspace",
+    student: "/studentspace",
     professor: "/professorspace",
-    director:  "/adminspace",
-    admin:     "/adminspace",
+    director: "/adminspace",
+    admin: "/adminspace",
   };
 
-  const homeRoute = userRole ? ROLE_HOME[userRole] ?? "/home" : "/home";
+  const homeRoute = userRole ? (ROLE_HOME[userRole] ?? "/home") : "/home";
 
   const handleGoHome = () => {
     onReset();
@@ -61,7 +56,6 @@ const ErrorFallback = ({ error, onReset }) => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4">
-
       {/* Logo */}
       <div className="mb-8">
         <img src={logo2} alt="UA Logo" className="h-10 w-auto object-contain opacity-60" />
@@ -70,8 +64,12 @@ const ErrorFallback = ({ error, onReset }) => {
       {/* Icône */}
       <div className="w-16 h-16 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center mb-5">
         <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-            d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.5}
+            d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+          />
         </svg>
       </div>
 
@@ -103,7 +101,10 @@ const ErrorFallback = ({ error, onReset }) => {
           Page précédente
         </button>
         <button
-          onClick={() => { onReset(); window.location.reload(); }}
+          onClick={() => {
+            onReset();
+            window.location.reload();
+          }}
           className="text-xs text-slate-400 hover:text-slate-600 transition-colors underline"
         >
           Recharger la page
@@ -120,7 +121,7 @@ const ErrorFallback = ({ error, onReset }) => {
 // ── Export : composant final combiné ─────────────────────────────────────────
 const ErrorBoundary = ({ children }) => {
   const location = useLocation(); // On récupère l'URL ici
-  
+
   return (
     <ErrorBoundaryClass key={location.pathname} fallback={ErrorFallback}>
       {children}

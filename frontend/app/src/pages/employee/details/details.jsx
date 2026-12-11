@@ -30,10 +30,10 @@ const EDIT_SECTIONS = [
     title: "Identité",
     hint: "Correction sur justificatif. Le code employé ne change pas ; le courriel professionnel suit le nom.",
     fields: [
-      { id: "lastName",    label: "Nom", required: true },
-      { id: "firstName",   label: "Prénom", required: true },
-      { id: "birthDay",    label: "Date de naissance", type: "date" },
-      { id: "sexe",        label: "Sexe", type: "select", options: SEXE_OPTIONS },
+      { id: "lastName", label: "Nom", required: true },
+      { id: "firstName", label: "Prénom", required: true },
+      { id: "birthDay", label: "Date de naissance", type: "date" },
+      { id: "sexe", label: "Sexe", type: "select", options: SEXE_OPTIONS },
       { id: "nationality", label: "Nationalité" },
       { id: "legalStatus", label: "Statut légal", type: "select", options: LEGAL_STATUS_OPTIONS },
     ],
@@ -41,16 +41,15 @@ const EDIT_SECTIONS = [
   {
     title: "Coordonnées",
     fields: [
-      { id: "phoneNumber",   label: "Téléphone", type: "phone" },
+      { id: "phoneNumber", label: "Téléphone", type: "phone" },
       { id: "personalEmail", label: "Courriel personnel", type: "email" },
       { id: "streetAddress", label: "Adresse" },
-      { id: "nas",           label: "NAS", type: "nas", hint: NAS_HINT },
+      { id: "nas", label: "NAS", type: "nas", hint: NAS_HINT },
     ],
   },
 ];
 
-const pictureFor = (role) =>
-  role?.toLowerCase() === "professor" ? professorPicture : adminPicture;
+const pictureFor = (role) => (role?.toLowerCase() === "professor" ? professorPicture : adminPicture);
 
 // ── Petit composant champ info ───────────────────────────────────────────────
 const InfoRow = ({ label, value }) => (
@@ -63,9 +62,9 @@ const InfoRow = ({ label, value }) => (
 // ── Badge rôle ───────────────────────────────────────────────────────────────
 const RoleBadge = ({ role }) => {
   const styles = {
-    admin:     "bg-purple-50 text-purple-700 border-purple-100",
+    admin: "bg-purple-50 text-purple-700 border-purple-100",
     professor: "bg-blue-50 text-blue-700 border-blue-100",
-    employee:  "bg-slate-100 text-slate-600 border-slate-200",
+    employee: "bg-slate-100 text-slate-600 border-slate-200",
   };
   const style = styles[role?.toLowerCase()] ?? styles.employee;
   const labels = { admin: "Administrateur", professor: "Professeur", employee: "Employé" };
@@ -78,24 +77,38 @@ const RoleBadge = ({ role }) => {
 
 // ── Page principale ──────────────────────────────────────────────────────────
 const EmployeeDetails = ({ user }) => {
-  const { usercode } = useParams();   // même nom que dans la route
+  const { usercode } = useParams(); // même nom que dans la route
   const [profile, setProfile] = useState({
-    firstName: "", lastName: "", code: "", userCode: "", department: "",
-    faculty: "", job: "", sexe: "", professionalEmail: "", personalEmail: "",
-    userRole: "", phoneNumber: "", nas: "", birthDay: "", nationality: "",
-    empStatus: "", DateOfTakingOffice: "", contracts: "",
+    firstName: "",
+    lastName: "",
+    code: "",
+    userCode: "",
+    department: "",
+    faculty: "",
+    job: "",
+    sexe: "",
+    professionalEmail: "",
+    personalEmail: "",
+    userRole: "",
+    phoneNumber: "",
+    nas: "",
+    birthDay: "",
+    nationality: "",
+    empStatus: "",
+    DateOfTakingOffice: "",
+    contracts: "",
   });
   const [openModal, setOpenModal] = useState(false);
   const [editError, setEditError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [profileModForm, setProfileModForm] = useState({});
-  const viewerRole   = user?.userRole?.toLowerCase();
-  const canSeeAll    = viewerRole === "admin" || viewerRole === "director";
-  const targetCode   = usercode ?? user?.code;
+  const viewerRole = user?.userRole?.toLowerCase();
+  const canSeeAll = viewerRole === "admin" || viewerRole === "director";
+  const targetCode = usercode ?? user?.code;
   const isOwnProfile = targetCode === user?.code;
-  const canView      = isOwnProfile || canSeeAll;
+  const canView = isOwnProfile || canSeeAll;
   // Un employé ne modifie pas sa fiche : il passe par les RH, ici l'admin (le back refuse les autres rôles)
-  const canEdit      = viewerRole === "admin";
+  const canEdit = viewerRole === "admin";
   const [assignments, setAssignments] = useState(null);
   const isAdminTarget = profile?.userRole?.toLowerCase() === "admin";
 
@@ -116,19 +129,19 @@ const EmployeeDetails = ({ user }) => {
     if (!canSeeAll || !targetCode) return;
     getAssignmentsS(targetCode).then((res) => setAssignments(res.success ? res.assignments : []));
   }, [targetCode, canSeeAll]);
-  
+
   const initUpdForm = () => {
     setProfileModForm({
-      lastName:      profile.lastName || "",
-      firstName:     profile.firstName || "",
-      birthDay:      isIsoDate(profile.birthDay) ? profile.birthDay : "",
-      sexe:          profile.sexe || "",
-      nationality:   profile.nationality || "",
-      legalStatus:   profile.userStatus || "",
-      phoneNumber:   toE164(profile.phoneNumber) ?? "",
+      lastName: profile.lastName || "",
+      firstName: profile.firstName || "",
+      birthDay: isIsoDate(profile.birthDay) ? profile.birthDay : "",
+      sexe: profile.sexe || "",
+      nationality: profile.nationality || "",
+      legalStatus: profile.userStatus || "",
+      phoneNumber: toE164(profile.phoneNumber) ?? "",
       personalEmail: profile.personalEmail || "",
       streetAddress: profile.streetAddress || "",
-      nas:           profile.nas ? String(profile.nas) : "",
+      nas: profile.nas ? String(profile.nas) : "",
     });
     setEditError(null);
     setOpenModal(true);
@@ -142,7 +155,10 @@ const EmployeeDetails = ({ user }) => {
     if (birthError !== true) return setEditError(birthError);
     setIsSaving(true);
     // updateUser ne lève pas d'exception : un échec renvoie { success: false, code, message }
-    const res = await updateUser({ code: profile.code || profile.userCode, ...buildProfilePayload(EDIT_SECTIONS, profileModForm) });
+    const res = await updateUser({
+      code: profile.code || profile.userCode,
+      ...buildProfilePayload(EDIT_SECTIONS, profileModForm),
+    });
     setIsSaving(false);
     if (res.success) {
       setOpenModal(false);
@@ -164,29 +180,40 @@ const EmployeeDetails = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
           <div className="flex items-center gap-3">
             <div>
-              <p className="text-sm font-semibold text-slate-900">{profile.firstName} {profile.lastName}</p>
+              <p className="text-sm font-semibold text-slate-900">
+                {profile.firstName} {profile.lastName}
+              </p>
               <p className="text-xs text-slate-400">{profile.code || profile.userCode}</p>
             </div>
             <RoleBadge role={profile.userRole} />
           </div>
           {canEdit ? (
-            <button onClick={initUpdForm} className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
+            <button
+              onClick={initUpdForm}
+              className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+            >
               <HiOutlinePencilAlt className="w-4 h-4" />
               Modifier le profil
             </button>
-          ) : isOwnProfile && (
-            <Link to="/resetpwd?role=employee" className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors">
-              <HiOutlineKey className="w-4 h-4" />
-              Modifier mon mot de passe
-            </Link>
+          ) : (
+            isOwnProfile && (
+              <Link
+                to="/resetpwd?role=employee"
+                className="flex items-center gap-2 border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 text-xs font-medium px-3 py-2 rounded-lg transition-colors"
+              >
+                <HiOutlineKey className="w-4 h-4" />
+                Modifier mon mot de passe
+              </Link>
+            )
           )}
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
-
           {/* ── CARTE RECTO — Identité professionnelle ── */}
           <section>
-            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Badge employé — Recto</h2>
+            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+              Badge employé — Recto
+            </h2>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-slate-800 h-2 w-full" />
               <div className="p-6 flex gap-6 items-start">
@@ -222,7 +249,9 @@ const EmployeeDetails = ({ user }) => {
 
           {/* ── CARTE VERSO — Informations personnelles ── */}
           <section>
-            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Badge employé — Verso</h2>
+            <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+              Badge employé — Verso
+            </h2>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="bg-blue-800 h-2 w-full" />
               <div className="p-6 grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-4">
@@ -247,7 +276,10 @@ const EmployeeDetails = ({ user }) => {
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-widest">Contrats</h2>
                 {!isAdminTarget && (
-                  <Link to={assignContractPath(targetCode)} className="text-xs font-medium text-blue-700 hover:text-blue-900">
+                  <Link
+                    to={assignContractPath(targetCode)}
+                    className="text-xs font-medium text-blue-700 hover:text-blue-900"
+                  >
                     + Attribuer un contrat
                   </Link>
                 )}
@@ -258,17 +290,26 @@ const EmployeeDetails = ({ user }) => {
                 ) : assignments === null ? (
                   <p className="px-6 py-4 text-sm text-slate-400">Chargement...</p>
                 ) : assignments.length === 0 ? (
-                  <p className="px-6 py-4 text-sm text-slate-400">Aucun contrat attribué : l&apos;employé n&apos;a pas accès à MyUA.</p>
+                  <p className="px-6 py-4 text-sm text-slate-400">
+                    Aucun contrat attribué : l&apos;employé n&apos;a pas accès à MyUA.
+                  </p>
                 ) : (
                   assignments.map((a) => {
                     const status = assignmentStatus(a.status);
                     return (
                       <div key={a.contractCode} className="px-6 py-3 flex items-center justify-between gap-4">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-800 truncate">{a.jobTitle} · {grantedRoleLabel(a.grantedRole)}</p>
+                          <p className="text-sm font-medium text-slate-800 truncate">
+                            {a.jobTitle} · {grantedRoleLabel(a.grantedRole)}
+                          </p>
                           <p className="text-xs text-slate-400">{periodLabel(a)}</p>
                         </div>
-                        <span title={status.hint} className={`text-xs font-medium border px-2 py-0.5 rounded-full whitespace-nowrap ${status.cls}`}>{status.label}</span>
+                        <span
+                          title={status.hint}
+                          className={`text-xs font-medium border px-2 py-0.5 rounded-full whitespace-nowrap ${status.cls}`}
+                        >
+                          {status.label}
+                        </span>
                       </div>
                     );
                   })
@@ -276,7 +317,6 @@ const EmployeeDetails = ({ user }) => {
               </div>
             </section>
           )}
-
         </div>
       </main>
 

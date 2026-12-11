@@ -17,14 +17,21 @@ vi.mock("react-router-dom", async () => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
-const app = (title, status, extra = {}) => ({ title, status, programName: `Prog ${title}`, grade: "Bachelor", faculty: "Sciences", ...extra });
+const app = (title, status, extra = {}) => ({
+  title,
+  status,
+  programName: `Prog ${title}`,
+  grade: "Bachelor",
+  faculty: "Sciences",
+  ...extra,
+});
 
 const renderPage = ({ apps = [], phase = "none", refreshUser = vi.fn().mockResolvedValue(true) } = {}) => {
   getMyApplicationsS.mockResolvedValue({ success: true, programs: apps });
   render(
     <MemoryRouter>
       <ProgramChoice user={{ firstName: "Test", lastName: "User", phase }} refreshUser={refreshUser} />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
   return { refreshUser };
 };
@@ -61,7 +68,11 @@ describe("Mes candidatures — bandeaux et bouton Postuler", () => {
 
   it("affiche l'erreur du service si le chargement échoue", async () => {
     getMyApplicationsS.mockResolvedValue({ success: false, message: "Session expirée" });
-    render(<MemoryRouter><ProgramChoice user={{ phase: "none" }} refreshUser={vi.fn()} /></MemoryRouter>);
+    render(
+      <MemoryRouter>
+        <ProgramChoice user={{ phase: "none" }} refreshUser={vi.fn()} />
+      </MemoryRouter>,
+    );
     expect(await screen.findByText("Session expirée")).toBeInTheDocument();
   });
 });

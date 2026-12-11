@@ -7,7 +7,9 @@ import { analyticsCode, loadAnalytics, trackPageView } from "../utils/analytics.
 const PageViewTracker = ({ code = analyticsCode() }) => {
   const { pathname } = useLocation();
 
-  useEffect(() => { loadAnalytics(code); }, [code]);
+  useEffect(() => {
+    loadAnalytics(code);
+  }, [code]);
 
   useEffect(() => {
     if (code) trackPageView(pathname);

@@ -2,7 +2,14 @@ import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HiOutlineCash, HiInformationCircle, HiChevronDown, HiChevronUp, HiExclamationCircle, HiCheckCircle } from "react-icons/hi";
+import {
+  HiOutlineCash,
+  HiInformationCircle,
+  HiChevronDown,
+  HiChevronUp,
+  HiExclamationCircle,
+  HiCheckCircle,
+} from "react-icons/hi";
 import { Tooltip } from "flowbite-react";
 import { getStudentBillsS } from "../../services/bill.service";
 import { getSessionCoursePriceS } from "../../services/course.service";
@@ -13,17 +20,28 @@ import { getRecentSessions, sessionLabel } from "../../utils/sessions.util";
 
 const fmt = (dateString) => {
   if (!dateString) return "—";
-  try { return format(new Date(dateString), "dd MMMM yyyy", { locale: fr }); }
-  catch { return dateString; }
+  try {
+    return format(new Date(dateString), "dd MMMM yyyy", { locale: fr });
+  } catch {
+    return dateString;
+  }
 };
 
-const fmt$ = (val) => val != null ? `${Number(val).toFixed(2)} $` : "—";
+const fmt$ = (val) => (val != null ? `${Number(val).toFixed(2)} $` : "—");
 
 const OTHER_FEES = [
-  { key: "generalExpenses",          label: "Frais généraux",                  tip: "Frais de fonctionnement généraux de l'établissement." },
-  { key: "sportsAdministrationFees", label: "Frais d'administration sportive",  tip: "Accès aux installations sportives et services associés." },
-  { key: "dentalInsurance",          label: "Assurance dentaire",               tip: "Couverture dentaire de base incluse dans les frais de session." },
-  { key: "insuranceFees",            label: "Frais d'assurance",                tip: "Assurance santé et responsabilité civile étudiante." },
+  { key: "generalExpenses", label: "Frais généraux", tip: "Frais de fonctionnement généraux de l'établissement." },
+  {
+    key: "sportsAdministrationFees",
+    label: "Frais d'administration sportive",
+    tip: "Accès aux installations sportives et services associés.",
+  },
+  {
+    key: "dentalInsurance",
+    label: "Assurance dentaire",
+    tip: "Couverture dentaire de base incluse dans les frais de session.",
+  },
+  { key: "insuranceFees", label: "Frais d'assurance", tip: "Assurance santé et responsabilité civile étudiante." },
 ];
 
 // ── Ligne de tableau ─────────────────────────────────────────────────────────
@@ -52,7 +70,6 @@ const BillDetail = ({ bill, courses, total, onPay }) => {
 
   return (
     <div className="flex flex-col gap-5 mt-5">
-
       {/* Statut paiement */}
       {isPaid ? (
         <div className="flex items-center gap-2 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm font-medium">
@@ -64,13 +81,14 @@ const BillDetail = ({ bill, courses, total, onPay }) => {
           <HiExclamationCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-semibold">Paiement dû avant le {fmt(bill.deadLine)}</p>
-            <p className="text-red-600 mt-0.5">Des frais de 52 $ seront ajoutés si le paiement est reçu après cette date.</p>
+            <p className="text-red-600 mt-0.5">
+              Des frais de 52 $ seront ajoutés si le paiement est reçu après cette date.
+            </p>
           </div>
         </div>
       )}
 
       <div className="grid md:grid-cols-2 gap-5">
-
         {/* Cours */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100">
@@ -80,7 +98,12 @@ const BillDetail = ({ bill, courses, total, onPay }) => {
           <table className="w-full">
             <tbody>
               {courses.map((c, i) => (
-                <TRow key={i} label={`${c.sigle}${c.courseName ? ` — ${c.courseName}` : ""}`} value={fmt$(c.price)} muted={i % 2 === 1} />
+                <TRow
+                  key={i}
+                  label={`${c.sigle}${c.courseName ? ` — ${c.courseName}` : ""}`}
+                  value={fmt$(c.price)}
+                  muted={i % 2 === 1}
+                />
               ))}
               <TRow label="Sous-total cours" value={fmt$(bill.amount)} bold />
             </tbody>
@@ -139,13 +162,23 @@ const Bill = ({ user }) => {
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const getCourses = useCallback(async (year, session) => {
-    try {
-      const res = await getSessionCoursePriceS({ permanentCode: user.permanentCode, yearCourse: year, sessionCourse: session });
-      // (corrige un bug : la liste était vidée juste après avoir été remplie)
-      setStudentCourses(res.success ? res.courses : []);
-    } catch (e) { console.error(e); setStudentCourses([]); }
-  }, [user])
+  const getCourses = useCallback(
+    async (year, session) => {
+      try {
+        const res = await getSessionCoursePriceS({
+          permanentCode: user.permanentCode,
+          yearCourse: year,
+          sessionCourse: session,
+        });
+        // (corrige un bug : la liste était vidée juste après avoir été remplie)
+        setStudentCourses(res.success ? res.courses : []);
+      } catch (e) {
+        console.error(e);
+        setStudentCourses([]);
+      }
+    },
+    [user],
+  );
 
   useEffect(() => {
     const getStudentBills = async () => {
@@ -154,8 +187,11 @@ const Bill = ({ user }) => {
         const bills = await getStudentBillsS(user.permanentCode);
         // Le service renvoie { success: false } en cas d'échec (au lieu d'un tableau)
         setStudentBills(Array.isArray(bills) ? bills : []);
-      } catch (e) { console.error(e); }
-      finally { setIsLoading(false); }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoading(false);
+      }
     };
 
     if (user.permanentCode?.trim()) getStudentBills();
@@ -163,24 +199,25 @@ const Bill = ({ user }) => {
 
   useEffect(() => {
     const loadSession = async (year, session) => {
-    const found = studentBills.find((b) => b.yearStudy == year && b.sessionStudy === session);
-    if (found) {
-      await getCourses(year, session);
-      setBillToDisplay(found);
-      setTotal(calcTotal(found));
-    } else {
-      setBillToDisplay(null);
-      setStudentCourses([]);
-      setTotal(0);
-    }
-  };
+      const found = studentBills.find((b) => b.yearStudy == year && b.sessionStudy === session);
+      if (found) {
+        await getCourses(year, session);
+        setBillToDisplay(found);
+        setTotal(calcTotal(found));
+      } else {
+        setBillToDisplay(null);
+        setStudentCourses([]);
+        setTotal(0);
+      }
+    };
 
-    loadSession(String(activeTab.year), activeTab.session);   // le back attend l'année en texte
+    loadSession(String(activeTab.year), activeTab.session); // le back attend l'année en texte
   }, [activeTab, getCourses, studentBills]);
 
   const handleHistoryRowClick = async (bill) => {
     if (expandedBill?.yearStudy === bill.yearStudy && expandedBill?.sessionStudy === bill.sessionStudy) {
-      setExpandedBill(null); return;
+      setExpandedBill(null);
+      return;
     }
     setExpandedBill(bill);
     await getCourses(bill.yearStudy, bill.sessionStudy);
@@ -201,7 +238,6 @@ const Bill = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
-
           {/* ── Onglets session ── */}
           <div className="bg-white border border-slate-200 rounded-xl p-6">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Sessions récentes</p>
@@ -234,7 +270,9 @@ const Bill = ({ user }) => {
                 onPay={() => navigate("/payment/courses", { state: { billToDisplay } })}
               />
             ) : (
-              <div className="mt-6 text-sm text-slate-400">Aucune facture pour la session {sessionLabel(activeTab)}.</div>
+              <div className="mt-6 text-sm text-slate-400">
+                Aucune facture pour la session {sessionLabel(activeTab)}.
+              </div>
             )}
           </div>
 
@@ -254,7 +292,8 @@ const Bill = ({ user }) => {
                   <p className="px-6 py-4 text-sm text-slate-400">Aucune facture trouvée.</p>
                 ) : (
                   studentBills.map((bill, i) => {
-                    const isOpen = expandedBill?.yearStudy === bill.yearStudy && expandedBill?.sessionStudy === bill.sessionStudy;
+                    const isOpen =
+                      expandedBill?.yearStudy === bill.yearStudy && expandedBill?.sessionStudy === bill.sessionStudy;
                     const restToPay = calcTotal(bill) - (bill.amountPaid || 0);
                     return (
                       <div key={i} className="border-b border-slate-100 last:border-0">
@@ -263,18 +302,26 @@ const Bill = ({ user }) => {
                           className="w-full flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors"
                         >
                           <div className="text-left">
-                            <p className="text-sm font-medium text-slate-900">{bill.sessionStudy} {bill.yearStudy}</p>
+                            <p className="text-sm font-medium text-slate-900">
+                              {bill.sessionStudy} {bill.yearStudy}
+                            </p>
                             <p className="text-xs text-slate-400">Émission : {fmt(bill.dateOfIssue)}</p>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className={`text-xs font-medium border px-2 py-0.5 rounded-full ${
-                              restToPay <= 0
-                                ? "bg-green-50 text-green-700 border-green-100"
-                                : "bg-amber-50 text-amber-700 border-amber-100"
-                            }`}>
+                            <span
+                              className={`text-xs font-medium border px-2 py-0.5 rounded-full ${
+                                restToPay <= 0
+                                  ? "bg-green-50 text-green-700 border-green-100"
+                                  : "bg-amber-50 text-amber-700 border-amber-100"
+                              }`}
+                            >
                               {restToPay <= 0 ? "Réglée" : `Solde : ${fmt$(restToPay)}`}
                             </span>
-                            {isOpen ? <HiChevronUp className="w-4 h-4 text-slate-400" /> : <HiChevronDown className="w-4 h-4 text-slate-400" />}
+                            {isOpen ? (
+                              <HiChevronUp className="w-4 h-4 text-slate-400" />
+                            ) : (
+                              <HiChevronDown className="w-4 h-4 text-slate-400" />
+                            )}
                           </div>
                         </button>
                         {isOpen && (

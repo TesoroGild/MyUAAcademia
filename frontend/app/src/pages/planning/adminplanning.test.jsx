@@ -11,13 +11,46 @@ vi.mock("../../services/employee.service", () => ({ getEmployeesS: vi.fn() }));
 
 // Même salle, même jour, même heure : seule la session (nom ET année) les distingue
 const COURSES = [
-  { id: 1, courseSigle: "INF-AUT26", classeName: "A-101", jours: "Jeudi", startTime: "09:00", endTime: "12:00", sessionCourse: "Automne", yearCourse: "2026", taughtBy: "P1" },
-  { id: 2, courseSigle: "INF-HIV26", classeName: "A-101", jours: "Jeudi", startTime: "09:00", endTime: "12:00", sessionCourse: "Hiver",   yearCourse: "2026", taughtBy: "P1" },
-  { id: 3, courseSigle: "INF-HIV27", classeName: "A-101", jours: "Lundi", startTime: "13:00", endTime: "16:00", sessionCourse: "Hiver",   yearCourse: "2027", taughtBy: null },
+  {
+    id: 1,
+    courseSigle: "INF-AUT26",
+    classeName: "A-101",
+    jours: "Jeudi",
+    startTime: "09:00",
+    endTime: "12:00",
+    sessionCourse: "Automne",
+    yearCourse: "2026",
+    taughtBy: "P1",
+  },
+  {
+    id: 2,
+    courseSigle: "INF-HIV26",
+    classeName: "A-101",
+    jours: "Jeudi",
+    startTime: "09:00",
+    endTime: "12:00",
+    sessionCourse: "Hiver",
+    yearCourse: "2026",
+    taughtBy: "P1",
+  },
+  {
+    id: 3,
+    courseSigle: "INF-HIV27",
+    classeName: "A-101",
+    jours: "Lundi",
+    startTime: "13:00",
+    endTime: "16:00",
+    sessionCourse: "Hiver",
+    yearCourse: "2027",
+    taughtBy: null,
+  },
 ];
 
 // Seule Date est simulée : jeudi 3 décembre 2026, en pleine session d'Automne 2026
-beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 3, 10)); });
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 3, 10));
+});
 afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   getClassesCoursesS.mockResolvedValue(COURSES);
@@ -25,7 +58,12 @@ beforeEach(() => {
   getEmployeesS.mockResolvedValue([{ code: "P1", firstName: "Marie", lastName: "Dupont", userRole: "Professor" }]);
 });
 
-const renderAt = (url) => render(<MemoryRouter initialEntries={[url]}><AdminPlanning user={{ userRole: "Admin" }} /></MemoryRouter>);
+const renderAt = (url) =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <AdminPlanning user={{ userRole: "Admin" }} />
+    </MemoryRouter>,
+  );
 
 describe("Planning du personnel — salle et session", () => {
   it("?room= ouvre directement le planning de la salle, pour la session en cours", async () => {

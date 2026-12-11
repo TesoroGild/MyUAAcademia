@@ -2,7 +2,12 @@ import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import ResetPassword from "./resetpassword";
-import { modifyPasswordS, modifyPassword1S, verifyUser1ForResetS, verifyUserForResetS } from "../../services/auth.service";
+import {
+  modifyPasswordS,
+  modifyPassword1S,
+  verifyUser1ForResetS,
+  verifyUserForResetS,
+} from "../../services/auth.service";
 
 vi.mock("../../services/auth.service", () => ({
   verifyUserForResetS: vi.fn(),
@@ -15,7 +20,7 @@ const renderReset = (user, search = "") =>
   render(
     <MemoryRouter initialEntries={[`/resetpwd${search}`]}>
       <ResetPassword user={user} />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 
 const fillNewPassword = (pwd = "Nouveau123!") => {
@@ -31,7 +36,9 @@ describe("Mot de passe — utilisateur connecté", () => {
     modifyPassword1S.mockResolvedValue({ success: true });
     renderReset({ userRole: "Student", permanentCode: "ABCD12345678", firstName: "A" });
     fillNewPassword();
-    await waitFor(() => expect(modifyPassword1S).toHaveBeenCalledWith({ userCode: "ABCD12345678", newPwd: "Nouveau123!" }));
+    await waitFor(() =>
+      expect(modifyPassword1S).toHaveBeenCalledWith({ userCode: "ABCD12345678", newPwd: "Nouveau123!" }),
+    );
     expect(modifyPasswordS).not.toHaveBeenCalled();
   });
 
@@ -39,7 +46,9 @@ describe("Mot de passe — utilisateur connecté", () => {
     modifyPasswordS.mockResolvedValue({ success: true });
     renderReset({ userRole: "Professor", userCode: "EMPL00000001", firstName: "B" });
     fillNewPassword();
-    await waitFor(() => expect(modifyPasswordS).toHaveBeenCalledWith({ userCode: "EMPL00000001", newPwd: "Nouveau123!" }));
+    await waitFor(() =>
+      expect(modifyPasswordS).toHaveBeenCalledWith({ userCode: "EMPL00000001", newPwd: "Nouveau123!" }),
+    );
   });
 
   it("admin connecté : pas de formulaire, il est renvoyé vers l'administrateur du système", () => {
@@ -80,7 +89,7 @@ describe("Mot de passe oublié — non connecté", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(6000));
     expect(screen.getByText(message)).toBeInTheDocument();
-    expect(screen.getByLabelText("Code utilisateur")).toBeInTheDocument();   // reste à l'étape 1
+    expect(screen.getByLabelText("Code utilisateur")).toBeInTheDocument(); // reste à l'étape 1
     vi.useRealTimers();
   });
 

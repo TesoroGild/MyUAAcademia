@@ -13,10 +13,20 @@ vi.mock("../../../services/course.service", () => ({
 vi.mock("../../../services/user.service", () => ({ getProgramStudentsS: vi.fn() }));
 vi.mock("../../../services/program.service", () => ({ getProgramsS: vi.fn() }));
 
-const COURSE = { id: 21, courseSigle: "INF1070", classeName: "A-101", jours: "Lundi", startTime: "09:30", endTime: "12:30" };
+const COURSE = {
+  id: 21,
+  courseSigle: "INF1070",
+  classeName: "A-101",
+  jours: "Lundi",
+  startTime: "09:30",
+  endTime: "12:30",
+};
 
 // Seule Date est simulée : nous sommes le 2 décembre 2026 (Automne 2026 en cours, Hiver 2027 ouvert)
-beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 2)); });
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 2));
+});
 afterAll(() => vi.useRealTimers());
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,7 +41,9 @@ const chooseProgram = async () => fireEvent.click(await screen.findByText("INF")
 describe("Inscription par le personnel — choix de la session", () => {
   it("ne propose aucune session terminée", () => {
     render(<CourseEnrollment user={{}} />);
-    const options = within(screen.getByLabelText("Session")).getAllByRole("option").map((o) => o.textContent);
+    const options = within(screen.getByLabelText("Session"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
     expect(options).toEqual(["Sélectionner une session", "Automne 2026", "Hiver 2027", "Été 2027", "Automne 2027"]);
   });
 
@@ -39,9 +51,13 @@ describe("Inscription par le personnel — choix de la session", () => {
     render(<CourseEnrollment user={{}} />);
     chooseSession("Hiver|2027");
     await chooseProgram();
-    await waitFor(() => expect(getProgramSessionCoursesS).toHaveBeenCalledWith({
-      programTitle: "INF", sessionCourse: "Hiver", yearCourse: "2027",
-    }));
+    await waitFor(() =>
+      expect(getProgramSessionCoursesS).toHaveBeenCalledWith({
+        programTitle: "INF",
+        sessionCourse: "Hiver",
+        yearCourse: "2027",
+      }),
+    );
     expect(await screen.findByText("INF1070")).toBeInTheDocument();
   });
 
@@ -54,7 +70,12 @@ describe("Inscription par le personnel — choix de la session", () => {
   });
 
   it("affiche le message du back si la liste des séances ne se charge pas", async () => {
-    getProgramSessionCoursesS.mockResolvedValue({ success: false, status: 400, code: "UNKNOWN_SESSION", message: "Session inconnue : Printemps 2027." });
+    getProgramSessionCoursesS.mockResolvedValue({
+      success: false,
+      status: 400,
+      code: "UNKNOWN_SESSION",
+      message: "Session inconnue : Printemps 2027.",
+    });
     render(<CourseEnrollment user={{}} />);
     chooseSession("Hiver|2027");
     await chooseProgram();
@@ -75,9 +96,13 @@ describe("Inscription par le personnel — envoi", () => {
   it("envoie les séances dans cCourseIdsToAdd et confirme", async () => {
     enrollStudentsInCoursesS.mockResolvedValue({ success: true });
     await selectAndSubmit();
-    await waitFor(() => expect(enrollStudentsInCoursesS).toHaveBeenCalledWith({
-      cCourseIdsToAdd: [21], permanentCodes: ["CHEW7758200122"], programTitle: "INF",
-    }));
+    await waitFor(() =>
+      expect(enrollStudentsInCoursesS).toHaveBeenCalledWith({
+        cCourseIdsToAdd: [21],
+        permanentCodes: ["CHEW7758200122"],
+        programTitle: "INF",
+      }),
+    );
     expect(await screen.findByText("1 étudiant(s) inscrit(s) à 1 cours.")).toBeInTheDocument();
   });
 
