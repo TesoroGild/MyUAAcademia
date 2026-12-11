@@ -1,0 +1,7 @@
+{
+  "frontend/app/**/*.{js,jsx,cjs,mjs}": [
+    "npm --prefix frontend/app exec -- prettier --ignore-path frontend/app/.prettierignore --write",
+    "npm --prefix frontend/app exec -- eslint --max-warnings 0"
+  ],
+  "frontend/app/**/*.{css,json,html}": "npm --prefix frontend/app exec -- prettier --ignore-path frontend/app/.prettierignore --write"
+}
