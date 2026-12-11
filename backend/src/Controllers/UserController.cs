@@ -339,6 +339,9 @@ namespace MyUAAcademiaB.Controllers
             if (!this.IsOwnerOrStaff(eltToUpdate.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez modifier que vos propres données.");
 
+            if (this.IsDemo() && !_userInterface.AreDemoStudents([eltToUpdate.PermanentCode]))
+                return this.DemoScopeForbidden();
+
             if (!_userInterface.StudentExists(eltToUpdate.PermanentCode))
             {
                 ModelState.AddModelError("", "L'étudiant n'existe pas.");

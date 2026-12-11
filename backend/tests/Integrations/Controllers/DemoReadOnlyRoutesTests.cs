@@ -21,6 +21,7 @@ namespace integrations.Controllers
             { "POST", "/api/ClasseCourse/classe-course" },
             { "POST", "/api/ClasseCourse/copy-session" },
             { "PUT", "/api/ClasseCourse/assign-prof-course" },
+            { "PUT", "/api/ClasseCourse/add-remove-student" },   // réécrit toute la séance
             { "POST", "/api/Contract" },
             { "POST", "/api/Course/courses" },
             { "POST", "/api/Program/program" },

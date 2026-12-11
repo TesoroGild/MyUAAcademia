@@ -183,6 +183,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
+        [Authorize(Policy = "NotDemo")]   // malgré son nom, réécrit toute la séance : c'est du catalogue
         public IActionResult UpdateACourse([FromBody] ClasseCourseDto classesCourses)
         {
             if (classesCourses == null) return BadRequest(ModelState);

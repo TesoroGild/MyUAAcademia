@@ -11,8 +11,9 @@ namespace MyUAAcademiaB.Controllers
     [Route("api/[controller]")]
     [ApiController]
     public class UserCourseController(IClasseCourseInterface classeCourseInterface, IUserCourseInterface userCourseInterface,
-        ICourseInterface courseInterface, IUserCourseService userCourseService) : ControllerBase
+        ICourseInterface courseInterface, IUserCourseService userCourseService, IUserInterface userInterface) : ControllerBase
     {
+        private readonly IUserInterface _userInterface = userInterface;
         private readonly IClasseCourseInterface _classeCourseInterface = classeCourseInterface;
         private readonly IUserCourseInterface _userCourseInterface = userCourseInterface;
         private readonly ICourseInterface _courseInterface = courseInterface;
@@ -32,6 +33,9 @@ namespace MyUAAcademiaB.Controllers
 
             if (userCourseToCreate.PermanentCodes.Any(code => !this.IsOwnerOrStaff(code)))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez inscrire que vous-même.");
+
+            if (this.IsDemo() && !_userInterface.AreDemoStudents(userCourseToCreate.PermanentCodes))
+                return this.DemoScopeForbidden();
 
             var isStaff = User.IsStaff();
             var actor = new RegistrationActor(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", isStaff);
