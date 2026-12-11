@@ -83,7 +83,7 @@ const PaymentCourse = ({ user }) => {
       } else {
         showError(response.message);
       }
-    } catch (error) {
+    } catch {
       setWarnToast(true);
       setTimeout(() => setWarnToast(false), 5000);
       setLoading(false);
