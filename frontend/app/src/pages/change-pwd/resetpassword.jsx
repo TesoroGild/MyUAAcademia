@@ -27,6 +27,10 @@ const AlertBox = ({ type, message }) => {
 };
 
 // ── Page principale ───────────────────────────────────────────────────────────
+// Même texte que le 403 du back, pour un admin connecté qui ouvrirait /resetpwd à la main
+const ADMIN_PASSWORD_MESSAGE =
+  "Le mot de passe d'un compte admin ne se réinitialise pas par « Mot de passe oublié ». Contactez l'administrateur du système.";
+
 const ResetPassword = ({user}) => {
   const navigate = useNavigate();
   const isConnected = !!user;
@@ -157,7 +161,25 @@ const ResetPassword = ({user}) => {
       </div>
     );
   }
-  
+
+  // Compte admin institutionnel : son mot de passe se change par la configuration du serveur.
+  // Le back refuse la route (403 FORBIDDEN_ROLE) : inutile de montrer un formulaire voué à l'échec.
+  if (isConnected && user.userRole?.toLowerCase() === "admin") {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8 w-full max-w-md flex flex-col gap-4">
+          <p className="text-sm font-semibold text-slate-900">Changer mon mot de passe</p>
+          <AlertBox type="warning" message={ADMIN_PASSWORD_MESSAGE} />
+          <button onClick={() => navigate(-1)}
+            className="self-start flex items-center gap-1.5 text-xs text-slate-400 hover:text-blue-700 transition-colors">
+            <HiArrowLeft className="w-3.5 h-3.5"/>
+            Retour
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-8 w-full max-w-md">

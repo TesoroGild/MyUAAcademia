@@ -37,6 +37,13 @@ describe("Profil employé — qui peut modifier", () => {
     expect(await screen.findByText("Modifier le profil")).toBeInTheDocument();
   });
 
+  it("l'admin sur sa propre fiche ne voit pas « Modifier mon mot de passe »", async () => {
+    getEmployeeS.mockResolvedValue({ ...PROF, code: ADMIN.code, userRole: "Admin" });
+    renderAs(ADMIN, ADMIN.code);
+    expect(await screen.findByText("Modifier le profil")).toBeInTheDocument();
+    expect(screen.queryByText("Modifier mon mot de passe")).not.toBeInTheDocument();
+  });
+
   it("l'employé sur son propre profil ne peut pas le modifier, mais peut changer son mot de passe", async () => {
     renderAs({ code: PROF.code, userRole: "Professor" });
     expect(await screen.findByText("Modifier mon mot de passe")).toHaveAttribute("href", "/resetpwd?role=employee");

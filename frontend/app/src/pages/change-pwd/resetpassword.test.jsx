@@ -37,9 +37,15 @@ describe("Mot de passe — utilisateur connecté", () => {
 
   it("employé : prend son code employé et la route employé", async () => {
     modifyPasswordS.mockResolvedValue({ success: true });
-    renderReset({ userRole: "Admin", userCode: "EMPL00000001", firstName: "B" });
+    renderReset({ userRole: "Professor", userCode: "EMPL00000001", firstName: "B" });
     fillNewPassword();
     await waitFor(() => expect(modifyPasswordS).toHaveBeenCalledWith({ userCode: "EMPL00000001", newPwd: "Nouveau123!" }));
+  });
+
+  it("admin connecté : pas de formulaire, il est renvoyé vers l'administrateur du système", () => {
+    renderReset({ userRole: "Admin", userCode: "emp1", firstName: "Emma" });
+    expect(screen.getByText(/Contactez l'administrateur du système/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nouveau mot de passe")).not.toBeInTheDocument();
   });
 
   it("refuse un mot de passe de moins de 10 caractères", () => {
