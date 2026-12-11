@@ -428,6 +428,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult DeleteStudentTest(string permanentCode)
         {
             if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);

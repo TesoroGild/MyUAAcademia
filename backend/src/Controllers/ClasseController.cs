@@ -26,6 +26,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(200, Type = typeof(Classes))]
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult CreateClass([FromBody] ClasseDto classeTocreate)
         {
             if (classeTocreate == null) return BadRequest(ModelState);
@@ -164,6 +165,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
+        [Authorize(Policy = "NotDemo")]
         public IActionResult UpdateClasse([FromBody] ClasseDto classeToUpdate, string newClasseName)
         {
             if (classeToUpdate == null) return BadRequest(ModelState);
