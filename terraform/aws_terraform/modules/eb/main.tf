@@ -92,6 +92,14 @@ resource "aws_elastic_beanstalk_environment" "this" {
     value     = var.security_group_id
   }
 
+  # Sans cette option, EB attache aussi son groupe de sécurité par défaut, qui ouvre les ports 80 et 22
+  # à tout Internet : notre groupe (port 80 réservé à CloudFront, SSH depuis notre IP) serait contourné.
+  setting {
+    namespace = "aws:autoscaling:launchconfiguration"
+    name      = "DisableDefaultEC2SecurityGroup"
+    value     = "true"
+  }
+
   setting {
     namespace = "aws:autoscaling:launchconfiguration"
     name      = "IamInstanceProfile"

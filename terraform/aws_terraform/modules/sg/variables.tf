@@ -15,6 +15,7 @@ variable "ingress_rules" {
     protocol                 = string
     cidr_blocks              = optional(list(string), [])
     source_security_group_id = optional(string, null)
+    prefix_list_ids          = optional(list(string), [])
   }))
   default = []
 }
