@@ -159,6 +159,7 @@ dotnet test        # back
 - Connexion démo sans aucun identifiant côté front.
 - Limitation du nombre de requêtes par IP sur la connexion, la démo et l'inscription.
 - Saisie internationale du téléphone, stocké au format E.164.
+- Statistiques de visite sans cookie (GoatCounter), sans identifiant dans les chemins de page.
 
 ## ⚙️ Démarrage local
 

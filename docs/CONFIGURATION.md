@@ -7,7 +7,10 @@ Sensitive values are never committed. Locally, they go into a `.env` file at the
 | Variable | Description |
 |---|---|
 | `VITE_API_URL` | API base URL, for example `http://localhost:5000/api` |
-| `VITE_PORT` | Development server port, for example `8080` |
+| `VITE_PORT` | Development server port, for example `8080` (defaults to `5173`) |
+| `VITE_GOATCOUNTER_CODE` | GoatCounter site code for cookieless visit statistics, for example `myua-demo`. Production builds only; when unset, nothing is loaded. Use one code per deployment (Vercel, AWS) so their numbers stay apart. |
+
+Visit statistics never contain personal data: the query string is dropped and any path segment that looks like an identifier (permanent code, employee code, course code) is sent as `:id`.
 
 ## Backend (`appsettings.json` or environment variables)
 
@@ -25,6 +28,22 @@ Sensitive values are never committed. Locally, they go into a `.env` file at the
 | `AWS_SECRETS_ENABLED` | `true` to load application secrets from AWS Secrets Manager at startup |
 | `Demo:Enabled` | Turns demo login on or off |
 | `Demo:Accounts` | Demo account credentials per role (secrets only) |
+
+### Administrator password (`AdminPassword`)
+
+The institutional administrator account cannot use "Forgot password" (the route answers `403 FORBIDDEN_ROLE`). Its password is set from configuration instead.
+
+| Variable | Example | Purpose |
+|---|---|---|
+| `AdminPassword__Code` | `emp1` | Code of the real administrator account to update |
+| `AdminPassword__NewPassword` | (secret) | New password; it must meet the password policy |
+
+- **When it is read**: when the API starts, after the migrations.
+- **What the API does**: it hashes the password with the account code, as a reset does, then writes a log line, never the password itself.
+- **What is refused, with no change**: an account that is not an administrator, a demo account, a weak password, a missing code. A warning appears in the logs.
+- **Procedure**: set both variables, restart the service, check the "password of … updated" line in the logs, then **remove `AdminPassword__NewPassword`**. While it stays set, the password is applied again at every start.
+
+The double underscore `__` is ASP.NET Core's section separator: it maps to `AdminPassword:Code` in `appsettings.json`. Never put the password in that file: the repository is public.
 
 ### Academic sessions (`Sessions`)
 

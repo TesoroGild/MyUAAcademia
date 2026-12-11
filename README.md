@@ -159,6 +159,7 @@ dotnet test        # back
 - Demo login without any credentials on the front end.
 - IP-based rate limiting on login, demo and sign-up.
 - International phone input, stored as E.164.
+- Cookieless visit statistics (GoatCounter), with identifiers removed from page paths.
 
 ## ⚙️ Running locally
 
