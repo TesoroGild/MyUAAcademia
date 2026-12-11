@@ -1,0 +1,5 @@
+# Commits de mise en forme seule, ignorés par git blame (GitHub lit ce fichier automatiquement).
+# En local : git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(web): format the codebase with prettier
+8d2ef1a4de55f469a7a2792103da57e7ac5a340e
