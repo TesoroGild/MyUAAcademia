@@ -13,6 +13,15 @@ module "network" {
 
 # SG
 ## EC2/EB
+
+# Adresses des serveurs CloudFront qui contactent les origines (liste gérée et tenue à jour par AWS).
+# Le port 80 de l'instance n'accepte qu'elles : l'API n'est joignable qu'à travers notre distribution,
+# en HTTPS côté visiteur, avec ses en-têtes de sécurité, et l'IP lue dans X-Forwarded-For
+# (ForwardedHeaders__ForwardLimit = 2) ne peut pas être choisie par le client.
+data "aws_ec2_managed_prefix_list" "cloudfront_origin_facing" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
 module "full_prod_ec2eb_sg" {
   source = "./modules/sg"
   name   = "${local.name_prefix}-back-e2-sg"
@@ -27,11 +36,11 @@ module "full_prod_ec2eb_sg" {
       cidr_blocks = [var.my_ip]
     },
     {
-      description = "HTTP from CloudFront"
-      from_port   = 80
-      to_port     = 80
-      protocol    = "tcp"
-      cidr_blocks = ["0.0.0.0/0"]
+      description     = "HTTP from CloudFront only"
+      from_port       = 80
+      to_port         = 80
+      protocol        = "tcp"
+      prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront_origin_facing.id]
     }
   ]
 
