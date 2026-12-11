@@ -297,17 +297,40 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 // ══════════════════════════════════════════
+// HSTS d'un an : la version Vercel appelle l'API Render sans CloudFront, c'est donc à l'API de l'envoyer
+builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
+
 var app = builder.Build(); // séparation config / pipeline
 // ══════════════════════════════════════════
 
 // Force .NET to use the forwarded headers (X-Forwarded-For, X-Forwarded-Proto) when behind a reverse proxy
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+// Par défaut, ASP.NET ne croit que le proxy 127.0.0.1 : derrière Render ou Elastic Beanstalk, l'IP lue était
+// celle du proxy (limitation partagée par tous les visiteurs) et la requête paraissait en HTTP (pas de HSTS).
+// Sans risque d'usurpation : avec ForwardLimit = 1, seule la dernière IP, ajoutée par le proxy, est retenue.
+var forwardedHeaders = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedHeaders.KnownNetworks.Clear();
+forwardedHeaders.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaders);
+
+// nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return Task.CompletedTask;
+    });
+    await next();
 });
 
 // 12. Error handling
 app.UseExceptionHandler();
+
+// HSTS hors développement (envoyé seulement sur HTTPS, d'où l'importance de X-Forwarded-Proto ci-dessus)
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 
 // 13. Swagger UI
 app.UseSwagger();
