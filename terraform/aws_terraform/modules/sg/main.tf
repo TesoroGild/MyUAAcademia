@@ -13,6 +13,7 @@ resource "aws_security_group" "this" {
       protocol        = ingress.value.protocol
       cidr_blocks     = length(ingress.value.cidr_blocks) > 0 ? ingress.value.cidr_blocks : null
       security_groups = ingress.value.source_security_group_id != null ? [ingress.value.source_security_group_id] : null
+      prefix_list_ids = length(ingress.value.prefix_list_ids) > 0 ? ingress.value.prefix_list_ids : null
     }
   }
 
