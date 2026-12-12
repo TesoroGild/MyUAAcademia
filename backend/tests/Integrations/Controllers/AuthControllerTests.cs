@@ -385,7 +385,7 @@ namespace integrations.Controllers
             var cookie = CookieOf(response, "RESET_TOKEN");
             cookie.Should().NotBeNull();
             cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure")
-                .And.Contain("samesite=none").And.Contain("path=/api/auth/reset");
+                .And.Contain("samesite=lax").And.Contain("path=/api/auth/reset");
 
             // le jeton désigne bien le compte et son rôle
             var token = cookie.Split(';')[0]["RESET_TOKEN=".Length..];
@@ -686,6 +686,18 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             SessionCookie(response).Should().NotBeNull();
+        }
+
+        // Le front appelle l'API par son propre domaine (relais Vercel, CloudFront) : le cookie de session ne sort jamais du site
+        [Fact]
+        public async Task DemoLogin_SessionCookie_IsHttpOnlySecureAndSameSiteLax()
+        {
+            _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-ADM-001")).Returns(DemoEmployee("DEMO-ADM-001", UserRole.Admin));
+
+            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "Admin" });
+
+            SessionCookie(response)!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure")
+                .And.Contain("samesite=lax").And.Contain("path=/");
         }
 
         [Fact]
