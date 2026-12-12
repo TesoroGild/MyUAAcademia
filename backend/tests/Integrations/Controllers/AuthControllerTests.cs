@@ -138,7 +138,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             var cookie = SessionCookie(response);
             cookie.Should().NotBeNull();
-            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=none");
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax");
 
             // le jeton doit porter isDemo, sinon la policy NotDemo ne protège plus rien
             var token = cookie.Split(';')[0]["SESSION_ID=".Length..];
@@ -560,7 +560,7 @@ namespace integrations.Controllers
         private static void ShouldBeASecureSessionCookie(string? cookie, string expectedRole)
         {
             cookie.Should().NotBeNull();
-            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=none").And.Contain("path=/");
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax").And.Contain("path=/");
             var token = cookie.Split(';')[0]["SESSION_ID=".Length..];
             new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
                 .Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == expectedRole);
@@ -686,18 +686,6 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             SessionCookie(response).Should().NotBeNull();
-        }
-
-        // Le front appelle l'API par son propre domaine (relais Vercel, CloudFront) : le cookie de session ne sort jamais du site
-        [Fact]
-        public async Task DemoLogin_SessionCookie_IsHttpOnlySecureAndSameSiteLax()
-        {
-            _employeeInterfaceMock.Setup(x => x.GetEmployee("DEMO-ADM-001")).Returns(DemoEmployee("DEMO-ADM-001", UserRole.Admin));
-
-            var response = await CreateClient().PostAsJsonAsync(DemoLoginUrl, new { role = "Admin" });
-
-            SessionCookie(response)!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure")
-                .And.Contain("samesite=lax").And.Contain("path=/");
         }
 
         [Fact]
