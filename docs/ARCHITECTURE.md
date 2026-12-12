@@ -76,8 +76,11 @@ This deployment fits in the 12-month AWS free tier. When it ends, the infrastruc
 
 ```mermaid
 flowchart LR
-  V[Visitor] --> VE["Vercel (front)"] --> RE["Render (Docker API)"] --> NE[("Neon PostgreSQL")]
+  V[Visitor] --> VE["Vercel (front)"]
+  VE -->|"/api/* relayed<br/>+ X-Origin-Verify"| RE["Render (Docker API)"] --> NE[("Neon PostgreSQL")]
 ```
+
+Vercel relays `/api/*` to Render (`frontend/app/vercel.json`), so the browser only ever talks to the Vercel domain, as it only talks to CloudFront on AWS. Vercel adds a secret `X-Origin-Verify` header that Render checks, so the API refuses requests that bypass Vercel. Responses are never cached on the way (`no-store` from the API, `x-vercel-enable-rewrite-caching: 0`).
 
 The Render backend sleeps when idle, hence a cold start of about 60 seconds on first access.
 
@@ -86,7 +89,7 @@ The Render backend sleeps when idle, hence a cold start of about 60 seconds on f
 The session is a JWT stored in an HttpOnly cookie, invisible to the front end's JavaScript.
 
 - **On AWS**, front end and API go through the same CloudFront distribution: same origin, so the cookie is sent naturally.
-- **On Vercel + Render**, front end and API are on two different domains: the cookie must be sent cross-site, which requires `SameSite=None; Secure`, so HTTPS end to end.
+- **On Vercel + Render**, Vercel relays `/api/*` to Render: same origin as well. At first the front end called Render directly, so the session cookie was a third-party cookie: Safari, Brave and Chrome's private windows refused it, and logins failed there. Relaying the API made it a first-party cookie everywhere.
 
 ## Application
 
