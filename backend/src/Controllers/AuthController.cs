@@ -49,7 +49,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = SameSiteMode.Lax,
                 Expires = DateTimeOffset.UtcNow.AddHours(2),
                 Path = "/"
             });
@@ -59,7 +59,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = SameSiteMode.Lax,
                 Path = "/"
             });
 
@@ -68,7 +68,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = SameSiteMode.Lax,
                 Path = "/api/Auth/reset"   // le même chemin que celui où le cookie est posé
             });
 
@@ -230,7 +230,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = SameSiteMode.Lax,
                 Path = "/",
                 Expires = DateTime.UtcNow.AddDays(-1)
             });
@@ -329,7 +329,7 @@ namespace MyUAAcademiaB.Controllers
             {
                 HttpOnly = true,
                 Secure = true,
-                SameSite = SameSiteMode.None,
+                SameSite = SameSiteMode.Lax,
                 Expires = DateTimeOffset.UtcNow.AddMinutes(10),
                 Path = "/api/Auth/reset"
             });
