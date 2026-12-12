@@ -1,0 +1,7 @@
+backend
+terraform
+docs
+.vs
+.vscode
+.husky
+**/node_modules
