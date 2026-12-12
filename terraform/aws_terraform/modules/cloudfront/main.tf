@@ -33,7 +33,7 @@ resource "aws_cloudfront_response_headers_policy" "front_security" {
 
   security_headers_config {
     content_security_policy {
-      content_security_policy = "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://flowbite.s3.amazonaws.com https://purecatamphetamine.github.io; font-src 'self' data:; connect-src 'self' https://*.goatcounter.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      content_security_policy = "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://flowbite.s3.amazonaws.com https://purecatamphetamine.github.io; font-src 'self' data:; connect-src 'self' https://*.goatcounter.com; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       override                = true
     }
 
