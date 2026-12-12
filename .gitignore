@@ -24,3 +24,4 @@ terraform/**/*.tfvars
 backend/src/Uploads/
 
 node_modules/
+.vercel

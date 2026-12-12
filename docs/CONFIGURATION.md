@@ -6,7 +6,7 @@ Sensitive values are never committed. Locally, they go into a `.env` file at the
 
 | Variable | Description |
 |---|---|
-| `VITE_API_URL` | API base URL, for example `http://localhost:5000/api` |
+| `VITE_API_URL` | API base URL, for example `http://localhost:5000/api` locally. On Vercel and AWS it is `/api`: the API is served from the same origin as the front end (Vercel relays `/api/*` to Render, CloudFront to Elastic Beanstalk). |
 | `VITE_PORT` | Development server port, for example `8080` (defaults to `5173`) |
 | `VITE_GOATCOUNTER_CODE` | GoatCounter site code for cookieless visit statistics, for example `myua-demo`. Production builds only; when unset, nothing is loaded. Use one code per deployment (Vercel, AWS) so their numbers stay apart. |
 
@@ -27,7 +27,7 @@ Visit statistics never contain personal data: the query string is dropped and an
 | `ResetIssuer` | Password reset issuer |
 | `AWS_SECRETS_ENABLED` | `true` to load application secrets from AWS Secrets Manager at startup |
 | `ForwardedHeaders__ForwardLimit` | Number of proxies in front of the API, used to read the visitor's real IP from `X-Forwarded-For` (rate limiting). `1` by default (Render), `2` on AWS (CloudFront, then the Elastic Beanstalk nginx). Too low shares the limit between visitors; too high lets a visitor choose their own IP. |
-| `Demo:Enabled` | Turns demo login on or off |
+| `Demo:Enabled` | Turns demo login on or off (`false` in `appsettings.json`; set `Demo__Enabled=true` on Render and Elastic Beanstalk) |
 | `Demo:Accounts` | Demo account credentials per role (secrets only) |
 
 ### Administrator password (`AdminPassword`)
@@ -57,6 +57,14 @@ Non-sensitive, set in `appsettings.json`. Changing them moves every session date
 | `Sessions:ModificationDeadlineDays` | `14` | Days after the start during which courses can be added or dropped freely |
 | `Sessions:WithdrawalDeadlineRatio` | `0.6` | Share of the session after which a course can no longer be withdrawn |
 | `Sessions:Definitions` | Winter, Summer, Fall | Name, start and end (month and day) of each session |
+
+## Vercel
+
+| Variable | Environments | Description |
+|---|---|---|
+| `VITE_API_URL` | Production, Preview | `/api` (read at build time) |
+| `VITE_GOATCOUNTER_CODE` | Production | GoatCounter site code |
+| `ORIGIN_VERIFY_SECRET` | Production, Preview | Random value (`openssl rand -hex 32`). `vercel.json` sends it to Render in `X-Origin-Verify` on every `/api/*` request; Render's `OriginVerify__Secret` must hold the same value. Read at request time: a change needs a redeploy, not a rebuild of the code. |
 
 ## AWS
 

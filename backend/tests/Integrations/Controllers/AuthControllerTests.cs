@@ -138,7 +138,7 @@ namespace integrations.Controllers
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             var cookie = SessionCookie(response);
             cookie.Should().NotBeNull();
-            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=none");
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax");
 
             // le jeton doit porter isDemo, sinon la policy NotDemo ne protège plus rien
             var token = cookie.Split(';')[0]["SESSION_ID=".Length..];
@@ -385,7 +385,7 @@ namespace integrations.Controllers
             var cookie = CookieOf(response, "RESET_TOKEN");
             cookie.Should().NotBeNull();
             cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure")
-                .And.Contain("samesite=none").And.Contain("path=/api/auth/reset");
+                .And.Contain("samesite=lax").And.Contain("path=/api/auth/reset");
 
             // le jeton désigne bien le compte et son rôle
             var token = cookie.Split(';')[0]["RESET_TOKEN=".Length..];
@@ -560,7 +560,7 @@ namespace integrations.Controllers
         private static void ShouldBeASecureSessionCookie(string? cookie, string expectedRole)
         {
             cookie.Should().NotBeNull();
-            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=none").And.Contain("path=/");
+            cookie!.ToLowerInvariant().Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax").And.Contain("path=/");
             var token = cookie.Split(';')[0]["SESSION_ID=".Length..];
             new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
                 .Should().Contain(c => c.Type == ClaimTypes.Role && c.Value == expectedRole);

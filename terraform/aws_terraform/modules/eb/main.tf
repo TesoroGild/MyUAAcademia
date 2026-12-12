@@ -156,6 +156,13 @@ resource "aws_elastic_beanstalk_environment" "this" {
     value     = "2"
   }
 
+  # Connexion démo : désactivée par défaut dans appsettings.json, activée ici pour la démo AWS
+  setting {
+    namespace = "aws:elasticbeanstalk:application:environment"
+    name      = "Demo__Enabled"
+    value     = "true"
+  }
+
   # Vérification de l'en-tête d'origine : présente seulement quand enforce_origin_verify = true
   dynamic "setting" {
     # for_each sur un booléen : Terraform refuse une valeur sensible comme for_each
