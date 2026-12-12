@@ -27,6 +27,7 @@ Visit statistics never contain personal data: the query string is dropped and an
 | `ResetIssuer` | Password reset issuer |
 | `AWS_SECRETS_ENABLED` | `true` to load application secrets from AWS Secrets Manager at startup |
 | `ForwardedHeaders__ForwardLimit` | Number of proxies in front of the API, used to read the visitor's real IP from `X-Forwarded-For` (rate limiting). `1` by default (Render), `2` on AWS (CloudFront, then the Elastic Beanstalk nginx). Too low shares the limit between visitors; too high lets a visitor choose their own IP. |
+| `ClientIp__Header` | Name of the header that carries the visitor's IP, set by the Vercel relay (`X-MyUA-Client-IP`). Behind Vercel, `X-Forwarded-For` cannot identify the visitor. Ignored unless `OriginVerify__Secret` is set, since only a verified origin guarantees Vercel wrote the value. Leave unset on AWS. |
 | `Demo:Enabled` | Turns demo login on or off (`false` in `appsettings.json`; set `Demo__Enabled=true` on Render and Elastic Beanstalk) |
 | `Demo:Accounts` | Demo account credentials per role (secrets only) |
 

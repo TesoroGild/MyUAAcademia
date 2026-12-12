@@ -65,5 +65,52 @@ namespace units.Helper
 
             ProxyHeaders.Options(config).ForwardLimit.Should().Be(expected);
         }
+
+        // Relais Vercel : l'IP du visiteur arrive dans un en-tête posé par Vercel
+        private const string VercelHeader = "X-MyUA-Client-IP";
+
+        private static HttpContext Request(string? headerValue)
+        {
+            var ctx = new DefaultHttpContext();
+            ctx.Connection.RemoteIpAddress = IPAddress.Parse("10.193.32.5");   // proxy interne de Render
+            if (headerValue != null) ctx.Request.Headers[VercelHeader] = headerValue;
+            return ctx;
+        }
+
+        [Fact]
+        public void ClientIp_ReadsTheVisitorFromTheTrustedHeader()
+        {
+            ProxyHeaders.ClientIp(Request(Client), VercelHeader).Should().Be(Client);
+        }
+
+        [Theory]
+        [InlineData(null)]                         // en-tête absent
+        [InlineData("pas-une-ip")]
+        [InlineData("203.0.113.7, 198.51.100.7")]  // plusieurs valeurs : refusé
+        public void ClientIp_MissingOrInvalidHeader_FallsBackToTheConnectionIp(string? headerValue)
+        {
+            ProxyHeaders.ClientIp(Request(headerValue), VercelHeader).Should().Be("10.193.32.5");
+        }
+
+        [Fact]
+        public void ClientIp_NoTrustedHeader_IgnoresAnyValueSent()
+        {
+            ProxyHeaders.ClientIp(Request("198.51.100.7"), trustedHeader: null).Should().Be("10.193.32.5");
+        }
+
+        [Theory]
+        [InlineData("X-MyUA-Client-IP", "secret", "X-MyUA-Client-IP")]
+        [InlineData("X-MyUA-Client-IP", null, null)]   // sans X-Origin-Verify, n'importe qui pourrait poser l'en-tête
+        [InlineData(null, "secret", null)]
+        public void TrustedClientIpHeader_OnlyWhenTheOriginIsVerified(string? header, string? secret, string? expected)
+        {
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [ProxyHeaders.ClientIpHeaderKey] = header,
+                ["OriginVerify:Secret"] = secret
+            }).Build();
+
+            ProxyHeaders.TrustedClientIpHeader(config).Should().Be(expected);
+        }
     }
 }

@@ -80,7 +80,7 @@ flowchart LR
   VE -->|"/api/* relayed<br/>+ X-Origin-Verify"| RE["Render (Docker API)"] --> NE[("Neon PostgreSQL")]
 ```
 
-Vercel relays `/api/*` to Render (`frontend/app/vercel.json`), so the browser only ever talks to the Vercel domain, as it only talks to CloudFront on AWS. Vercel adds a secret `X-Origin-Verify` header that Render checks, so the API refuses requests that bypass Vercel. Responses are never cached on the way (`no-store` from the API, `x-vercel-enable-rewrite-caching: 0`).
+Vercel relays `/api/*` to Render (`frontend/app/vercel.json`), so the browser only ever talks to the Vercel domain, as it only talks to CloudFront on AWS. Vercel adds a secret `X-Origin-Verify` header that Render checks, so the API refuses requests that bypass Vercel. A Vercel Routing Middleware (`frontend/app/middleware.js`) also sends the visitor's IP in `X-MyUA-Client-IP`, overwriting any value from the browser, for rate limiting. Responses are never cached on the way (`no-store` from the API, `x-vercel-enable-rewrite-caching: 0`).
 
 The Render backend sleeps when idle, hence a cold start of about 60 seconds on first access.
 
@@ -171,4 +171,4 @@ flowchart TD
 - **Passwords**: password policy, random initial password, single-use reset token bound to the account type.
 - **Security headers**: the same policy is sent by Vercel (`frontend/app/vercel.json`) and by CloudFront (Terraform); only `connect-src` differs, because the free version calls the API on another domain (Render). The API itself adds HSTS and `nosniff`, for the free version where nothing sits in front of it.
 - **Third-party script**: GoatCounter is loaded in a fixed version with Subresource Integrity, so it cannot change on our pages, the login page included.
-- **Client IP behind proxies**: `X-Forwarded-For` is read from the right, with `ForwardedHeaders__ForwardLimit` set to the number of proxies (1 on Render; 2 on AWS, CloudFront then nginx). This is only safe because the instance cannot be reached without CloudFront.
+- **Client IP behind proxies**: on AWS, `X-Forwarded-For` is read from the right with `ForwardedHeaders__ForwardLimit = 2` (CloudFront then nginx), which is only safe because the instance cannot be reached without CloudFront. On the free version, Vercel keeps the `X-Forwarded-For` sent by the visitor, so no limit gives the real IP: a Vercel middleware sends it in `X-MyUA-Client-IP` instead, and the API reads that header only when `ClientIp__Header` and `OriginVerify__Secret` are both set (Render only accepts Vercel's requests).

@@ -222,7 +222,7 @@ const Sidebar = ({ user, profilePic }) => {
 
       <aside
         id="app-sidebar"
-        className={`fixed inset-y-0 left-0 z-50 h-screen w-64 bg-white border-r border-slate-200 flex flex-col shrink-0
+        className={`fixed inset-y-0 left-0 z-50 h-dvh w-64 bg-white border-r border-slate-200 flex flex-col shrink-0
           transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0
           ${mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"}`}
       >
