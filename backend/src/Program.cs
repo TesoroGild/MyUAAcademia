@@ -304,6 +304,24 @@ var app = builder.Build(); // séparation config / pipeline
 // En-têtes du proxy (IP du visiteur, HTTPS) : ForwardedHeaders__ForwardLimit = nombre de proxys devant l'API
 app.UseForwardedHeaders(ProxyHeaders.Options(app.Configuration));
 
+// Diagnostic temporaire (à retirer) : quelles adresses arrivent derrière Vercel et Render ? Éteint par défaut,
+// allumé par Diagnostics__LogClientIp=true, et seulement sur les tentatives de connexion.
+if (app.Configuration.GetValue<bool>("Diagnostics:LogClientIp"))
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api/Auth/login"))
+        {
+            var h = context.Request.Headers;
+            app.Logger.LogWarning(
+                "ClientIp={Ip} | X-Original-For={OriginalFor} | X-Forwarded-For={ForwardedFor} | X-Real-IP={RealIp} | CF-Connecting-IP={CfIp} | True-Client-IP={TrueClientIp}",
+                context.Connection.RemoteIpAddress, h["X-Original-For"].ToString(), h["X-Forwarded-For"].ToString(),
+                h["X-Real-IP"].ToString(), h["CF-Connecting-IP"].ToString(), h["True-Client-IP"].ToString());
+        }
+        await next();
+    });
+}
+
 // nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions.
 // no-store : les réponses portent des données personnelles, aucun relais (Vercel, CloudFront) ni navigateur ne doit les garder.
 // Une réponse qui fixe déjà sa propre politique de cache la garde.
