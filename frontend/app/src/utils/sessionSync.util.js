@@ -16,3 +16,27 @@ export const createStorageSync =
       onLogout();
     }
   };
+
+// Retour arrière après une déconnexion : le navigateur peut ressortir la page de son cache (bfcache),
+// figée telle qu'elle était, sans relancer le code ni ProtectedRoute. Elle montrerait encore les données
+// de l'utilisateur parti. Si l'utilisateur affiché n'est plus celui de la session, on recharge :
+// la copie en mémoire disparaît et ProtectedRoute renvoie vers la connexion.
+const idOf = (user) => user?.permanentCode || user?.code || null;
+
+export const createPageShowGuard =
+  ({ getShownUser, reload }) =>
+  (event) => {
+    if (!event.persisted) return;
+
+    const shown = getShownUser();
+    if (!shown) return; // page publique : rien de personnel à cacher
+
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem("user"));
+    } catch {
+      stored = null;
+    }
+
+    if (idOf(stored) !== idOf(shown)) reload();
+  };

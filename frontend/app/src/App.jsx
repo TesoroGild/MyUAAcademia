@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import PageViewTracker from "./components/PageViewTracker.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
-import { createStorageSync } from "./utils/sessionSync.util";
+import { createPageShowGuard, createStorageSync } from "./utils/sessionSync.util";
 import { handleRejectedSessionCheck } from "./utils/sessionEnd.util";
 
 // ── Public ────────────────────────────────────────────────────────────────────
@@ -120,6 +120,21 @@ const App = () => {
     const onStorage = createStorageSync({ onLogout: () => setUser(null), onLogin: setUser });
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Utilisateur affiché par la page, lu au moment où le navigateur la ressort de son cache
+  const shownUser = useRef(user);
+  useEffect(() => {
+    shownUser.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    const onPageShow = createPageShowGuard({
+      getShownUser: () => shownUser.current,
+      reload: () => window.location.reload(),
+    });
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
   return (
