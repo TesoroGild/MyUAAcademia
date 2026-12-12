@@ -156,6 +156,17 @@ resource "aws_elastic_beanstalk_environment" "this" {
     value     = "2"
   }
 
+  # Vérification de l'en-tête d'origine : présente seulement quand enforce_origin_verify = true
+  dynamic "setting" {
+    # for_each sur un booléen : Terraform refuse une valeur sensible comme for_each
+    for_each = var.enforce_origin_verify ? [1] : []
+    content {
+      namespace = "aws:elasticbeanstalk:application:environment"
+      name      = "OriginVerify__Secret"
+      value     = var.origin_verify_secret
+    }
+  }
+
   tags = var.tags
 }
 

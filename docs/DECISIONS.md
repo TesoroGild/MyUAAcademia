@@ -145,3 +145,56 @@ Each entry follows the same format: the context, the problem, the chosen solutio
 - **Cause**: the table hook went back to page 1 in a `useEffect` whenever the rows changed. An effect runs after rendering; when React flushed it just before handling the click, it overwrote the page that had just been chosen.
 - **Solution**: reset the page at the moment of the change instead: in the search, sort and page-size setters, and during rendering when a new row list arrives (the "adjust state when a prop changes" pattern from the React docs).
 - **Takeaway**: an effect that writes state another event also writes is a race. A flaky test is often a real bug that only shows under load.
+
+## Security
+
+### A Content-Security-Policy built from what the pages really load
+- **Context**: without a CSP, a script injected into a page could read the password field before HTTPS encrypts it, and send it anywhere.
+- **Solution**: an inventory of every external source in the code (analytics script, images, API), turned into an allow-list sent by Vercel and CloudFront. It was checked by serving the production build with the headers and browsing 28 pages in Chromium: zero violations. A deliberately injected image, inline script and `fetch` to another domain were all blocked. `style-src` keeps `'unsafe-inline'`, because a UI library injects its styles at run time; scripts, the real risk, stay strict.
+- **Takeaway**: a CSP is only useful if it is tight, and only safe to ship if it has been tested on the real pages.
+
+### A rule named "HTTP from CloudFront" open to the whole Internet
+- **Problem**: the security group of the API instance described its port 80 rule as "HTTP from CloudFront", but its source was `0.0.0.0/0`. Anyone could call the API directly: in plain HTTP, around the security headers, and, once the API read two proxies in `X-Forwarded-For`, with an IP of their choosing for rate limiting.
+- **Solution**: the rule now uses AWS's managed prefix list of CloudFront origin-facing addresses (the security group module learned `prefix_list_ids`). After `terraform apply`, a direct call times out and the same call through CloudFront answers.
+- **Takeaway**: a description is not a rule. Check the source of every open port, and prove a closure with a request that must fail.
+
+### Elastic Beanstalk's default security group reopened the port
+- **Problem**: closing port 80 in our security group was not enough. Elastic Beanstalk also attaches its own default group to the instance, which opens ports 80 and 22 to the Internet.
+- **Solution**: `DisableDefaultEC2SecurityGroup = true` in the environment settings, so that only our group applies.
+- **Takeaway**: a managed service adds its own defaults. Read what it creates, not only what you declare.
+
+### The client IP behind one or two proxies
+- **Context**: rate limiting counts requests per IP. Behind Render, every visitor shared the proxy's IP and therefore the same limit.
+- **Solution** (back end and infrastructure together): the API reads `X-Forwarded-For` from the right, trusting exactly as many entries as there are proxies (`ForwardedHeaders__ForwardLimit`: 1 on Render, 2 on AWS). The leftmost entries can be written by the client and are ignored. On AWS, the setting and the closed port were applied together: the limit of 2 is only safe when the instance cannot be reached without CloudFront.
+- **Takeaway**: proxy headers are a chain of trust. Count the hops, and never read the value the client can write.
+
+## Tooling
+
+### A silent Vite upgrade broke the E2E job
+- **Problem**: the E2E job failed while no configuration file had changed: the dev server never started in CI.
+- **Cause**: `vite.config.js` read the port with `parseInt(env.VITE_PORT)`, which is `NaN` in CI. Vite 8.0.10 ignored it; Vite 8.4.0 refused it. The upgrade, allowed by the `^` range, had arrived through a 1,300-line `package-lock.json` change inside a test commit.
+- **Solution**: a default port (`Number(env.VITE_PORT) || 5173`), the variables set in the workflow, and Vite's output printed when the job fails.
+- **Takeaway**: read the lockfile diff, and keep dependency upgrades in their own commit, so that a broken build points to its cause.
+
+### `ubuntu-latest` changed under the pipeline
+- **Problem**: Playwright could not install its browser: GitHub had moved `ubuntu-latest` to Ubuntu 26.04, which Playwright 1.59 did not support.
+- **Solution**: upgrade Playwright to a version that supports it.
+- **Takeaway**: `-latest` runners move without notice; pinning the version trades surprise breakages for planned upgrades.
+
+### An end-to-end test that failed only in CI
+- **Problem**: on a slow runner, the nationality typed in the admission form landed in the date field ("15/06/1995Japonaise").
+- **Cause**: closing the date picker with Escape gives the focus back to the date field a moment later, through a `setTimeout`. On a slow machine, that happened in the middle of the next field's input.
+- **Solution**: close it with Tab, then wait until the calendar is gone and the date is correct before going on.
+- **Takeaway**: as with the pagination race, a deferred action that competes with the next one only shows under load.
+
+### ESLint 9 no longer found its configuration in the commit hook
+- **Problem**: after the upgrade to ESLint 9 and its flat configuration, `npm run lint` passed, but every commit failed.
+- **Cause**: ESLint 9 looks for its configuration from the directory it is run in, not from the file it checks. The hook runs from the repository root; the configuration lives in `frontend/app`.
+- **Solution**: the hook passes `--config frontend/app/eslint.config.js`.
+- **Takeaway**: after upgrading a tool, test every place that calls it, hooks included.
+
+### 151 files "badly formatted" overnight
+- **Problem**: after creating a branch, Prettier reported almost every file of the front end.
+- **Cause**: line endings. On Windows, Git converts files to CRLF when writing them to disk (`core.autocrlf`), while Prettier requires LF. The repository itself was entirely LF.
+- **Solution**: a `.gitattributes` that forces LF on disk for the front end and shell scripts (a shell script with CRLF breaks under bash), whatever each machine's Git settings.
+- **Takeaway**: when a tool suddenly flags everything, look at what is invisible first.

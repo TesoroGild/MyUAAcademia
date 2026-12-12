@@ -14,7 +14,7 @@ The application is a statically served React SPA and a containerised ASP.NET Cor
 ```mermaid
 flowchart LR
   V[Visitor] --> CF[CloudFront]
-  CF -->|"/api/*, /swagger/*"| EB
+  CF -->|"/api/*, /swagger/*<br/>(only CloudFront may reach port 80)"| EB
   CF -->|"everything else (OAC)"| S3F[("S3 front-static")]
   subgraph VPC
     subgraph PUB[Public subnet]
@@ -36,6 +36,7 @@ flowchart LR
 - One distribution, two origins: S3 for the front end, Elastic Beanstalk for `/api/*` and `/swagger/*`.
 - A CloudFront Function returns `index.html` for SPA routes (reloading a page such as `/applications`).
 - Default `*.cloudfront.net` certificate.
+- Response headers policies: the front end gets the full set (Content-Security-Policy, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`); `/api/*` and `/swagger/*` get HSTS and `nosniff` only, since Swagger UI relies on inline scripts and JSON needs no CSP.
 
 **S3**
 - `front-static`: the React build. Private bucket, readable only by CloudFront through Origin Access Control.
@@ -45,6 +46,7 @@ flowchart LR
 - Docker platform, `SingleInstance` mode: Elastic Beanstalk manages one EC2 instance that runs the .NET container.
 - The image comes from ECR. The deployment bundle (a `.zip` containing `Dockerrun.aws.json`) goes through the `eb-deploy` bucket.
 - No load balancer: one instance is enough for this project.
+- Port 80 of the instance only accepts CloudFront's origin-facing addresses (AWS-managed prefix list `com.amazonaws.global.cloudfront.origin-facing`). Elastic Beanstalk's default EC2 security group, which opens ports 80 and 22 to the Internet, is disabled (`DisableDefaultEC2SecurityGroup`).
 
 **RDS PostgreSQL**
 - `db.t3.micro`, `publicly_accessible = false`, in a private subnet.
@@ -164,3 +166,6 @@ flowchart TD
 - **Files**: admission documents are never served as static files. They go through an authenticated `/view` route, with sanitised names, an extension whitelist and a 5 MB limit.
 - **Profiles**: identity fields (name, birth date, legal status…) are corrected by staff only; an employee's profile is edited by the administrator only. The permanent code and employee code never change; the professional email follows a name correction and stays unique.
 - **Passwords**: password policy, random initial password, single-use reset token bound to the account type.
+- **Security headers**: the same policy is sent by Vercel (`frontend/app/vercel.json`) and by CloudFront (Terraform); only `connect-src` differs, because the free version calls the API on another domain (Render). The API itself adds HSTS and `nosniff`, for the free version where nothing sits in front of it.
+- **Third-party script**: GoatCounter is loaded in a fixed version with Subresource Integrity, so it cannot change on our pages, the login page included.
+- **Client IP behind proxies**: `X-Forwarded-For` is read from the right, with `ForwardedHeaders__ForwardLimit` set to the number of proxies (1 on Render; 2 on AWS, CloudFront then nginx). This is only safe because the instance cannot be reached without CloudFront.

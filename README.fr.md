@@ -202,6 +202,13 @@ Les refus répondent `403 DEMO_ACCOUNT`. Les deux listes sont testées route par
 - Les documents d'admission ne sont servis qu'à leur propriétaire ou au personnel, avec un nom de fichier assaini et une liste blanche de types.
 - Aucun secret dans le dépôt : `.env` local, GitHub Secrets, AWS Secrets Manager. Les fichiers téléversés et les fichiers de variables Terraform sont ignorés par Git.
 
+**Réseau et navigateur**
+- HTTPS uniquement : le HTTP est redirigé, et `Strict-Transport-Security` (un an) indique au navigateur de ne plus jamais tenter le HTTP.
+- Une Content-Security-Policy liste les seules sources que les pages peuvent charger : nos propres scripts, le script de statistiques et l'API. Un script injecté ne pourrait ni s'exécuter ni envoyer de données ailleurs. Les pages ne peuvent pas être affichées dans un cadre (`frame-ancestors 'none'`).
+- Le script de statistiques est figé sur une version précise, avec Subresource Integrity : le navigateur le refuse si un seul octet change.
+- Sur AWS, l'instance de l'API n'accepte que le trafic de CloudFront (liste de préfixes gérée par AWS, groupe de sécurité par défaut d'Elastic Beanstalk désactivé) : impossible de la joindre en direct, en HTTP clair ou en contournant les en-têtes de sécurité.
+- Derrière un proxy, l'IP utilisée pour la limitation est lue depuis la droite de `X-Forwarded-For`, avec exactement autant d'entrées que de proxys (1 sur Render, 2 sur AWS) : un client ne peut pas la choisir.
+
 **Limites connues**
 - Une suspension ou une fin de contrat s'applique à la prochaine connexion ou au prochain chargement de l'application : une session déjà ouverte garde son jeton jusqu'à expiration (2 heures au plus).
 - « Mot de passe oublié » n'envoie pas encore de courriel : le code et le courriel personnel sont la seule preuve.

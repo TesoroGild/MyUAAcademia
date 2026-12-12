@@ -103,6 +103,12 @@ resource "aws_cloudfront_distribution" "this" {
     domain_name = var.eb_cname
     origin_id   = "eb-back"
 
+    # Prouve à l'API que la requête vient de notre distribution (le visiteur ne voit jamais cet en-tête)
+    custom_header {
+      name  = "X-Origin-Verify"
+      value = var.origin_verify_secret
+    }
+
     custom_origin_config {
       http_port              = 80
       https_port             = 443

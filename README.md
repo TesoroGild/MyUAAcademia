@@ -202,6 +202,13 @@ Refusals answer `403 DEMO_ACCOUNT`. Both lists are tested route by route (`DemoR
 - Admission documents are served only to their owner or to staff, with the file name sanitised and an allow-list of file types.
 - No secret in the repository: local `.env`, GitHub Secrets, AWS Secrets Manager. Uploaded files and Terraform variable files are ignored by Git.
 
+**Network and browser**
+- HTTPS only: HTTP is redirected, and `Strict-Transport-Security` (one year) tells browsers never to try HTTP again.
+- A Content-Security-Policy lists the only sources the pages may load: our own scripts, the analytics script and the API. An injected script could neither run nor send data elsewhere. Pages cannot be framed (`frame-ancestors 'none'`).
+- The analytics script is pinned to a fixed version with Subresource Integrity: the browser refuses it if one byte changes.
+- On AWS, the API instance only accepts traffic from CloudFront (AWS-managed prefix list, Elastic Beanstalk's default security group disabled): it cannot be reached directly, in plain HTTP or around the security headers.
+- Behind a proxy, the client IP used for rate limiting is read from the right of `X-Forwarded-For`, with exactly as many entries as there are proxies (1 on Render, 2 on AWS), so a client cannot choose it.
+
 **Known gaps**
 - A suspension or the end of a contract applies at the next login or app load: a session already open keeps its token until it expires (2 hours at most).
 - "Forgot password" does not send an email yet: the code and the personal email are the only proof.
