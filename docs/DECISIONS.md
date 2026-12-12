@@ -168,6 +168,11 @@ Each entry follows the same format: the context, the problem, the chosen solutio
 - **Solution** (back end and infrastructure together): the API reads `X-Forwarded-For` from the right, trusting exactly as many entries as there are proxies (`ForwardedHeaders__ForwardLimit`: 1 on Render, 2 on AWS). The leftmost entries can be written by the client and are ignored. On AWS, the setting and the closed port were applied together: the limit of 2 is only safe when the instance cannot be reached without CloudFront.
 - **Takeaway**: proxy headers are a chain of trust. Count the hops, and never read the value the client can write.
 
+### The visitor's IP behind Vercel
+- **Problem**: after relaying the API through Vercel, rate limiting needed the visitor's IP again. The `X-Forwarded-For` reaching Render was `<what the visitor sent>, <a different Vercel exit each time>, <Cloudflare>, <Render's proxy>`: Vercel keeps the value sent by the browser, and a fake one replaced the real IP. No `ForwardLimit` could pick the right entry.
+- **Solution**: a Vercel Routing Middleware on `/api/*` reads the IP that Vercel itself knows (`ipAddress()` from `@vercel/functions`) and forwards it in our own header, `X-MyUA-Client-IP`, after deleting any value from the browser. The API reads it only when Render also checks `X-Origin-Verify`, so the header can only come from our Vercel project.
+- **Takeaway**: a forwarding header is only as trustworthy as the first proxy that writes it. When a platform passes the client's value through, set your own header at the edge you control.
+
 ## Tooling
 
 ### A silent Vite upgrade broke the E2E job
