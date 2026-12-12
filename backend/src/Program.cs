@@ -317,6 +317,9 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// En-tête secret de CloudFront (AWS) : avant tout le reste, Swagger et fichiers compris ; inactif sans OriginVerify__Secret
+app.UseMiddleware<OriginVerifyMiddleware>();
+
 // 12. Error handling
 app.UseExceptionHandler();
 

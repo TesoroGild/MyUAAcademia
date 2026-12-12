@@ -41,6 +41,21 @@ flowchart LR
 - Reusable deployment workflow (`workflow_call`).
 - Same sequence locally as in CI with `runtests.sh` (lint, tests, front and back builds).
 - Front-end lint with zero warnings allowed (`--max-warnings 0`).
+- Formatting by Prettier, never by hand; ESLint only checks code quality (`eslint-config-prettier` turns off its formatting rules).
+- Line endings fixed by `.gitattributes`, whatever each machine's Git settings.
+- `npm audit` kept at zero; major upgrades done one at a time, each in its own commit.
+
+## Local checks
+
+Two layers, so that the CI is a safety net and not the first reviewer:
+
+| When | Tool | What it checks |
+|---|---|---|
+| Every commit | husky + lint-staged | Prettier then ESLint on the staged front-end files only |
+| Every commit | husky + commitlint | The message follows Conventional Commits (72 characters max) |
+| Before a PR | `npm run check` (repository root) | The full CI sequence: lint, format, unit and E2E tests, builds, `dotnet format`, back-end tests |
+
+The CI runs the same checks again (`prettier --check`, commitlint on the PR's commits), because a hook can be skipped with `--no-verify`.
 
 ## Infrastructure as code
 
@@ -60,7 +75,6 @@ Problems met on AWS, Terraform and the pipeline, with their solutions: [DECISION
 
 ## Next steps
 
-- Prettier, commitlint and husky (formatting and commit-message checks before each commit).
 - Kubernetes.
 - Observability: centralised logs and alerts.
 - Integration tests on a real PostgreSQL database in the pipeline.
