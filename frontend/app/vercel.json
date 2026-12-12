@@ -1,22 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "https://myuaacademia.onrender.com/api/$1",
-      "transforms": [
-        {
-          "type": "request.headers",
-          "op": "set",
-          "target": {
-            "key": "X-Origin-Verify"
-          },
-          "args": "$ORIGIN_VERIFY_SECRET",
-          "env": ["ORIGIN_VERIFY_SECRET"]
-        }
-      ]
-    }
-  ],
+  "skipMiddlewareRequestBody": true,
   "rewrites": [
     {
       "source": "/((?!api/).*)",

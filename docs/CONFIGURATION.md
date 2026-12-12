@@ -65,7 +65,7 @@ Non-sensitive, set in `appsettings.json`. Changing them moves every session date
 |---|---|---|
 | `VITE_API_URL` | Production, Preview | `/api` (read at build time) |
 | `VITE_GOATCOUNTER_CODE` | Production | GoatCounter site code |
-| `ORIGIN_VERIFY_SECRET` | Production, Preview | Random value (`openssl rand -hex 32`). `vercel.json` sends it to Render in `X-Origin-Verify` on every `/api/*` request; Render's `OriginVerify__Secret` must hold the same value. Read at request time: a change needs a redeploy, not a rebuild of the code. |
+| `ORIGIN_VERIFY_SECRET` | Production, Preview | Random value (`openssl rand -hex 32`). The Vercel middleware (`frontend/app/middleware.js`) sends it to Render in `X-Origin-Verify` on every `/api/*` request; Render's `OriginVerify__Secret` must hold the same value. Read at request time: a change needs a redeploy, not a rebuild of the code. |
 
 ## AWS
 

@@ -80,7 +80,7 @@ flowchart LR
   VE -->|"/api/* relayed<br/>+ X-Origin-Verify"| RE["Render (Docker API)"] --> NE[("Neon PostgreSQL")]
 ```
 
-Vercel relays `/api/*` to Render (`frontend/app/vercel.json`), so the browser only ever talks to the Vercel domain, as it only talks to CloudFront on AWS. Vercel adds a secret `X-Origin-Verify` header that Render checks, so the API refuses requests that bypass Vercel. A Vercel Routing Middleware (`frontend/app/middleware.js`) also sends the visitor's IP in `X-MyUA-Client-IP`, overwriting any value from the browser, for rate limiting. Responses are never cached on the way (`no-store` from the API, `x-vercel-enable-rewrite-caching: 0`).
+Vercel relays `/api/*` to Render, so the browser only ever talks to the Vercel domain, as it only talks to CloudFront on AWS. The whole relay is a Vercel Routing Middleware (`frontend/app/middleware.js`). It adds a secret `X-Origin-Verify` header that Render checks, so the API refuses requests that bypass Vercel, and the visitor's IP in `X-MyUA-Client-IP`, for rate limiting. Both always replace any value sent by the browser. Request bodies (uploads up to 5 MB) go straight to Render: `skipMiddlewareRequestBody` keeps them out of the middleware and its 4 MB limit. Responses are never cached on the way (`no-store` from the API, `x-vercel-enable-rewrite-caching: 0`).
 
 The Render backend sleeps when idle, hence a cold start of about 60 seconds on first access.
 
