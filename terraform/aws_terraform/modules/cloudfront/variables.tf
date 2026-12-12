@@ -11,6 +11,12 @@ variable "eb_cname" {
   type = string
 }
 
+variable "origin_verify_secret" {
+  type        = string
+  sensitive   = true
+  description = "Valeur envoyée à l'API dans l'en-tête X-Origin-Verify"
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

@@ -62,3 +62,15 @@ variable "rds_password" {
   type      = string
   sensitive = true
 }
+
+variable "origin_verify_secret" {
+  type        = string
+  sensitive   = true
+  description = "Valeur attendue de l'en-tête X-Origin-Verify"
+}
+
+variable "enforce_origin_verify" {
+  type        = bool
+  default     = false
+  description = "Pose OriginVerify__Secret : l'API exige alors l'en-tête X-Origin-Verify"
+}
