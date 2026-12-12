@@ -171,7 +171,8 @@ Each entry follows the same format: the context, the problem, the chosen solutio
 ### The visitor's IP behind Vercel
 - **Problem**: after relaying the API through Vercel, rate limiting needed the visitor's IP again. The `X-Forwarded-For` reaching Render was `<what the visitor sent>, <a different Vercel exit each time>, <Cloudflare>, <Render's proxy>`: Vercel keeps the value sent by the browser, and a fake one replaced the real IP. No `ForwardLimit` could pick the right entry.
 - **Solution**: a Vercel Routing Middleware on `/api/*` reads the IP that Vercel itself knows (`ipAddress()` from `@vercel/functions`) and forwards it in our own header, `X-MyUA-Client-IP`, after deleting any value from the browser. The API reads it only when Render also checks `X-Origin-Verify`, so the header can only come from our Vercel project.
-- **Takeaway**: a forwarding header is only as trustworthy as the first proxy that writes it. When a platform passes the client's value through, set your own header at the edge you control.
+- **First attempt failed**: the relay itself was still a legacy `routes` rule in `vercel.json`, with the middleware only adding the header. The back end's test showed a forged `X-MyUA-Client-IP` still reaching the API: the `routes` rule, evaluated before the middleware, sent the request to Render untouched. The relay moved into the middleware (`rewrite()` with the new request headers), `routes` was removed, and the middleware became the single place that decides what reaches Render.
+- **Takeaway**: a forwarding header is only as trustworthy as the first proxy that writes it. When a platform passes the client's value through, set your own header at the edge you control, and test it end to end: unit tests proved the middleware right, not that it ran.
 
 ## Tooling
 
