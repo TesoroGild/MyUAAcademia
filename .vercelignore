@@ -1,0 +1,6 @@
+/*
+!/frontend
+/frontend/*
+!/frontend/app
+/frontend/app/node_modules
+/frontend/app/dist

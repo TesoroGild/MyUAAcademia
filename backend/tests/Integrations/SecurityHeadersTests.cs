@@ -35,6 +35,15 @@ namespace integrations
             response.Headers.GetValues("X-Content-Type-Options").Should().ContainSingle("nosniff");
         }
 
+        // Le relais Vercel met en cache les réponses selon leurs en-têtes : aucune réponse de l'API ne doit être gardée
+        [Fact]
+        public async Task EveryResponse_IsNeverStored_EvenARefusal()
+        {
+            var response = await Get(behindHttpsProxy: false);
+
+            response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        }
+
         // Le proxy (Render, Elastic Beanstalk) termine le HTTPS : seul X-Forwarded-Proto dit que le visiteur est en HTTPS
         [Fact]
         public async Task BehindAnHttpsProxy_SendsHstsForOneYear()
