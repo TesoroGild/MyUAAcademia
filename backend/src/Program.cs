@@ -3,11 +3,9 @@ using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MyUAAcademiaB;
@@ -49,11 +47,11 @@ if (!builder.Environment.IsDevelopment() &&
     builder.Configuration.AddEnvironmentVariables();
 }
 
-// 0. RÉCUPÉRATION ET VALIDATION DES CONFIGURATIONS
+// RÉCUPÉRATION ET VALIDATION DES CONFIGURATIONS
 var authKey = builder.Configuration.GetRequiredSection("Key").Value!;
 var configKey = builder.Environment.IsDevelopment() ? "LOCAL_FRONTEND_URL" : "FRONTEND_URL";
 
-// 1. Config Kestrel (port, HTTP vs HTTPS)
+// Config Kestrel (port, HTTP vs HTTPS)
 builder.WebHost.ConfigureKestrel(options =>
 {
     var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "8080");
@@ -80,7 +78,7 @@ builder.WebHost.ConfigureKestrel(options =>
     }
 });
 
-// 2. Controllers + JSON
+// Controllers + JSON
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -105,14 +103,14 @@ builder.Services.AddControllers()
         x.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
     });
 
-// 3. Register custom exception handler for dependency injection
+// Register custom exception handler for dependency injection
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// 4. AutoMapper
+// AutoMapper
 builder.Services.AddAutoMapper(cfg => { }, typeof(MappingProfiles));
 
-// 5. Repositories
+// Repositories
 builder.Services.AddScoped<IBillInterface, BillRepository>();
 builder.Services.AddScoped<IBulletinInterface, BulletinRepository>();
 builder.Services.AddScoped<IEmployeeInterface, EmployeeRepository>();
@@ -126,7 +124,7 @@ builder.Services.AddScoped<IUserCourseInterface, UserCourseRepository>();
 builder.Services.AddScoped<IUserProgramInterface, UserProgramRepository>();
 builder.Services.AddScoped<IContractInterface, ContractRepository>();
 
-// 6. Services
+// Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IBillService, BillService>();
 builder.Services.AddScoped<IBulletinService, BulletinService>();
@@ -145,7 +143,7 @@ builder.Services.AddScoped<IUserCourseService, UserCourseService>();
 // Helpers
 builder.Services.AddScoped<IAuthorizationHandler, ActiveStudentHandler>();
 
-// 7. Auth JWT
+// Auth JWT
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
@@ -194,7 +192,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, NotDemoHandler>();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ForbiddenCodeResultHandler>();
 
 
-// 8. Swagger
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -205,7 +203,7 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// 9. CORS (un seul bloc, une seule politique)
+// CORS (un seul bloc, une seule politique)
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -219,7 +217,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// 9b. Rate limiting (10 requêtes/minute par IP sur les routes d'auth)
+// Rate limiting (10 requêtes/minute par IP sur les routes d'auth)
 static string ClientIp(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 static bool IsStaff(HttpContext ctx) =>
     ctx.User.IsInRole(nameof(UserRole.Admin)) ||
@@ -251,7 +249,7 @@ builder.Services.AddRateLimiter(o =>
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
 });
 
-// 10. Base de données
+// Base de données
 builder.Services.AddDbContext<DataContext>(options =>
 {
     var npgsqlConn = "";
@@ -292,7 +290,7 @@ builder.Services.AddDbContext<DataContext>(options =>
 
 builder.Services.AddScoped<Seed>();
 
-// 11. Logging
+// Logging
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
@@ -306,12 +304,15 @@ var app = builder.Build(); // séparation config / pipeline
 // En-têtes du proxy (IP du visiteur, HTTPS) : ForwardedHeaders__ForwardLimit = nombre de proxys devant l'API
 app.UseForwardedHeaders(ProxyHeaders.Options(app.Configuration));
 
-// nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions
+// nosniff sur toutes les réponses, erreurs comprises : OnStarting survit au nettoyage fait par le gestionnaire d'exceptions.
+// no-store : les réponses portent des données personnelles, aucun relais (Vercel, CloudFront) ni navigateur ne doit les garder.
+// Une réponse qui fixe déjà sa propre politique de cache la garde.
 app.Use(async (context, next) =>
 {
     context.Response.OnStarting(() =>
     {
         context.Response.Headers.XContentTypeOptions = "nosniff";
+        if (string.IsNullOrEmpty(context.Response.Headers.CacheControl)) context.Response.Headers.CacheControl = "no-store";
         return Task.CompletedTask;
     });
     await next();
@@ -320,13 +321,13 @@ app.Use(async (context, next) =>
 // En-tête secret de CloudFront (AWS) : avant tout le reste, Swagger et fichiers compris ; inactif sans OriginVerify__Secret
 app.UseMiddleware<OriginVerifyMiddleware>();
 
-// 12. Error handling
+// Error handling
 app.UseExceptionHandler();
 
 // HSTS hors développement (envoyé seulement sur HTTPS, d'où l'importance de X-Forwarded-Proto ci-dessus)
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 
-// 13. Swagger UI
+// Swagger UI
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
@@ -335,7 +336,7 @@ app.UseSwaggerUI(c =>
         c.SupportedSubmitMethods();
 });
 
-// 14. Uploads (statique, avant les controllers)
+// Uploads (statique, avant les controllers)
 var uploadsPath = Path.Combine(Directory.GetCurrentDirectory(), "Uploads");
 if (!Directory.Exists(uploadsPath))
 {
@@ -358,7 +359,7 @@ app.UseStaticFiles(new StaticFileOptions
     RequestPath = "/Uploads"
 });
 
-// 15. Middleware to log request duration (in ms) for each request
+// Middleware to log request duration (in ms) for each request
 app.Use(async (context, next) =>
 {
     var chronometre = System.Diagnostics.Stopwatch.StartNew();
@@ -369,24 +370,24 @@ app.Use(async (context, next) =>
     Console.WriteLine($"[C#] {context.Request.Method} {context.Request.Path} took {chronometre.ElapsedMilliseconds}ms");
 });
 
-// 16. CORS (avant auth — pour gérer le preflight OPTIONS)
+// CORS (avant auth — pour gérer le preflight OPTIONS)
 app.UseCors();
 
-// 17. Auth (dans le bon ordre : d'abord identifier, ensuite autoriser)
+// Auth (dans le bon ordre : d'abord identifier, ensuite autoriser)
 app.UseAuthentication();
 if (!app.Environment.IsEnvironment("Testing")) app.UseRateLimiter();
 app.UseAuthorization();
 
-// 18. Controllers
+// Controllers
 app.MapControllers();
 
-// 19. HTTPS redirection (en dev uniquement, car en prod c'est géré par le reverse proxy)
+// HTTPS redirection (en dev uniquement, car en prod c'est géré par le reverse proxy)
 if (app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
 
-// 20. Envoie des migrations vers postgreSQL
+// Envoie des migrations vers postgreSQL
 if (!app.Environment.IsEnvironment("Testing"))
 {
     using (var scope = app.Services.CreateScope())
@@ -402,9 +403,9 @@ if (!app.Environment.IsEnvironment("Testing"))
     }
 }
 
-// 21. Redirection vers Swagger
+// Redirection vers Swagger
 app.MapGet("/", () => Results.Redirect("/swagger"));
 app.Run();
 
-// 22. Partial class pour les tests d'intégration (WebApplicationFactory)
+// Partial class pour les tests d'intégration (WebApplicationFactory)
 public partial class Program { }
