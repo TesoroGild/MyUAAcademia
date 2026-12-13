@@ -114,16 +114,6 @@ namespace MyUAAcademiaB.Controllers
             return Ok(classesCourses);
         }
 
-        [HttpPost("student-courses-by-ids")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourses1>))]
-        [Authorize(Policy = "ActiveStudent")]
-        public IActionResult GetClasseCourseById(ICollection<int> courseIds)
-        {
-            if (courseIds.Count == 0) return BadRequest(ModelState);
-            var studentClassesCourses = _classeCourseInterface.GetClasseCourseById(courseIds);
-            return Ok(studentClassesCourses);
-        }
-
         [HttpPost("student-session-courses")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<ClasseCourseDto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Student)}")]
@@ -178,28 +168,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*UPDATE*/
-        [HttpPut("add-remove-student")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<ClassesCourses>))]
-        [ProducesResponseType(400)]
-        [ProducesResponseType(404)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
-        [Authorize(Policy = "NotDemo")]   // malgré son nom, réécrit toute la séance : c'est du catalogue
-        public IActionResult UpdateACourse([FromBody] ClasseCourseDto classesCourses)
-        {
-            if (classesCourses == null) return BadRequest(ModelState);
-
-            var classeCourseMap = _mapper.Map<ClassesCourses>(classesCourses);
-            var newSchedule = _classeCourseInterface.UpdateACourse(classeCourseMap);
-
-            if (newSchedule == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de l'inscription de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(newSchedule);
-        }
-
         [HttpPut("assign-prof-course")]
         [ProducesResponseType(200, Type = typeof(bool))]
         [ProducesResponseType(400)]

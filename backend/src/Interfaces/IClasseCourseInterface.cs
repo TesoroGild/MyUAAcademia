@@ -26,7 +26,6 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<ClassesCourses> GetSessionClassesCourses(string sessionCourse, string yearCourse);
 
         /*UPDATE*/
-        ClassesCourses UpdateACourse(ClassesCourses classesCourses);
         Task<int> AddProfessor(ProfCCoursesIdDto profCourseIds);
     }
 }
