@@ -68,6 +68,8 @@ const StudentDetails = ({ user }) => {
   const [toasts, setToasts] = useState({ error: false, warning: false, success: false, errorMsg: "" });
   const [warnToast, setWarnToast] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
+  // Dossier introuvable ou refusé : on montre le message du back au lieu d'une fiche vide
+  const [loadError, setLoadError] = useState(null);
 
   const showToast = (type, msg = "") => {
     setToasts((t) => ({ ...t, [type]: true, errorMsg: msg }));
@@ -89,7 +91,7 @@ const StudentDetails = ({ user }) => {
 
       // getStudentS ne lève pas d'exception : en cas d'échec il renvoie { success: false, message }
       const result = await getStudentS(code);
-      if (result?.success === false) console.error(result.message);
+      if (result?.success === false) setLoadError(result.message ?? "Impossible de charger ce dossier.");
       else setStudent(result);
     };
 
@@ -197,6 +199,19 @@ const StudentDetails = ({ user }) => {
       <div className="flex h-screen bg-slate-50">
         <Sidebar user={user} profilePic={userPicture} />
         <main className="flex-1 flex items-center justify-center text-slate-400 text-sm">Aucun étudiant trouvé.</main>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex h-screen bg-slate-50">
+        <Sidebar user={user} profilePic={userPicture} />
+        <main className="flex-1 flex items-center justify-center p-8">
+          <p role="alert" className="text-sm text-slate-500">
+            {loadError}
+          </p>
+        </main>
       </div>
     );
   }

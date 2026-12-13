@@ -133,6 +133,21 @@ describe("Profil étudiant — enregistrement", () => {
   });
 });
 
+describe("Profil étudiant — dossier introuvable", () => {
+  it("affiche le message du back au lieu d'une fiche vide", async () => {
+    getStudentS.mockResolvedValue({ success: false, status: 404, message: "Étudiant introuvable." });
+    renderAs({ userRole: "Admin", code: "emp1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Étudiant introuvable.");
+    expect(screen.queryByText("Modifier le profil")).not.toBeInTheDocument();
+  });
+
+  it("serveur injoignable : un message quand même", async () => {
+    getStudentS.mockResolvedValue({ success: false, message: "Impossible de contacter le serveur" });
+    renderAs({ userRole: "Admin", code: "emp1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de contacter le serveur");
+  });
+});
+
 describe("Carte étudiante — programmes", () => {
   const INF = {
     title: "BAC-INF",
