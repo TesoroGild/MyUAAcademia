@@ -65,31 +65,6 @@ namespace MyUAAcademiaB.Controllers
             return Ok(courses);
         }
 
-        [HttpGet("courses/{courseSigle}")]
-        [ProducesResponseType(200, Type = typeof(CourseDto))]
-        [ProducesResponseType(400)]
-        public IActionResult GetCourse(string courseSigle)
-        {
-            if (!_courseInterface.CourseExists(courseSigle)) return NotFound();
-
-            var course = _mapper.Map<CourseDto>(_courseInterface.GetCourse(courseSigle));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(course);
-        }
-
-        [HttpGet("courses/program/{programTitle}")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<CourseDto>))]
-        public IActionResult GetProgramCourses(string programTitle)
-        {
-            var courses = _mapper.Map<List<CourseDto>>(_courseInterface.GetProgramCourses(programTitle));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(courses);
-        }
-
         [HttpPost("courses/program")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<CourseDto>))]
         [Authorize(Policy = "ActiveStudent")]
@@ -103,58 +78,6 @@ namespace MyUAAcademiaB.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(courses);
-        }
-
-        [HttpPost("courses/sessions")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<CourseDto>))]
-        public IActionResult GetSessionCourses([FromBody] SessionsAvailables sessionsAvailables)
-        {
-            if (sessionsAvailables == null) return BadRequest(ModelState);
-
-            var sessionCourses = _mapper.Map<List<CourseDto>>(_courseInterface.GetSessionCourses(sessionsAvailables));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(sessionCourses);
-        }
-
-        [HttpPost("courses/session-year-program")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<Courses>))]
-        public IActionResult GetCoursesBySessionYear([FromBody] CourseRequest progSesYr)
-        {
-            if (progSesYr == null) return BadRequest(ModelState);
-
-            var sessionCourses = _courseInterface.GetCoursesBySessionYear(progSesYr);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(sessionCourses);
-        }
-
-        [HttpPost("courses-by-ids")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<Course1>))]
-        public IActionResult GetSigleName(ICollection<string> courseIds)
-        {
-            if (courseIds.Count == 0) return BadRequest(ModelState);
-
-            var courses = _courseInterface.GetSigleName(courseIds);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(courses);
-        }
-
-        [HttpPost("courses-by-id")]
-        [ProducesResponseType(200, Type = typeof(Course1))]
-        public IActionResult GetSigleName1(string courseId)
-        {
-            if (string.IsNullOrEmpty(courseId)) return BadRequest(ModelState);
-
-            var course1 = _courseInterface.GetSigleName1(courseId);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(course1);
         }
 
         [HttpPost("student-session-courses")]
