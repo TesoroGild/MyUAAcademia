@@ -51,15 +51,10 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetUser([FromBody] ExistCredentialsDto credentials)
         {
             if (!_userInterface.UserExistsV1(credentials.Code, credentials.Email))
-                return BadRequest(new
-                {
-                    success = false,
-                    message = "Aucun compte associé."
-                });
+                return this.NotFoundError("Aucun compte associé à ce code et ce courriel.");
 
             var student = _userInterface.GetUser(credentials.Code);
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(new VerifiedUserDto
             {
@@ -80,7 +75,6 @@ namespace MyUAAcademiaB.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> CreateStudent([FromForm] UserTCDto studentTocreate)
         {
-            if (studentTocreate == null) return BadRequest(ModelState);
 
             var isStaff = User.IsInRole(nameof(UserRole.Admin))
                 || User.IsInRole(nameof(UserRole.Director))
@@ -95,38 +89,37 @@ namespace MyUAAcademiaB.Controllers
             {
                 var check = _userProgramService.ValidateTitles(titles);
                 if (check.Outcome != ReviewOutcome.Ok)
-                    return BadRequest(new { success = false, message = check.Message });
+                    return this.BadRequestError(check.Message);
             }
 
             var uploads = new[] { studentTocreate.IdentityProof, studentTocreate.Picture, studentTocreate.SchoolTranscript };
             if (uploads.Any(f => f != null && !_fileService.IsAcceptable(f)))
-                return BadRequest(new { success = false, message = "Fichier non accepté (PDF, JPG ou PNG, 5 Mo maximum)." });
+                return this.BadRequestError("Fichier non accepté (PDF, JPG ou PNG, 5 Mo maximum).");
 
             string plainPassword;
             if (!string.IsNullOrWhiteSpace(studentTocreate.Password))
             {
                 if (!PasswordPolicy.IsValid(studentTocreate.Password))
-                    return BadRequest(new { message = PasswordPolicy.Message });
+                    return this.BadRequestError(PasswordPolicy.Message);
                 plainPassword = studentTocreate.Password;
             }
             else
             {
                 if (!isStaff)
-                    return BadRequest(new { success = false, message = "Mot de passe requis." });
+                    return this.BadRequestError("Mot de passe requis.");
                 plainPassword = _userService.SetFirstPasssword(studentTocreate.LastName, studentTocreate.FirstName);
             }
 
             var birthError = ProfileRules.CheckBirthDay(studentTocreate.BirthDay, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
             if (birthError != null)
-                return BadRequest(new { success = false, message = birthError });
+                return this.BadRequestError(birthError);
 
             var permanentCode = _userService.GeneratePermanentCode(studentTocreate.LastName, studentTocreate.FirstName, studentTocreate.BirthDay, studentTocreate.Sexe);
             var studentExist = _userInterface.StudentExists(permanentCode);
 
             if (studentExist)
-                return StatusCode(422, new { success = false, message = "L'étudiant existe déjà." });
+                return this.ConflictError("L'étudiant existe déjà.");
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             studentTocreate.PermanentCode = permanentCode;
             var email = _userService.GenerateUniqueEmail(studentTocreate.FirstName, studentTocreate.LastName, _userInterface.ProfessionalEmailExists);
@@ -168,7 +161,7 @@ namespace MyUAAcademiaB.Controllers
                 _fileService.DeleteAdmissionFolder(permanentCode);
                 _logger.LogError(ex, "Inscription annulée pour {PermanentCode}", permanentCode);
 
-                return StatusCode(500, new { success = false, message = "Inscription impossible pour le moment : aucun compte n'a été créé. Réessayez." });
+                return this.Error(StatusCodes.Status500InternalServerError, "Inscription impossible pour le moment : aucun compte n'a été créé. Réessayez.");
             }
         }
 
@@ -179,7 +172,7 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetStudents([FromQuery] DossierStatus? dossierStatus)
         {
-            if (dossierStatus.HasValue && !Enum.IsDefined(dossierStatus.Value)) return BadRequest();
+            if (dossierStatus.HasValue && !Enum.IsDefined(dossierStatus.Value)) return this.BadRequestError("Statut de dossier inconnu.");
 
             var students = _mapper.Map<List<UserTDDto>>(_userInterface.GetStudents());
             var counts = _userProgramInterface.GetApplicationCounts();
@@ -195,7 +188,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var studentsV2 = _mapper.Map<List<UserV2Dto>>(_userInterface.GetStudentsV2());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(studentsV2);
         }
@@ -208,12 +200,11 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
-            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
-            if (!_userInterface.StudentExists(permanentCode)) return NotFound();
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+            if (!_userInterface.StudentExists(permanentCode)) return this.NotFoundError("Étudiant introuvable.");
 
             var student = _mapper.Map<UserTDDto>(_userInterface.GetUser(permanentCode));
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(student);
         }
@@ -226,7 +217,7 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
-            if (!_userInterface.StudentExists(permanentCode)) return NotFound();
+            if (!_userInterface.StudentExists(permanentCode)) return this.NotFoundError("Étudiant introuvable.");
 
             var studentFiles = _fileService.GetFiles(permanentCode, "StudentsAdmission");
             foreach (var file in studentFiles)
@@ -246,11 +237,11 @@ namespace MyUAAcademiaB.Controllers
 
             var safeName = Path.GetFileName(fileName);
             if (!ViewableTypes.TryGetValue(Path.GetExtension(safeName), out var contentType))
-                return StatusCode(415, new { success = false, message = "Type de document non pris en charge." });
+                return this.Error(StatusCodes.Status415UnsupportedMediaType, "Type de document non pris en charge.");
 
             var path = _fileService.GetAdmissionFilePath(permanentCode, safeName);
             if (path == null)
-                return NotFound(new { message = "Document introuvable." });
+                return this.NotFoundError("Document introuvable.");
 
             Response.Headers.ContentDisposition = "inline";
             Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -264,7 +255,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var users = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsers());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(users);
         }
@@ -275,11 +265,10 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         public IActionResult GetUsersByName([FromBody] string userName)
         {
-            if (userName == null || userName == "") return BadRequest("Invalid username.");
+            if (string.IsNullOrWhiteSpace(userName)) return this.BadRequestError("Nom d'utilisateur invalide.");
 
             var students = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsersByName(userName));
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(students);
         }
@@ -293,8 +282,7 @@ namespace MyUAAcademiaB.Controllers
 
             if (!courseExist)
             {
-                ModelState.AddModelError("", "Aucun cours trouvé.");
-                return StatusCode(404, ModelState);
+                return this.NotFoundError("Séance introuvable.");
             }
 
             List<int> classeCourseIds = new List<int>();
@@ -334,7 +322,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Student)}")]
         public IActionResult UpdateStudent([FromBody] SStudentEltToUpdate eltToUpdate)
         {
-            if (eltToUpdate == null) return BadRequest(ModelState);
 
             if (!this.IsOwnerOrStaff(eltToUpdate.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez modifier que vos propres données.");
@@ -343,14 +330,11 @@ namespace MyUAAcademiaB.Controllers
                 return this.DemoScopeForbidden();
 
             if (!_userInterface.StudentExists(eltToUpdate.PermanentCode))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+                return this.NotFoundError("Étudiant introuvable.");
 
             var invalid = ProfileRules.CheckSexe(eltToUpdate.Sexe) ?? ProfileRules.CheckPersonalEmail(eltToUpdate.PersonalEmail);
             if (invalid != null)
-                return BadRequest(new { success = false, message = invalid });
+                return this.BadRequestError(invalid);
 
             var identityResult = ApplyStudentIdentityRules(eltToUpdate);
             if (identityResult != null) return identityResult;
@@ -362,7 +346,7 @@ namespace MyUAAcademiaB.Controllers
                 if (User.HasClaim(ForbiddenCodes.DemoClaim, "true"))
                     return this.Forbidden(ForbiddenCodes.DemoAccount, "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.");
                 if (!PasswordPolicy.IsValid(eltToUpdate.Pwd))
-                    return BadRequest(new { success = false, message = PasswordPolicy.Message });
+                    return this.BadRequestError(PasswordPolicy.Message);
 
                 var ownCode = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
                 eltToUpdate.Pwd = _authService.HashPassword(ownCode, eltToUpdate.Pwd);
@@ -370,11 +354,8 @@ namespace MyUAAcademiaB.Controllers
 
             var studentUpdated = _userInterface.UpdateStudentProfile(eltToUpdate);
 
-            if (studentUpdated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la modification de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
+            // null seulement si l'étudiant a disparu entre la vérification et l'écriture
+            if (studentUpdated == null) return this.NotFoundError("Étudiant introuvable.");
 
             return Ok(_mapper.Map<UserTDDto>(studentUpdated));
         }
@@ -411,7 +392,7 @@ namespace MyUAAcademiaB.Controllers
             if (birthChanged)
             {
                 var birthError = ProfileRules.CheckBirthDay(elt.BirthDay!.Value, _sessionCalendar.Today(), ProfileRules.StudentMinAge);
-                if (birthError != null) return BadRequest(new { success = false, message = birthError });
+                if (birthError != null) return this.BadRequestError(birthError);
             }
 
             // Nom corrigé : l'adresse professionnelle suit le nom (son ancienne adresse ne compte pas comme prise)
@@ -434,34 +415,13 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult DeleteStudentTest(string permanentCode)
         {
-            if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);
+            if (!_userInterface.StudentExists(permanentCode)) return this.NotFoundError("Étudiant introuvable.");
 
-            if (!_userInterface.StudentExists(permanentCode))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+            // Une panne de base remonte au gestionnaire global (500)
+            _userProgramInterface.DeleteStudent(permanentCode);
+            _userInterface.DeleteStudentTest(permanentCode);
 
-            var studentProgram = _userProgramInterface.DeleteStudent(permanentCode);
-
-            if (studentProgram)
-            {
-                var studentUpdated = _userInterface.DeleteStudentTest(permanentCode);
-
-                if (!studentUpdated)
-                {
-                    ModelState.AddModelError("", "Erreur lors de la suppression de l'étudiant.");
-                    return StatusCode(500, ModelState);
-                }
-
-                return Ok(studentUpdated);
-            }
-            else
-            {
-                ModelState.AddModelError("", "Erreur lors de la suppression de l'étudiant.");
-                return StatusCode(500, ModelState);
-            }
-
+            return this.Done("Étudiant supprimé.");
         }
     }
 
