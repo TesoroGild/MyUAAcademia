@@ -43,7 +43,7 @@ namespace MyUAAcademiaB.Repository
 
         public ICollection<Bills> GetExpiredBills()
         {
-            return _context.Bills.Where(bi => bi.DeadLine < DateTime.Now)
+            return _context.Bills.Where(bi => bi.DeadLine < DateTime.UtcNow)
                 .OrderByDescending(bi => bi.DeadLine)
                 .ToList();
         }
