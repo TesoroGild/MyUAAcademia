@@ -39,44 +39,27 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Cashier)}")]
         public IActionResult CreateBill([FromBody] BillDto billToCreate)
         {
-            if (billToCreate == null) return BadRequest(ModelState);
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             if (this.IsDemo() && !_userInterface.AreDemoStudents([billToCreate.PermanentCode]))
                 return this.DemoScopeForbidden();
 
             if (!_userInterface.StudentExists(billToCreate.PermanentCode))
-            {
-                ModelState.AddModelError("", "Cet utilisateur n'existe pas.");
-                return StatusCode(404, ModelState);
-            }
+                return this.NotFoundError("Étudiant introuvable.");
 
             if (_billInterface.BillExists(billToCreate.SessionStudy, billToCreate.YearStudy, billToCreate.PermanentCode))
-            {
-                ModelState.AddModelError("", "Cette facture existe déjà.");
-                return StatusCode(409, ModelState);
-            }
+                return this.ConflictError("Cette facture existe déjà.");
 
             var allUserCourses = _billInterface.GetSessionBill(billToCreate.PermanentCode, billToCreate.YearStudy, billToCreate.SessionStudy);
             var courseName = allUserCourses.Select(auc => auc.CourseName).ToList();
             var courses = _classeCourseInterface.GetSessionCourses(billToCreate.SessionStudy, billToCreate.YearStudy, courseName);
 
+            // Rien à facturer : c'est la demande qui n'a pas de sens pour cette session (400), pas un conflit
             if (courses.Count == 0)
-            {
-                ModelState.AddModelError("", "Erreur lors de l'ajout de des cours.");
-                return StatusCode(409, ModelState);
-            }
+                return this.BadRequestError("Aucun cours inscrit pour cette session : facture impossible.");
 
             var amount = _billService.CalculateAmount(courses);
             billToCreate.Amount = amount;
             var billMap = _mapper.Map<Bills>(billToCreate);
             var billCreated = _billInterface.CreateBill(billMap);
-
-            if (billCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création de la facture.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(billCreated);
         }
@@ -89,8 +72,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var bills = _mapper.Map<List<BillDto>>(_billInterface.GetBills());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(bills);
         }
 
@@ -101,8 +82,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var expiredBills = _mapper.Map<List<BillDto>>(_billInterface.GetExpiredBills());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(expiredBills);
         }
 
@@ -112,8 +91,6 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetBillsPaidLate()
         {
             var billsPaidLate = _mapper.Map<List<BillDto>>(_billInterface.GetBillsPaidLate());
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(billsPaidLate);
         }
@@ -128,17 +105,10 @@ namespace MyUAAcademiaB.Controllers
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
 
-            if (permanentCode == null || permanentCode.Trim() == "") return NotFound();
-
             if (!_userInterface.StudentExists(permanentCode))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+                return this.NotFoundError("Étudiant introuvable.");
 
             var studentBills = _mapper.Map<List<BillDto>>(_billInterface.GetStudentBills(permanentCode.Trim()));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(studentBills);
         }
@@ -151,16 +121,11 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
         public IActionResult UpdateBill([FromBody] BillDto billToUpdate)
         {
-            if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
-
             if (this.IsDemo() && !_userInterface.AreDemoStudents([billToUpdate.PermanentCode]))
                 return this.DemoScopeForbidden();
 
             if (!_userInterface.StudentExists(billToUpdate.PermanentCode))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+                return this.NotFoundError("Étudiant introuvable.");
 
             var amount = 0.0;
             var allUserCourses = _billInterface.GetSessionBill(billToUpdate.PermanentCode, billToUpdate.YearStudy, billToUpdate.SessionStudy);
@@ -172,15 +137,12 @@ namespace MyUAAcademiaB.Controllers
 
             billToUpdate.Amount = amount;
             var billMap = _mapper.Map<Bills>(billToUpdate);
-            var billUpdated = _billInterface.UpdateBill(billMap);
+            // Plus aucun cours facturé : la facture est supprimée au lieu de rester à 0 $
+            var billKept = _billInterface.UpdateBill(billMap) > 0;
 
-            if (billUpdated < 0)
-            {
-                ModelState.AddModelError("", "Erreur lors de la mise à jour de la facture.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(billUpdated);
+            return this.Done(billKept
+                ? "Facture mise à jour."
+                : "Facture supprimée : plus aucun cours facturé pour cette session.");
         }
 
         [HttpPut("pay")]
@@ -191,8 +153,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public async Task<IActionResult> PayTheBillAsync([FromBody] BillToUpdateDto billToUpdate)
         {
-            if (billToUpdate == null || billToUpdate.PermanentCode == null) return BadRequest(ModelState);
-
             if (!this.IsOwnerOrStaff(billToUpdate.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez payer que vos propres factures.");
 
@@ -200,20 +160,15 @@ namespace MyUAAcademiaB.Controllers
                 return this.DemoScopeForbidden();
 
             if (!_userInterface.StudentExists(billToUpdate.PermanentCode))
-            {
-                ModelState.AddModelError("", "L'étudiant n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+                return this.NotFoundError("Étudiant introuvable.");
 
             var lineModified = await _billInterface.PayTheBill(billToUpdate);
 
-            if (lineModified <= 0)
-            {
-                ModelState.AddModelError("", "Erreur lors du paiement.");
-                return StatusCode(500, ModelState);
-            }
+            // 0 ligne : aucune facture pour cette session et cette année (ce n'est pas une panne)
+            if (lineModified == 0)
+                return this.NotFoundError("Aucune facture pour cette session et cette année.");
 
-            return Ok(true);
+            return this.Done("Paiement enregistré.");
         }
 
 

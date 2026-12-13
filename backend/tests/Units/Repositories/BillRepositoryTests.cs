@@ -69,5 +69,38 @@ namespace units.Repositories
             modified.Should().Be(0);
             ctx.Bills.Single().AmountPaid.Should().Be(0);
         }
+
+        // Régression : la suppression d'une facture tombée à 0 $ n'était jamais enregistrée (SaveChanges manquant)
+        [Fact]
+        public void UpdateBill_AmountZero_DeletesTheBill_AndSavesIt()
+        {
+            using var ctx = NewContext();
+            ctx.Bills.Add(Bill("2026"));
+            ctx.SaveChanges();
+            ctx.ChangeTracker.Clear();
+
+            var zero = Bill("2026");
+            zero.Amount = 0;
+
+            new BillRepository(ctx).UpdateBill(zero).Should().Be(0);
+            ctx.ChangeTracker.Clear();
+            ctx.Bills.Should().BeEmpty();
+        }
+
+        [Fact]
+        public void UpdateBill_PositiveAmount_UpdatesTheBill()
+        {
+            using var ctx = NewContext();
+            ctx.Bills.Add(Bill("2026"));
+            ctx.SaveChanges();
+            ctx.ChangeTracker.Clear();
+
+            var updated = Bill("2026");
+            updated.Amount = 2500;
+
+            new BillRepository(ctx).UpdateBill(updated).Should().Be(1);
+            ctx.ChangeTracker.Clear();
+            ctx.Bills.Single().Amount.Should().Be(2500);
+        }
     }
 }

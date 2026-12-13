@@ -120,27 +120,16 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
+        // 1 : facture mise à jour ; 0 : montant nul, facture supprimée. Une panne remonte au gestionnaire global.
         public int UpdateBill(Bills bill)
         {
-            try
-            {
-                if (bill.Amount <= 0)
-                {
-                    _context.Bills.Remove(bill);
-                    return 0;
-                }
-                else
-                {
-                    _context.Bills.Update(bill);
-                    _context.SaveChanges();
-                    return 1;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"An error occurred while updating the bill: {ex.Message}");
-                return -1;
-            }
+            if (bill.Amount <= 0)
+                _context.Bills.Remove(bill);   // la suppression n'était jamais enregistrée (SaveChanges manquant)
+            else
+                _context.Bills.Update(bill);
+
+            _context.SaveChanges();
+            return bill.Amount <= 0 ? 0 : 1;
         }
 
         public async Task<int> PayTheBill(BillToUpdateDto billToUpdate)
