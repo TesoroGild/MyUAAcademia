@@ -22,18 +22,6 @@ namespace MyUAAcademiaB.Services
             _sessionCalendar = sessionCalendar;
         }
 
-        public DateOnly SetEstimatedEndDates(UserProgramEnrollmentDto userProgramToRegister, Grade grade, DateTime now)
-        {
-            DateOnly appliedDateOnly = DateOnly.FromDateTime(now);
-            return grade switch
-            {
-                Grade.Doctorate => appliedDateOnly.AddYears(4),
-                Grade.Bachelor => appliedDateOnly.AddYears(3),
-                Grade.Master or Grade.Certificate => appliedDateOnly.AddYears(2),
-                _ => throw new ArgumentException($"Grade non reconnu : {grade}")
-            };
-        }
-
         public ReviewResult Review(string adminCode, ReviewApplicationsDto dto)
         {
             var titles = dto.Decisions.Select(d => d.Title).ToList();

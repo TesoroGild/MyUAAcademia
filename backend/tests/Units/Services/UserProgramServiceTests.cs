@@ -24,7 +24,6 @@ namespace units.Services
             _sut = new UserProgramService(_userProgramInterface.Object, _programInterface.Object, _mapper.Object, _calendar.Object);
         }
 
-        private UserProgramEnrollmentDto NewDto() => new UserProgramEnrollmentDto();
 
         private const string Code = "STU-1";
 
@@ -64,13 +63,11 @@ namespace units.Services
         [InlineData(Grade.Bachelor, 3)]
         [InlineData(Grade.Master, 2)]
         [InlineData(Grade.Certificate, 2)]
-        public void SetEstimatedDates_SetsCorrectEndDateEstimate_ByGrade(Grade grade, int expectedYears)
+        public void EstimateEndDate_DependsOnTheGrade(Grade grade, int expectedYears)
         {
-            var dto = NewDto();
-            var now = DateTime.Now;
-            var result = _sut.SetEstimatedEndDates(dto, grade, now);
+            var start = new DateOnly(2026, 12, 13);
 
-            result.Should().Be(DateOnly.FromDateTime(now).AddYears(expectedYears));
+            UserProgramService.EstimateEndDate(grade, start).Should().Be(start.AddYears(expectedYears));
         }
 
         [Theory]

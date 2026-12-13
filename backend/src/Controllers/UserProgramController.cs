@@ -16,17 +16,15 @@ namespace MyUAAcademiaB.Controllers
     {
         private readonly IUserProgramInterface _userProgramInterface;
         private readonly IUserProgramService _userProgramService;
-        private readonly IProgramInterface _programInterface;
         private readonly IMapper _mapper;
         private readonly IUserInterface _userInterface;
 
         public UserProgramController(
             IUserProgramInterface userProgramInterface, IMapper mapper,
-            IUserProgramService userProgramService, IProgramInterface programInterface,
+            IUserProgramService userProgramService,
             IUserInterface userInterface)
         {
             _userProgramInterface = userProgramInterface;
-            _programInterface = programInterface;
             _userProgramService = userProgramService;
             _mapper = mapper;
             _userInterface = userInterface;
@@ -48,82 +46,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*CREATE*/
-        [HttpPost("register-student")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
-        public IActionResult CreateStudentRegistration([FromBody] UsersProgramEnrollmentDto userProgramToRegister)
-        {
-            foreach (var dto in userProgramToRegister.PermanentCodes.Select(code => new UserProgramEnrollmentDto { PermanentCode = code, Title = userProgramToRegister.Title }))
-            {
-                if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
-                    return this.Forbidden(ForbiddenCodes.DemoAccount, "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
-            }
-
-            if (userProgramToRegister == null) return BadRequest(ModelState);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            var grade = _programInterface.GetGrade(userProgramToRegister.Title);
-
-            var listLength = userProgramToRegister.PermanentCodes.Count;
-
-            for (int i = 0; i < listLength; i++)
-            {
-                UserProgramEnrollmentDto reg = new UserProgramEnrollmentDto
-                {
-                    PermanentCode = userProgramToRegister.PermanentCodes[i],
-                    Title = userProgramToRegister.Title
-                };
-                var now = DateTime.UtcNow;
-                var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
-                var estimatedEndDate = _userProgramService.SetEstimatedEndDates(reg, grade, now);
-                registrationMap.EndDateEstimate = estimatedEndDate;
-                registrationMap.Status = ApplicationStatus.Enrolled;
-                registrationMap.AppliedAt = now;
-                var userProgramRegistered = _userProgramInterface.RegisterAStudentToAProgram(registrationMap);
-
-                if (userProgramRegistered == null)
-                {
-                    ModelState.AddModelError("", "Erreur lors de la création du dossier d'inscription.");
-                    return StatusCode(500, ModelState);
-                }
-            }
-
-            return Ok(true);
-        }
-
-        [HttpPost("employee-register-student")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
-        public IActionResult CreateStudentRegistrationByEmployee([FromBody] UsersProgramEnrollmentDto userProgramToRegister)
-        {
-            if (userProgramToRegister == null) return BadRequest(ModelState);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            var listLength = userProgramToRegister.PermanentCodes.Count;
-            for (int i = 0; i < listLength; i++)
-            {
-                UserProgramEnrollmentDto reg = new UserProgramEnrollmentDto
-                {
-                    PermanentCode = userProgramToRegister.PermanentCodes[i],
-                    Title = userProgramToRegister.Title
-                };
-                var registrationMap = _mapper.Map<UserProgramEnrollment>(reg);
-                var userProgramRegistered = _userProgramInterface.RegisterAStudentToAProgram(registrationMap);
-
-                if (userProgramRegistered == null)
-                {
-                    ModelState.AddModelError("", "Erreur lors de l'enregistrement de l'étudiant à ce programme.");
-                    return StatusCode(500, ModelState);
-                }
-            }
-
-            return Ok(true);
-        }
-
         [HttpPost("applications/review")]
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
         public IActionResult Review([FromBody] ReviewApplicationsDto dto)
@@ -181,19 +103,6 @@ namespace MyUAAcademiaB.Controllers
 
 
         /*READ*/
-        [HttpGet("students-registered")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<UserProgramEnrollmentDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult GetStudentsRegistered()
-        {
-            var userPrograms = _userProgramInterface.GetStudentsRegistered();
-            var upMap = _mapper.Map<List<UserProgramEnrollmentDto>>(userPrograms);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(upMap);
-        }
-
         [HttpGet("students-in-the-program/{progTitle}")]
         [ProducesResponseType(200, Type = typeof(IEnumerable<UserV3Dto>))]
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Professor)}, {nameof(UserRole.Secretary)}")]
