@@ -22,6 +22,7 @@ import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
 import { buildEmployeePayload } from "../../../utils/employeePayload.util";
+import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS } from "../../../utils/identity.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -200,10 +201,11 @@ const EmployeeCreate = ({ user }) => {
                 <option value="" disabled>
                   Sélectionner
                 </option>
-                <option value="M">Masculin</option>
-                <option value="F">Féminin</option>
-                <option value="O">Autre</option>
-                <option value="-">Ne pas répondre</option>
+                {SEXE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Date de naissance" required error={errors.birthday?.message}>
@@ -234,10 +236,12 @@ const EmployeeCreate = ({ user }) => {
                 <option value="" disabled>
                   Sélectionner
                 </option>
-                <option value="canadian">Canadien</option>
-                <option value="permanentresident">Résident permanent</option>
-                <option value="workpermit">Permis de travail</option>
-                <option value="studypermit">Permis d&apos;études</option>
+                {/* Valeurs de l'enum LegalStatus du back, partagées avec les fiches */}
+                {LEGAL_STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="NAS" required error={errors.nas?.message} hint="9 chiffres">
