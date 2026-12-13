@@ -15,10 +15,13 @@ namespace units.Services
         private readonly Mock<IUserProgramInterface> _userProgramInterface = new();
         private readonly Mock<IProgramInterface> _programInterface = new();
         private readonly Mock<IMapper> _mapper = new();
+        private readonly Mock<ISessionCalendar> _calendar = new();
+        private static readonly DateOnly Today = new(2026, 12, 13);   // jour à Toronto
 
         public UserProgramServiceTests()
         {
-            _sut = new UserProgramService(_userProgramInterface.Object, _programInterface.Object, _mapper.Object);
+            _calendar.Setup(x => x.Today()).Returns(Today);
+            _sut = new UserProgramService(_userProgramInterface.Object, _programInterface.Object, _mapper.Object, _calendar.Object);
         }
 
         private UserProgramEnrollmentDto NewDto() => new UserProgramEnrollmentDto();
@@ -102,8 +105,10 @@ namespace units.Services
             result.Outcome.Should().Be(ReviewOutcome.Ok);
             a.Status.Should().Be(ApplicationStatus.Enrolled);
             b.Status.Should().Be(ApplicationStatus.Declined);
-            a.EndDateEstimate.Should().Be(DateOnly.FromDateTime(DateTime.UtcNow).AddYears(3));
+            a.EndDateEstimate.Should().Be(Today.AddYears(3));   // depuis le jour à Toronto, pas le jour UTC
             a.EnrollmentDate!.Value.Kind.Should().Be(DateTimeKind.Utc);
+            a.EnrollmentDate.Value.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));   // le moment réel, pas minuit
+            a.EnrollmentDate.Should().Be(a.RespondedAt);
             b.EnrollmentDate.Should().BeNull();
             _userProgramInterface.Verify(x => x.Save(), Times.Once);
         }

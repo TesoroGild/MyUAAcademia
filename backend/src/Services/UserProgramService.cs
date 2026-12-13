@@ -11,12 +11,15 @@ namespace MyUAAcademiaB.Services
         public IUserProgramInterface _userProgramInterface;
         private readonly IProgramInterface _programInterface;
         private readonly IMapper _mapper;
+        private readonly ISessionCalendar _sessionCalendar;
 
-        public UserProgramService(IUserProgramInterface userProgramInterface, IProgramInterface programInterface, IMapper mapper)
+        public UserProgramService(IUserProgramInterface userProgramInterface, IProgramInterface programInterface, IMapper mapper,
+            ISessionCalendar sessionCalendar)
         {
             _userProgramInterface = userProgramInterface;
             _programInterface = programInterface;
             _mapper = mapper;
+            _sessionCalendar = sessionCalendar;
         }
 
         public DateOnly SetEstimatedEndDates(UserProgramEnrollmentDto userProgramToRegister, Grade grade, DateTime now)
@@ -105,7 +108,7 @@ namespace MyUAAcademiaB.Services
 
             // 3. appliquer, un seul SaveChanges
             var now = DateTime.UtcNow;
-            var today = DateOnly.FromDateTime(now);
+            var today = _sessionCalendar.Today();   // jour à Toronto (le jour UTC change à 19 h en hiver)
 
             foreach (var d in dto.Decisions)
             {
@@ -115,7 +118,7 @@ namespace MyUAAcademiaB.Services
 
                 if (d.Status == ApplicationStatus.Enrolled)
                 {
-                    e.EnrollmentDate = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                    e.EnrollmentDate = now;   // moment de l'acceptation (minuit UTC tombait la veille au soir à Toronto)
                     e.EndDateEstimate = EstimateEndDate(e.Programs.Grade, today);
                 }
             }
