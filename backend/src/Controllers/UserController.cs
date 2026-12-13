@@ -44,28 +44,6 @@ namespace MyUAAcademiaB.Controllers
         };
 
         //EXIST
-        [HttpPost("exist")]
-        [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Student)}")]
-        public IActionResult GetUser([FromBody] ExistCredentialsDto credentials)
-        {
-            if (!_userInterface.UserExistsV1(credentials.Code, credentials.Email))
-                return this.NotFoundError("Aucun compte associé à ce code et ce courriel.");
-
-            var student = _userInterface.GetUser(credentials.Code);
-
-
-            return Ok(new VerifiedUserDto
-            {
-                FirstName = student.FirstName,
-                LastName = student.LastName,
-                UserRole = student.UserRole,
-                UserCode = student.PermanentCode
-            });
-        }
-
-
         /*CREATE*/
         [HttpPost("student")]
         [EnableRateLimiting("signup")]
@@ -246,31 +224,6 @@ namespace MyUAAcademiaB.Controllers
             Response.Headers.ContentDisposition = "inline";
             Response.Headers["X-Content-Type-Options"] = "nosniff";
             return PhysicalFile(path, contentType);
-        }
-
-        [HttpGet("users")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult GetUsers()
-        {
-            var users = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsers());
-
-
-            return Ok(users);
-        }
-
-        [HttpPost("usersByUsername")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<UserTCDto>))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
-        public IActionResult GetUsersByName([FromBody] string userName)
-        {
-            if (string.IsNullOrWhiteSpace(userName)) return this.BadRequestError("Nom d'utilisateur invalide.");
-
-            var students = _mapper.Map<List<UserTCDto>>(_userInterface.GetUsersByName(userName));
-
-
-            return Ok(students);
         }
 
         [HttpGet("program/{classeCourseId}")]

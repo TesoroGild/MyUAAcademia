@@ -122,16 +122,6 @@ namespace MyUAAcademiaB.Controllers
             return Ok(contracts);
         }
 
-        //READ
-        [HttpGet("{code}")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<Contracts>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}")]
-        public IActionResult GetContract(string code)
-        {
-            return Ok();
-        }
-
-
         //UPDATE
 
         //DELETE

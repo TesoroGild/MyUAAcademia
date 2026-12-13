@@ -219,27 +219,6 @@ namespace MyUAAcademiaB.Controllers
             _ => this.BadRequestError(r.Result.Message!)
         };
 
-        [HttpPost("exist")]
-        [ProducesResponseType(200, Type = typeof(VerifiedUserDto))]
-        [ProducesResponseType(400)]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Director)}")]
-        public IActionResult GetEmployee([FromBody] ExistCredentialsDto credentials)
-        {
-            if (!_employeeInterface.EmployeeExistsV1(credentials.Code, credentials.Email))
-                return this.NotFoundError("Aucun compte associé à ce code et ce courriel.");
-
-            var employee = _employeeInterface.GetEmployee(credentials.Code);
-
-            return Ok(new VerifiedUserDto
-            {
-                FirstName = employee.FirstName,
-                LastName = employee.LastName,
-                UserRole = employee.UserRole,
-                UserCode = employee.Code
-            });
-        }
-
-
         /*UPDATE*/
         [HttpPut("users")]
         [ProducesResponseType(200, Type = typeof(EmployeeTDDto))]
