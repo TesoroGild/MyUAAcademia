@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Helper;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace units.Helper
@@ -12,7 +13,13 @@ namespace units.Helper
         private class AnyController : ControllerBase { }
         private static readonly AnyController C = new();
 
-        private static string Json(object value) => JsonSerializer.Serialize(value, JsonSerializerOptions.Web);
+        private static readonly JsonSerializerOptions WebWithAccents = new(JsonSerializerOptions.Web)
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+
+        private static string Json(object value) =>
+            JsonSerializer.Serialize(value, WebWithAccents);
 
         [Fact]
         public void Errors_HaveTheirStatus_AndTheCommonBody()
