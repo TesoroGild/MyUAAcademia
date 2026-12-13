@@ -183,16 +183,10 @@ export const createClasseCourseS = async (classeCourseToCreate) => {
     const response = await axios.post(`${backend_url}/ClasseCourse/classe-course`, classeCourseToCreate, {
       withCredentials: true,
     });
-    return response.data;
+    // { success } explicite : la page ne doit plus prendre un refus pour un succès
+    return { success: true, classeCourse: response.data };
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response.data.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -211,14 +205,7 @@ export const getClassesCoursesS = async () => {
     const response = await axios.get(`${backend_url}/ClasseCourse/classe-course`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response.data.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -227,14 +214,7 @@ export const getClassesCoursesByProgramS = async (title) => {
     const response = await axios.get(`${backend_url}/ClasseCourse/classe-course/${title}`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response.data.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 

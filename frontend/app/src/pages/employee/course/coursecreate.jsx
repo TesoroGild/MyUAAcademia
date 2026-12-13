@@ -115,11 +115,14 @@ const CourseCreate = ({ user }) => {
   const watchEnd = watch("endTime");
   const watchHoraire = watchStart && watchEnd ? `${watchStart}–${watchEnd}` : "";
 
+  // getClassesCoursesS ne lève pas d'exception : un échec renvoie { success: false, message } au lieu d'un tableau.
+  // La liste sert à repérer une salle déjà occupée : sans elle, on prévient plutôt que de garder un objet
   const getClassesCourses = useCallback(async () => {
-    try {
-      setClassCourses(await getClassesCoursesS());
-    } catch (e) {
-      console.error(e);
+    const result = await getClassesCoursesS();
+    if (Array.isArray(result)) setClassCourses(result);
+    else {
+      setClassCourses([]);
+      setAlert({ type: "warning", message: result?.message ?? "Impossible de charger les séances existantes." });
     }
   }, []);
 
@@ -195,7 +198,7 @@ const CourseCreate = ({ user }) => {
     setIsLoading(true);
     try {
       const result = await createClasseCourseS(payload);
-      if (result) {
+      if (result.success) {
         showAlert(
           "success",
           `Séance créée — ${payload.courseSigle} · ${payload.jours} ${payload.startTime}–${payload.endTime}`,
@@ -216,7 +219,7 @@ const CourseCreate = ({ user }) => {
         setProgramTitle(programTitle);
         setValue("yearCourse", data.yearCourse);
       } else {
-        showAlert("error", "Une erreur est survenue.");
+        showAlert("error", result.message);
       }
     } catch {
       showAlert("warning", "Impossible de contacter le serveur.");
