@@ -39,6 +39,15 @@ beforeEach(() => {
   getAssignmentsS.mockResolvedValue({ success: true, assignments: [] });
 });
 
+describe("Profil employé — fiche introuvable", () => {
+  it("affiche le message du back au lieu d'une fiche vide", async () => {
+    getEmployeeS.mockResolvedValue({ success: false, status: 404, message: "Employé introuvable." });
+    renderAs(ADMIN, "XXX999");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Employé introuvable.");
+    expect(screen.queryByText("Modifier le profil")).not.toBeInTheDocument();
+  });
+});
+
 describe("Profil employé — qui peut modifier", () => {
   it("l'admin voit « Modifier le profil »", async () => {
     renderAs(ADMIN);
