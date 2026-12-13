@@ -153,12 +153,19 @@ const Bulletin = ({ user }) => {
   const [average, setAverage] = useState(0);
   const [totalCredit, setTotalCredit] = useState(0);
   const [legendOpen, setLegendOpen] = useState(false);
+  // Bulletin refusé ou en panne : on montre le message du back. Un 404 veut dire « aucune note
+  // encore » : ce n'est pas une erreur, la page affiche simplement « Aucun résultat disponible. »
+  const [loadError, setLoadError] = useState(null);
 
   const userCode = studentDisplay || user?.permanentCode;
   const loadBulletin = useCallback(
     async (programTitle) => {
       try {
         const res = await getStudentBulletinS(userCode);
+        if (res?.success === false && res.status !== 404) {
+          setLoadError(res.message ?? "Impossible de charger le bulletin.");
+          return;
+        }
         const bulletins = res.bulletins ?? [];
         const filtered = programTitle
           ? bulletins.filter((b) => !b.programTitle || b.programTitle === programTitle)
@@ -245,6 +252,11 @@ const Bulletin = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
+          {loadError && (
+            <p role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
+              {loadError}
+            </p>
+          )}
           {/* ── Stats ── */}
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-5">

@@ -18,14 +18,7 @@ export const getStudentBulletinS = async (permanentCode) => {
     const response = await axios.get(`${backend_url}/Bulletin/bulletin/${permanentCode}`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response.data.title,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur." };
+    return fail(error);
   }
 };
 
@@ -39,9 +32,6 @@ export const getCourseGradeS = async (studentCourse) => {
       user: response.data,
     };
   } catch (error) {
-    return {
-      success: false,
-      message: error.response?.data?.message || "Utilisateur non trouvé",
-    };
+    return fail(error, "Aucune note trouvée pour ce cours.");
   }
 };
