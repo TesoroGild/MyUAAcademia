@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -29,26 +30,12 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult CreateCourse([FromBody] CourseDto courseTocreate)
         {
-            if (courseTocreate == null) return BadRequest(ModelState);
-
-            var studentExist = _courseInterface.CourseExists(courseTocreate.Sigle);
-
-            if (studentExist)
-            {
-                ModelState.AddModelError("", "Le cours existe déjà.");
-                return StatusCode(422, ModelState);
-            }
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
+            if (_courseInterface.CourseExists(courseTocreate.Sigle))
+                return this.ConflictError("Le cours existe déjà.");
 
             var courseMap = _mapper.Map<Courses>(courseTocreate);
+            // Une panne de base remonte au gestionnaire global (500)
             var courseCreated = _courseInterface.CreateCourse(courseMap);
-
-            if (courseCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création du cours.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(courseCreated);
         }
@@ -60,8 +47,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var courses = _mapper.Map<List<CourseDto>>(_courseInterface.GetCourses());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(courses);
         }
 
@@ -71,11 +56,9 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetProgramCourses([FromBody] ProgramSelectionDto programsTitlesJson)
         {
             var programsTitles = programsTitlesJson.ProgramsTitles;
-            if (programsTitles == null || programsTitles.Count == 0) return BadRequest(ModelState);
+            if (programsTitles == null || programsTitles.Count == 0) return this.BadRequestError("Choisissez au moins un programme.");
 
             var courses = _mapper.Map<List<CourseDto>>(_courseInterface.GetProgramCoursesByProgram(programsTitles));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(courses);
         }
@@ -85,7 +68,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetSessionCoursePrice(UserSessionInfos userSessionInfos)
         {
-            if (userSessionInfos == null) return BadRequest(ModelState);
             var studentClassesCourses = _courseInterface.GetSessionCoursePrice(userSessionInfos);
             var classesCoursesMap = _mapper.Map<List<CoursePriceDto>>(studentClassesCourses);
             return Ok(classesCoursesMap);

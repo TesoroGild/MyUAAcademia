@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -29,26 +30,14 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult CreateClass([FromBody] ClasseDto classeTocreate)
         {
-            if (classeTocreate == null) return BadRequest(ModelState);
-
             var classeExist = _classeInterface.ClasseExists(classeTocreate.ClasseName);
 
             if (classeExist)
-            {
-                ModelState.AddModelError("", "La salle existe déjà.");
-                return StatusCode(422, ModelState);
-            }
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
+                return this.ConflictError("La salle existe déjà.");
 
             var classeMap = _mapper.Map<Classes>(classeTocreate);
+            // Une panne de base remonte au gestionnaire global (500)
             var classeCreated = _classeInterface.CreateClasse(classeMap);
-
-            if (classeCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de l'ajout d'une salle.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(classeCreated);
         }
@@ -60,8 +49,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var classes = _classeInterface.GetClasses();
             var classesMap = _mapper.Map<List<ClasseDto>>(classes);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(classesMap);
         }
@@ -75,23 +62,12 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult UpdateClasse([FromBody] ClasseDto classeToUpdate, string newClasseName)
         {
-            if (classeToUpdate == null) return BadRequest(ModelState);
-
             if (!_classeInterface.ClasseExists(classeToUpdate.ClasseName))
-            {
-                ModelState.AddModelError("", "La classe n'existe pas.");
-                return StatusCode(400, ModelState);
-            }
+                return this.NotFoundError("Salle introuvable.");
 
             classeToUpdate.ClasseName = newClasseName;
             var classeMap = _mapper.Map<Classes>(classeToUpdate);
             var classe = _classeInterface.UpdateClasse(classeMap);
-
-            if (classe == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la mise à jour de la classe.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(classe);
         }
