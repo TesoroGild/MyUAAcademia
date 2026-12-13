@@ -3,13 +3,18 @@ import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import Bulletin from "./bulletin";
 import { getStudentBulletinS } from "../../services/bulletin.service";
+import { getStudentProgramsS } from "../../services/program.service";
 
 vi.mock("../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../services/bulletin.service", () => ({ getStudentBulletinS: vi.fn() }));
 vi.mock("../../services/program.service", () => ({
-  // Un programme en cours : la page charge alors le bulletin de ce programme
-  getStudentProgramsS: vi.fn().mockResolvedValue({ success: true, programs: [{ title: "INF", status: "Enrolled" }] }),
+  getStudentProgramsS: vi.fn(),
 }));
+
+// Par défaut, un programme en cours : la page charge alors le bulletin de ce programme
+beforeEach(() => {
+  getStudentProgramsS.mockResolvedValue({ success: true, programs: [{ title: "INF", status: "Enrolled" }] });
+});
 
 const renderPage = () =>
   render(
@@ -30,5 +35,17 @@ describe("Bulletin — chargement", () => {
     getStudentBulletinS.mockResolvedValue({ success: false, status: 403, message: "Accès refusé." });
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("Accès refusé.");
+  });
+});
+
+describe("Bulletin — sans programme en cours", () => {
+  it("un diplômé voit quand même ses notes", async () => {
+    getStudentProgramsS.mockResolvedValue({ success: true, programs: [{ title: "INF", status: "Graduated" }] });
+    getStudentBulletinS.mockResolvedValue({
+      bulletins: [{ sigle: "INF1070", mention: "A", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 }],
+      average: 90,
+    });
+    renderPage();
+    expect(await screen.findByText("INF1070")).toBeInTheDocument();
   });
 });

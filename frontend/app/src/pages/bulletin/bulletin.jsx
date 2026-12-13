@@ -197,6 +197,9 @@ const Bulletin = ({ user }) => {
           if (enrolled.length > 0) {
             setSelectedProgram(enrolled[0]);
             await loadBulletin(enrolled[0]);
+          } else {
+            // Plus de programme en cours (diplômé, abandon) : on montre quand même toutes ses notes
+            await loadBulletin(null);
           }
         } else {
           // Fallback : bulletin sans filtre programme
