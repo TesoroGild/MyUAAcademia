@@ -145,14 +145,16 @@ namespace MyUAAcademiaB.Repository
 
         public async Task<int> PayTheBill(BillToUpdateDto billToUpdate)
         {
+            // Une facture par étudiant, session et année : sans l'année, Automne 2025 et Automne 2026 se confondaient
             var bill = await _context.Bills
                 .FirstOrDefaultAsync(b => b.PermanentCode == billToUpdate.PermanentCode
-                && b.SessionStudy == billToUpdate.SessionStudy && b.SessionStudy == billToUpdate.SessionStudy);
+                && b.SessionStudy == billToUpdate.SessionStudy && b.YearStudy == billToUpdate.YearStudy);
 
             if (bill == null)
                 return 0;
 
             bill.AmountPaid = billToUpdate.AmountPaid;
+            bill.DateOfPaiement = DateTime.UtcNow;   // moment du dernier paiement
 
             return await _context.SaveChangesAsync();
         }
