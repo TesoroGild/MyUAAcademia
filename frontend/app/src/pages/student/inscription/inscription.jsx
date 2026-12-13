@@ -1,26 +1,13 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useCallback, useEffect, useState } from "react";
-import { HiCheck, HiExclamation, HiX, HiSearch, HiPlus } from "react-icons/hi";
+import { HiCheck, HiX, HiSearch, HiPlus } from "react-icons/hi";
 import { getProgramsS, createApplicationsForStudentS } from "../../../services/program.service";
 import { getStudentsS } from "../../../services/user.service";
 import { GRADE_KEYS, GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 const Inscription = ({ user }) => {
   const [programs, setPrograms] = useState([]);
@@ -147,7 +134,7 @@ const Inscription = ({ user }) => {
         </div>
 
         <form onSubmit={onSubmit} className="p-8 max-w-6xl flex flex-col gap-6">
-          {alert && <Alert type={alert.type} message={alert.message} />}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           <div className="grid lg:grid-cols-2 gap-6">
             {/* ── Colonne Programme ── */}

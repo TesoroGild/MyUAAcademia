@@ -2,12 +2,13 @@ import Sidebar from "../../sidebar/sidebar";
 import profPicture from "../../../assets/img/Professor.jpg";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { HiChevronRight, HiArrowLeft, HiCheck, HiExclamation, HiX, HiUpload } from "react-icons/hi";
+import { HiChevronRight, HiArrowLeft, HiCheck, HiUpload } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import { getStudentsInProgramS } from "../../../services/user.service";
 import { addNotesS } from "../../../services/bulletin.service";
 import { getProfCourseS } from "../../../services/course.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const MENTION_OPTIONS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "E", "EXE", "I", "S", "R", "*"];
@@ -25,21 +26,6 @@ const MENTION_COLOR = {
   "D+": "text-orange-700",
   D: "text-orange-700",
   E: "text-red-700",
-};
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
 };
 
 const Breadcrumb = ({ items, onNavigate }) => (
@@ -250,7 +236,7 @@ const AddStudentsNotes = ({ user }) => {
         </div>
 
         <div className="p-8 max-w-5xl flex flex-col gap-6">
-          {alert && <Alert type={alert.type} message={alert.message} />}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
           {isLoading && <p className="text-sm text-slate-400">Chargement...</p>}
 
           {/* ── Vue 1 : Niveaux ── */}

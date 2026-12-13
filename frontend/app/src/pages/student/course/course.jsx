@@ -1,30 +1,16 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useMemo, useState } from "react";
-import { HiCheck, HiExclamation, HiX, HiSearch, HiPlus } from "react-icons/hi";
+import { HiCheck, HiX, HiSearch, HiPlus } from "react-icons/hi";
 import { getProgramStudentsS } from "../../../services/user.service";
 import { enrollStudentsInCoursesS, getProgramSessionCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
 import { getStaffRegistrationSessions, getSessionPhase, sessionLabel } from "../../../utils/sessions.util";
 import { registrationAlert } from "../../../utils/registrationErrors.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 const keyOf = ({ session, year }) => `${session}|${year}`;
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 const CourseEnrollment = ({ user }) => {
   const [programs, setPrograms] = useState([]);
@@ -177,7 +163,7 @@ const CourseEnrollment = ({ user }) => {
         </div>
 
         <form onSubmit={onSubmit} className="p-8 max-w-7xl flex flex-col gap-6">
-          {alert && <Alert type={alert.type} message={alert.message} />}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           {/* ── Filtres contexte ── */}
           <div className="bg-white border border-slate-200 rounded-xl p-5">

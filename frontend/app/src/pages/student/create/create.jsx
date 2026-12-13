@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { FileInput, Label } from "flowbite-react";
-import { HiCheck, HiExclamation, HiX, HiExternalLink, HiSearch } from "react-icons/hi";
+import { HiCheck, HiX, HiSearch } from "react-icons/hi";
 import { createStudentS } from "../../../services/user.service";
 import { getProgramsS } from "../../../services/program.service";
 import DatePickerModule from "react-datepicker";
@@ -15,6 +15,7 @@ import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS } from "../../../utils/identity.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -43,30 +44,6 @@ const Section = ({ title, subtitle, children }) => (
     <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5">{children}</div>
   </div>
 );
-
-const Alert = ({ type, message, action }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-3 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      <span className="flex-1">{message}</span>
-      {action && (
-        <button
-          onClick={action.fn}
-          className="flex items-center gap-1 text-xs font-semibold underline hover:no-underline shrink-0"
-        >
-          <HiExternalLink className="w-3.5 h-3.5" />
-          {action.label}
-        </button>
-      )}
-    </div>
-  );
-};
 
 // ── Sélecteur de programme avec recherche ─────────────────────────────────────
 const ProgramSection = ({ programs, onProgramSelect }) => {
@@ -323,7 +300,14 @@ const Create = ({ user }) => {
 
         <form onSubmit={handleSubmit(onSubmit)} className="p-8 max-w-4xl flex flex-col gap-5">
           {/* Alerte */}
-          {alert && <Alert type={alert.type} message={alert.message} action={alert.action} />}
+          {alert && (
+            <FloatingAlert
+              type={alert.type}
+              message={alert.message}
+              action={alert.action}
+              onClose={() => setAlert(null)}
+            />
+          )}
 
           {/* ── Section 1 : Identité ── */}
           <Section title="Identité" subtitle="Informations personnelles de l'étudiant">

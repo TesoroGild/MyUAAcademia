@@ -2,7 +2,7 @@ import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { HiPlus, HiX, HiPencil, HiCheck, HiExclamation, HiBriefcase, HiClock, HiCurrencyDollar } from "react-icons/hi";
+import { HiPlus, HiX, HiPencil, HiBriefcase, HiClock, HiCurrencyDollar } from "react-icons/hi";
 import { Link } from "react-router-dom";
 import { createContractS, getContractsS, getAssignmentsS } from "../../../services/employee.service";
 import { assignmentStatus, periodLabel } from "../../../utils/assignment.util";
@@ -15,6 +15,7 @@ import {
   labelOf,
   offerState,
 } from "../../../utils/contract.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -31,21 +32,6 @@ const Field = ({ label, error, hint, required, children }) => (
     {error && <p className="text-xs text-red-600">{error}</p>}
   </div>
 );
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 const DEPARTMENTS = [
   "Danse",
@@ -195,11 +181,7 @@ const ContractCreate = ({ user }) => {
             </button>
           </div>
 
-          {alert && (
-            <div className="px-8 pt-4">
-              <Alert type={alert.type} message={alert.message} />
-            </div>
-          )}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           {/* Filtres */}
           <div className="px-8 pt-4 shrink-0 flex flex-wrap gap-2">

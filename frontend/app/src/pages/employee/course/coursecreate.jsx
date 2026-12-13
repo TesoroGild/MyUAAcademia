@@ -2,7 +2,7 @@ import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { HiCheck, HiExclamation, HiX, HiPlus } from "react-icons/hi";
+import { HiCheck, HiPlus } from "react-icons/hi";
 import {
   createClasseCourseS,
   getClassesCoursesS,
@@ -13,6 +13,7 @@ import { getProgramsS } from "../../../services/program.service";
 import { SESSIONS } from "../../../utils/sessions.util";
 import SessionCopyPanel from "./sessioncopypanel";
 import { overlaps } from "../../../utils/planning.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -25,21 +26,6 @@ const Field = ({ label, error, children }) => (
     {error && <p className="text-xs text-red-600">{error}</p>}
   </div>
 );
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
 const HEURES_DEBUT = [
@@ -296,7 +282,7 @@ const CourseCreate = ({ user }) => {
             </div>
 
             {/* Alertes */}
-            {alert && <Alert type={alert.type} message={alert.message} />}
+            {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
             {/* Formulaire */}
             <form
