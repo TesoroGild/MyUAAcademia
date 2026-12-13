@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyUAAcademiaB.Dto;
+using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -31,11 +32,9 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult CreateContract([FromBody] ContractTCDto contractToCreate)
         {
-            if (contractToCreate == null) return BadRequest(ModelState);
-
             var roleError = CheckGrantedRole(contractToCreate.GrantedRole);
             if (roleError != null)
-                return BadRequest(new { success = false, message = roleError });
+                return this.BadRequestError(roleError);
 
             string codeEmp = contractToCreate.TypeOfEmployment == EmploymentType.FullTime ? "1" : "2";
 
@@ -83,7 +82,7 @@ namespace MyUAAcademiaB.Controllers
             var prefix = codeEmp + codeOffer + codeDept + codeFac;
             var sequence = _contractInterface.NextContractSequence(prefix);
             if (sequence == null)
-                return Conflict(new { success = false, message = "Plus aucun numéro disponible pour ce type de poste." });
+                return this.ConflictError("Plus aucun numéro disponible pour ce type de poste.");
 
             contractToCreate.Code = prefix + sequence.Value.ToString("D3");
             var contractMap = _mapper.Map<Contracts>(contractToCreate);
@@ -95,13 +94,7 @@ namespace MyUAAcademiaB.Controllers
             }
             catch (DbUpdateException)
             {
-                return Conflict(new { success = false, message = "Un poste vient d'être créé avec le même numéro. Réessayez." });
-            }
-
-            if (contractCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création du programme.");
-                return StatusCode(500, ModelState);
+                return this.ConflictError("Un poste vient d'être créé avec le même numéro. Réessayez.");
             }
 
             return Ok(contractCreated);
@@ -125,9 +118,6 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetContracts()
         {
             var contracts = _contractInterface.GetContracts();
-
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(contracts);
         }

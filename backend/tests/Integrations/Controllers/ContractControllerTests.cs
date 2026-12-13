@@ -86,7 +86,7 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task CreateContract_Returns500_WhenInterfaceReturnsNull()
+        public async Task CreateContract_DatabaseFails_Returns500_InTheCommonFormat()
         {
             // Arrange — le repository échoue
             var contractDto = new ContractTCDto
@@ -107,9 +107,10 @@ namespace integrations.Controllers
                 GrantedRole = UserRole.Professor
             };
 
+            // Une vraie panne de base lève une exception : le gestionnaire global répond 500 au format commun
             _contractInterfaceMock
                 .Setup(x => x.CreateContract(It.IsAny<Contracts>()))
-                .Returns((Contracts)null);
+                .Throws(new InvalidOperationException("base indisponible"));
 
             _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
@@ -122,6 +123,9 @@ namespace integrations.Controllers
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("message").GetString().Should().NotContain("base indisponible");
         }
 
         //Il manque beaucoup de cas
