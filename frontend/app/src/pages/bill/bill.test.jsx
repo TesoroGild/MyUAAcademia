@@ -193,6 +193,14 @@ describe("Bill — Statut de paiement", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+describe("Bill — Chargement refusé", () => {
+  it("affiche le message du back au lieu d'une liste vide", async () => {
+    getStudentBillsS.mockResolvedValue({ success: false, status: 404, message: "Étudiant introuvable." });
+    renderBill();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Étudiant introuvable.");
+  });
+});
+
 describe("Bill — Historique", () => {
   it("The history is hidden by default", async () => {
     await renderBillLoaded();
