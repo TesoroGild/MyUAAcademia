@@ -55,20 +55,6 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public ICollection<Bills> GetExpiredBillsBefore(DateTime beforeDate)
-        {
-            return _context.Bills.Where(bi => bi.DeadLine < beforeDate)
-                .OrderByDescending(bi => bi.DeadLine)
-                .ToList();
-        }
-
-        public ICollection<Bills> GetExpiredBillsAfter(DateTime afterDate)
-        {
-            return _context.Bills.Where(bi => bi.DeadLine > afterDate)
-                .OrderByDescending(bi => bi.DeadLine)
-                .ToList();
-        }
-
         public ICollection<BillCoursePrice> GetSessionBill(string permanentCode, string yearCourse, string sessionCourse)
         {
             var coursesId = _context.UserCourses.Where(sc => sc.PermanentCode == permanentCode)

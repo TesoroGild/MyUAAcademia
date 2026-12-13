@@ -6,7 +6,6 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
-using System.Globalization;
 
 namespace MyUAAcademiaB.Controllers
 {
@@ -117,42 +116,6 @@ namespace MyUAAcademiaB.Controllers
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(billsPaidLate);
-        }
-
-        [HttpPost("expiredBillsBefore")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
-        public IActionResult GetExpiredBillsBefore([FromBody] string date)
-        {
-            if (string.IsNullOrEmpty(date))
-            {
-                return BadRequest("Invalid date.");
-            }
-
-            var parsedDate = DateTime.Parse(date, new CultureInfo("en-US"));
-            var billsExpiredBefore = _mapper.Map<List<BillDto>>(_billInterface.GetExpiredBillsBefore(parsedDate));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(billsExpiredBefore);
-        }
-
-        [HttpPost("expiredBillsAfter")]
-        [ProducesResponseType(200, Type = typeof(IEnumerable<BillDto>))]
-        [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}")]
-        public IActionResult GetExpiredBillsAfter([FromBody] string date)
-        {
-            if (string.IsNullOrEmpty(date))
-            {
-                return BadRequest("Invalid date.");
-            }
-
-            var parsedDate = DateTime.Parse(date, new CultureInfo("en-US"));
-            var billsExpiredAfter = _mapper.Map<List<BillDto>>(_billInterface.GetExpiredBillsAfter(parsedDate));
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
-            return Ok(billsExpiredAfter);
         }
 
         [HttpGet("bills/{permanentCode}")]
