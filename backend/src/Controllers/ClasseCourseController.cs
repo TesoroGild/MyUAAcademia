@@ -19,11 +19,13 @@ namespace MyUAAcademiaB.Controllers
         private readonly IClasseCourseService _classeCourseService;
         private readonly IMapper _mapper;
         private readonly IUserProgramInterface _userProgramInterface;
+        private readonly IEmployeeInterface _employeeInterface;
 
         public ClasseCourseController(IClasseCourseInterface classeCourseInterface,
             IClasseCourseService classeCourseService, IUserProgramInterface userProgramInterface,
-            IMapper mapper)
+            IEmployeeInterface employeeInterface, IMapper mapper)
         {
+            _employeeInterface = employeeInterface;
             _classeCourseInterface = classeCourseInterface;
             _userProgramInterface = userProgramInterface;
             _classeCourseService = classeCourseService;
@@ -38,16 +40,9 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
-            if (classeCourseToCreate == null) return BadRequest(ModelState);
-
             var classeCourseToCreateMap = _mapper.Map<ClassesCourses>(classeCourseToCreate);
+            // Une panne de base remonte au gestionnaire global (500)
             var newSchedule = _classeCourseInterface.ScheduleACourse(classeCourseToCreateMap);
-
-            if (newSchedule == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création d'un cours dans une salle.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(newSchedule);
         }
@@ -61,7 +56,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult CopySession([FromBody] CopySessionDto dto)
         {
-            if (dto == null) return BadRequest(ModelState);
 
             var actor = new RegistrationActor(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "", User.IsStaff());
             var r = _classeCourseService.CopySession(actor, dto);
@@ -69,10 +63,7 @@ namespace MyUAAcademiaB.Controllers
             return r.Result.Outcome switch
             {
                 ReviewOutcome.Ok => Ok(new { success = true, copied = r.Copied, withoutProfessor = r.WithoutProfessor, skipped = r.Skipped }),
-                ReviewOutcome.BadRequest => BadRequest(new { success = false, code = r.Result.Code, message = r.Result.Message }),
-                ReviewOutcome.NotFound => NotFound(new { success = false, code = r.Result.Code, message = r.Result.Message }),
-                ReviewOutcome.Conflict => Conflict(new { success = false, code = r.Result.Code, message = r.Result.Message }),
-                _ => StatusCode(500)
+                _ => this.FromFailure(r.Result)
             };
         }
 
@@ -85,7 +76,7 @@ namespace MyUAAcademiaB.Controllers
         {
             var r = _classeCourseService.GetProgramSessionClassesCourses(programSession);
             if (r.Result.Outcome != ReviewOutcome.Ok)
-                return BadRequest(new { success = false, code = r.Result.Code, message = r.Result.Message });
+                return this.FromFailure(r.Result);
 
             return Ok(_mapper.Map<List<ClasseCourseDto>>(r.Courses));
         }
@@ -97,8 +88,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var classesCourses = _mapper.Map<List<ClasseCourseDto>>(_classeCourseInterface.GetClasseCourse());
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(classesCourses);
         }
 
@@ -109,8 +98,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var classesCourses = _mapper.Map<List<ClasseCourseDto>>(_classeCourseInterface.GetClasseCoursesByProgram(title));
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(classesCourses);
         }
 
@@ -120,7 +107,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetStudentSessionCourse(UserSessionInfos userSessionInfos)
         {
-            if (userSessionInfos == null) return BadRequest(ModelState);
 
             if (!this.IsOwnerOrStaff(userSessionInfos.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
@@ -138,7 +124,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetClasseCourseBySessions([FromBody] SessionKeyDto session, string permanentCode)
         {
-            if (session == null) return BadRequest(ModelState);
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
 
@@ -148,9 +133,7 @@ namespace MyUAAcademiaB.Controllers
             return available.Result.Outcome switch
             {
                 ReviewOutcome.Ok => Ok(available.Courses),
-                ReviewOutcome.BadRequest => BadRequest(new { success = false, code = available.Result.Code, message = available.Result.Message }),
-                ReviewOutcome.Conflict => Conflict(new { success = false, code = available.Result.Code, message = available.Result.Message }),
-                _ => StatusCode(500)
+                _ => this.FromFailure(available.Result)
             };
         }
 
@@ -161,39 +144,29 @@ namespace MyUAAcademiaB.Controllers
         {
             var professorCourses = await _classeCourseInterface.GetProfessorCourses(profCode);
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(professorCourses);
         }
 
 
         /*UPDATE*/
         [HttpPut("assign-prof-course")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(400)]
+        [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         [Authorize(Policy = "NotDemo")]
         public async Task<IActionResult> AssignProfToClasseCourse([FromBody] ProfCCoursesIdDto profCourseIds)
         {
-            if (profCourseIds == null) return BadRequest(ModelState);
+            if (!_classeCourseInterface.IsClasseExist(profCourseIds.ClassCourseId + ""))
+                return this.NotFoundError("Séance introuvable.");
 
-            var courseExist = _classeCourseInterface.IsClasseExist(profCourseIds.ClassCourseId + "");
+            // Avant : un code de professeur inconnu faisait échouer l'écriture en base (500)
+            if (!_employeeInterface.EmployeeExists(profCourseIds.ProfessorCode))
+                return this.NotFoundError("Professeur introuvable.");
 
-            if (!courseExist)
-            {
-                return StatusCode(400, new { message = "Le prof ou le cours n'existe pas" });
-            }
+            // 0 ligne modifiée quand le même professeur est réassigné : ce n'est pas une erreur (c'était un 500)
+            await _classeCourseInterface.AddProfessor(profCourseIds);
 
-            var rslt = await _classeCourseInterface.AddProfessor(profCourseIds);
-
-            if (rslt <= 0)
-            {
-                ModelState.AddModelError("", "Erreur lors de l'assignation du professeur.");
-                return StatusCode(500, ModelState);
-            }
-
-            return Ok(true);
+            return this.Done("Professeur assigné à la séance.");
         }
     }
 }
