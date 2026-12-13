@@ -213,10 +213,7 @@ namespace MyUAAcademiaB.Controllers
         private IActionResult FromAssignment(AssignmentResult r, bool created = false) => r.Result.Outcome switch
         {
             ReviewOutcome.Ok => created ? StatusCode(201, r.Assignment) : Ok(r.Assignment),
-            ReviewOutcome.NotFound => this.NotFoundError(r.Result.Message!),
-            ReviewOutcome.Conflict => this.ConflictError(r.Result.Message!, r.Result.Code),
-            ReviewOutcome.Forbidden => this.Forbidden(r.Result.Code!, r.Result.Message!),
-            _ => this.BadRequestError(r.Result.Message!)
+            _ => this.FromFailure(r.Result)
         };
 
         /*UPDATE*/

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
+using MyUAAcademiaB.Models;
 using System.Security.Claims;
 
 namespace MyUAAcademiaB.Helper
@@ -30,6 +31,16 @@ namespace MyUAAcademiaB.Helper
         // 409 : conflit avec l'existant (existe déjà, créneau pris…)
         public static IActionResult ConflictError(this ControllerBase c, string message, string? code = null, object? errors = null) =>
             c.Error(StatusCodes.Status409Conflict, message, code, errors);
+
+        // Échec métier prévu (ReviewResult des services) → code HTTP et format commun ; le code métier suit quand il existe
+        public static IActionResult FromFailure(this ControllerBase c, ReviewResult r) => r.Outcome switch
+        {
+            ReviewOutcome.NotFound => c.NotFoundError(r.Message!, r.Code),
+            ReviewOutcome.Conflict => c.ConflictError(r.Message!, r.Code),
+            ReviewOutcome.Forbidden => c.Forbidden(r.Code!, r.Message!),
+            ReviewOutcome.BadRequest => c.BadRequestError(r.Message!, r.Code),
+            _ => throw new InvalidOperationException($"FromFailure appelé avec un résultat {r.Outcome}.")
+        };
 
         // Action réussie sans données à renvoyer : 200 { success: true, message }
         public static IActionResult Done(this ControllerBase c, string message) => c.Ok(new ApiDone(message));

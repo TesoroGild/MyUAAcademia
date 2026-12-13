@@ -5,6 +5,7 @@ using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
+using MyUAAcademiaB.Middlewares;
 using MyUAAcademiaB.Models;
 using System.Security.Claims;
 
@@ -36,12 +37,8 @@ namespace MyUAAcademiaB.Controllers
             {
                 ReviewOutcome.Ok when includePrograms =>
                     Ok(new { success = true, message = okMessage, programs = _userProgramService.BuildStudentPrograms(permanentCode) }),
-                ReviewOutcome.Ok =>
-                    Ok(new { success = true, message = okMessage }),
-                ReviewOutcome.BadRequest => BadRequest(new { success = false, message = result.Message }),
-                ReviewOutcome.NotFound => NotFound(new { success = false, message = result.Message }),
-                ReviewOutcome.Conflict => Conflict(new { success = false, message = result.Message }),
-                _ => StatusCode(500)
+                ReviewOutcome.Ok => this.Done(okMessage),
+                _ => this.FromFailure(result)
             };
 
 
@@ -50,12 +47,12 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)},{nameof(UserRole.Director)},{nameof(UserRole.Secretary)}")]
         public IActionResult Review([FromBody] ReviewApplicationsDto dto)
         {
-            if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
-                return this.Forbidden(ForbiddenCodes.DemoAccount, "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
+            if (this.IsDemo() && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
+                return this.DemoScopeForbidden();
 
             var adminCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            if (adminCode == null) return Unauthorized();
+            if (adminCode == null) return this.UnauthorizedError(ForbiddenCodeResultHandler.SessionRequiredMessage);
 
             return ToResponse(_userProgramService.Review(adminCode, dto), dto.PermanentCode, "Décisions enregistrées.");
         }
@@ -66,7 +63,7 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult Respond([FromBody] RespondApplicationsDto dto)
         {
             var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (code == null) return Unauthorized();
+            if (code == null) return this.UnauthorizedError(ForbiddenCodeResultHandler.SessionRequiredMessage);
 
             return ToResponse(_userProgramService.Respond(code, dto), code, "Réponses enregistrées.", includePrograms: false);
         }
@@ -77,7 +74,7 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult Apply([FromBody] ApplyDto dto)
         {
             var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (code == null) return Unauthorized();
+            if (code == null) return this.UnauthorizedError(ForbiddenCodeResultHandler.SessionRequiredMessage);
 
             return ToResponse(_userProgramService.Apply(code, null, dto.Titles), code,
                 "Candidatures enregistrées.", includePrograms: false);
@@ -88,14 +85,13 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult CreateForStudent([FromBody] CreateForStudentDto dto)
         {
             var staffCode = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (staffCode == null) return Unauthorized();
+            if (staffCode == null) return this.UnauthorizedError(ForbiddenCodeResultHandler.SessionRequiredMessage);
 
-            if (User.HasClaim("isDemo", "true") && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
-                return this.Forbidden(ForbiddenCodes.DemoAccount,
-                    "Un compte de démonstration ne peut traiter que les dossiers de démonstration.");
+            if (this.IsDemo() && !_userProgramInterface.IsDemoStudent(dto.PermanentCode))
+                return this.DemoScopeForbidden();
 
             if (_userInterface.GetUser(dto.PermanentCode) == null)
-                return NotFound(new { success = false, message = "Étudiant introuvable." });
+                return this.NotFoundError("Étudiant introuvable.");
 
             return ToResponse(_userProgramService.Apply(dto.PermanentCode, staffCode, dto.Titles),
                 dto.PermanentCode, "Candidatures enregistrées.", includePrograms: false);
@@ -115,8 +111,6 @@ namespace MyUAAcademiaB.Controllers
             var studentsInTheProgram = students.Where(s => studentsInProgram.Contains(s.PermanentCode)).ToList();
 
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(studentsInTheProgram);
         }
 
@@ -127,7 +121,7 @@ namespace MyUAAcademiaB.Controllers
         public IActionResult GetMyApplications()
         {
             var code = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (code == null) return Unauthorized();
+            if (code == null) return this.UnauthorizedError(ForbiddenCodeResultHandler.SessionRequiredMessage);
 
             var programs = _userProgramService.BuildStudentPrograms(code)
                 .OrderBy(p => p.AppliedAt)
