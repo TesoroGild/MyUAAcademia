@@ -8,12 +8,17 @@ const extractMessage = (data) => {
   return data.message ?? data[""]?.[0] ?? firstValidationError(data.errors) ?? data.title ?? null;
 };
 
-export const fail = (error, fallback = "Une erreur est survenue.") =>
-  error.response
-    ? {
-        success: false,
-        status: error.response.status,
-        code: error.response.data?.code,
-        message: extractMessage(error.response.data) ?? fallback,
-      }
-    : { success: false, message: "Impossible de contacter le serveur" };
+// `errors` (détail par champ ou par ligne, ex. les étudiants refusés d'un lot) n'est ajouté que s'il existe
+export const fail = (error, fallback = "Une erreur est survenue.") => {
+  if (!error.response) return { success: false, message: "Impossible de contacter le serveur" };
+  const { status, data } = error.response;
+  const errors =
+    data && typeof data === "object" && data.errors && typeof data.errors === "object" ? data.errors : null;
+  return {
+    success: false,
+    status,
+    code: data?.code,
+    message: extractMessage(data) ?? fallback,
+    ...(errors && { errors }),
+  };
+};

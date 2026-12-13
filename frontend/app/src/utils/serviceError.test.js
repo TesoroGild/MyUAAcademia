@@ -55,3 +55,20 @@ describe("fail — formats d'erreur du back", () => {
     });
   });
 });
+
+describe("fail — détail des erreurs (errors)", () => {
+  it("transmet errors à la page, par exemple les lignes refusées d'un lot", () => {
+    const res = fail(
+      httpError(404, {
+        success: false,
+        message: "Étudiants introuvables : GONE-7. Aucune note n'a été enregistrée.",
+        errors: { permanentCodes: ["GONE-7"] },
+      }),
+    );
+    expect(res.errors).toEqual({ permanentCodes: ["GONE-7"] });
+  });
+
+  it("n'ajoute pas errors quand le back n'en envoie pas", () => {
+    expect(fail(httpError(404, { success: false, message: "Introuvable." }))).not.toHaveProperty("errors");
+  });
+});
