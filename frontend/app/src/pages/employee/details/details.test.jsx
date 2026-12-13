@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { vi } from "vitest";
 import EmployeeDetails from "./details";
@@ -71,7 +71,8 @@ describe("Profil employé — enregistrement par l'admin", () => {
     renderAs(ADMIN);
     fireEvent.click(await screen.findByText("Modifier le profil"));
     fireEvent.change(screen.getByLabelText(/^Nom/), { target: { value: "Dupond" } });
-    fireEvent.click(screen.getByText("Enregistrer les modifications"));
+    // L'enregistrement est asynchrone et met la page à jour à son retour : on l'attend
+    await act(async () => fireEvent.click(screen.getByText("Enregistrer les modifications")));
   };
 
   it("envoie l'identité et les coordonnées connues, sans mot de passe ni champ vide, puis met l'affichage à jour", async () => {

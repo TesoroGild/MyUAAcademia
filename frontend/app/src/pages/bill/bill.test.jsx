@@ -70,6 +70,14 @@ const renderBill = () =>
     </MemoryRouter>,
   );
 
+// Rendu complet : factures, puis cours de la facture affichée (deux chargements en chaîne).
+// Les tests qui vérifient l'état initial attendent la fin des deux, sinon ils se terminent avant
+// (« not wrapped in act »)
+const renderBillLoaded = async () => {
+  renderBill();
+  await screen.findByText(/INF101/);
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   getStudentBillsS.mockResolvedValue([mockBillUnpaid, mockBillPaid]);
@@ -98,7 +106,7 @@ describe("Bill — Chargement initial", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Bill — Onglets de session", () => {
   it("Displays the 3 most recent sessions, with their year", async () => {
-    renderBill();
+    await renderBillLoaded();
     expect(screen.getByText("Été 2025")).toBeInTheDocument();
     expect(screen.getByText("Automne 2025")).toBeInTheDocument();
     expect(screen.getByText("Hiver 2026")).toBeInTheDocument();
@@ -187,7 +195,7 @@ describe("Bill — Statut de paiement", () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Bill — Historique", () => {
   it("The history is hidden by default", async () => {
-    renderBill();
+    await renderBillLoaded();
     expect(screen.queryByText("Aucune facture trouvée.")).not.toBeInTheDocument();
   });
 
