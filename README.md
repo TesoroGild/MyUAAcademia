@@ -259,7 +259,7 @@ Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 ## 🧭 Roadmap
 
 **DevOps and cloud**
-- [ ] Prettier, commitlint and husky (pre-commit checks)
+- [x] Prettier, commitlint and husky (pre-commit checks)
 - [ ] Kubernetes
 - [ ] Observability: centralised logs and alerts
 - [ ] Integration tests on a real PostgreSQL database

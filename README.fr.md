@@ -259,7 +259,7 @@ Variables d'environnement (en anglais) : [docs/CONFIGURATION.md](docs/CONFIGURAT
 ## 🧭 Roadmap
 
 **DevOps et cloud**
-- [ ] Prettier, commitlint et husky (vérifications avant commit)
+- [x] Prettier, commitlint et husky (vérifications avant commit)
 - [ ] Kubernetes
 - [ ] Observabilité : logs centralisés et alertes
 - [ ] Tests d'intégration sur une vraie base PostgreSQL
