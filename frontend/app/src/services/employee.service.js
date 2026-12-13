@@ -67,14 +67,7 @@ export const getEmployeeS = async (code) => {
     const response = await axios.get(`${backend_url}/Employee/employee/${code}`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -83,14 +76,7 @@ export const getEmployeesS = async () => {
     const response = await axios.get(`${backend_url}/Employee/employees`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
