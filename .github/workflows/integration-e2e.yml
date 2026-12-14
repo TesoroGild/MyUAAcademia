@@ -8,6 +8,7 @@ on:
 
 # Three test levels, one job each, run in parallel (see the README):
 #   integration-tests : back-end integration tests, repositories replaced by mocks
+#   database-tests    : back-end tests on a real PostgreSQL 18 started by Testcontainers (no mocks)
 #   e2e-mocked        : Playwright, every /api call intercepted (fast UI checks, no API, no database)
 # The deployment only starts once every job is green.
 jobs:
@@ -42,7 +43,31 @@ jobs:
           DOTNET_hostBuilder__reloadConfigOnChange: "false"
 
   # ----------------------------------------------------
-  # JOB 2 : PLAYWRIGHT WITH MOCKED NETWORK (frontend/app/e2e)
+  # JOB 2 : BACK-END TESTS ON A REAL POSTGRESQL (backend/tests/Databases)
+  # The test project starts its own PostgreSQL 18 container (Testcontainers): it only needs Docker,
+  # which ubuntu-latest provides. No `services:` block, no secret.
+  # Migrations and seed come from the application itself; nothing is mocked.
+  # ----------------------------------------------------
+  database-tests:
+    name: Back database tests (real PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v5.2.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run database tests (Testcontainers, PostgreSQL 18)
+        run: dotnet test ./tests/Databases/ --configuration Release --logger "console;verbosity=detailed"
+        working-directory: ./backend/
+
+  # ----------------------------------------------------
+  # JOB 3 : PLAYWRIGHT WITH MOCKED NETWORK (frontend/app/e2e)
   # Every /api call is intercepted: no API and no database are started here.
   # ----------------------------------------------------
   e2e-mocked:
@@ -106,10 +131,10 @@ jobs:
           retention-days: 5
 
   # ----------------------------------------------------
-  # JOB 3 : CALLING DEPLOYMENT WORKFLOW
+  # JOB 4 : CALLING DEPLOYMENT WORKFLOW
   # ----------------------------------------------------
   call-deployment-worker:
-    needs: [integration-tests, e2e-mocked]
+    needs: [integration-tests, database-tests, e2e-mocked]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     # On pointe vers le fichier numéro 1
