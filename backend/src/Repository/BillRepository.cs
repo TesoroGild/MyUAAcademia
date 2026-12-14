@@ -43,7 +43,7 @@ namespace MyUAAcademiaB.Repository
 
         public ICollection<Bills> GetExpiredBills()
         {
-            return _context.Bills.Where(bi => bi.DeadLine < DateTime.Now)
+            return _context.Bills.Where(bi => bi.DeadLine < DateTime.UtcNow)
                 .OrderByDescending(bi => bi.DeadLine)
                 .ToList();
         }
@@ -51,20 +51,6 @@ namespace MyUAAcademiaB.Repository
         public ICollection<Bills> GetBillsPaidLate()
         {
             return _context.Bills.Where(bi => bi.DeadLine < bi.DateOfPaiement)
-                .OrderByDescending(bi => bi.DeadLine)
-                .ToList();
-        }
-
-        public ICollection<Bills> GetExpiredBillsBefore(DateTime beforeDate)
-        {
-            return _context.Bills.Where(bi => bi.DeadLine < beforeDate)
-                .OrderByDescending(bi => bi.DeadLine)
-                .ToList();
-        }
-
-        public ICollection<Bills> GetExpiredBillsAfter(DateTime afterDate)
-        {
-            return _context.Bills.Where(bi => bi.DeadLine > afterDate)
                 .OrderByDescending(bi => bi.DeadLine)
                 .ToList();
         }
@@ -134,39 +120,30 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
+        // 1 : facture mise à jour ; 0 : montant nul, facture supprimée. Une panne remonte au gestionnaire global.
         public int UpdateBill(Bills bill)
         {
-            try
-            {
-                if (bill.Amount <= 0)
-                {
-                    _context.Bills.Remove(bill);
-                    return 0;
-                }
-                else
-                {
-                    _context.Bills.Update(bill);
-                    _context.SaveChanges();
-                    return 1;
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"An error occurred while updating the bill: {ex.Message}");
-                return -1;
-            }
+            if (bill.Amount <= 0)
+                _context.Bills.Remove(bill);   // la suppression n'était jamais enregistrée (SaveChanges manquant)
+            else
+                _context.Bills.Update(bill);
+
+            _context.SaveChanges();
+            return bill.Amount <= 0 ? 0 : 1;
         }
 
         public async Task<int> PayTheBill(BillToUpdateDto billToUpdate)
         {
+            // Une facture par étudiant, session et année : sans l'année, Automne 2025 et Automne 2026 se confondaient
             var bill = await _context.Bills
                 .FirstOrDefaultAsync(b => b.PermanentCode == billToUpdate.PermanentCode
-                && b.SessionStudy == billToUpdate.SessionStudy && b.SessionStudy == billToUpdate.SessionStudy);
+                && b.SessionStudy == billToUpdate.SessionStudy && b.YearStudy == billToUpdate.YearStudy);
 
             if (bill == null)
                 return 0;
 
             bill.AmountPaid = billToUpdate.AmountPaid;
+            bill.DateOfPaiement = DateTime.UtcNow;   // moment du dernier paiement
 
             return await _context.SaveChangesAsync();
         }

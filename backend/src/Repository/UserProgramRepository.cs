@@ -16,25 +16,12 @@ namespace MyUAAcademiaB.Repository
         }
 
         /*CREATE*/
-        public UserProgramEnrollment RegisterAStudentToAProgram(UserProgramEnrollment userProgramToRegister)
-        {
-            _context.Add(userProgramToRegister);
-            _context.SaveChanges();
-            return userProgramToRegister;
-        }
-
         /*READ*/
         public ICollection<string> GetStudentsInTheProgram(string progTitle)
         {
             return _context.UserProgramEnrollments
                 .Where(up => up.Title == progTitle && up.Status == ApplicationStatus.Enrolled)
                 .Select(up => up.PermanentCode)
-                .ToList();
-        }
-
-        public ICollection<UserProgramEnrollment> GetStudentsRegistered()
-        {
-            return _context.UserProgramEnrollments.OrderBy(upe => upe.EnrollmentDate)
                 .ToList();
         }
 

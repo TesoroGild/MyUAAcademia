@@ -3,7 +3,7 @@ import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
-import { HiCheck, HiX, HiPlus, HiPencil, HiExclamation } from "react-icons/hi";
+import { HiCheck, HiX, HiPlus, HiPencil } from "react-icons/hi";
 import { createCourseS, getCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
@@ -11,6 +11,8 @@ import { useTableControls } from "../../../hooks/useTableControls";
 import SortableHeader from "../../../components/SortableHeader";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
+import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -24,21 +26,6 @@ const Field = ({ label, error, hint, children }) => (
     {error && <p className="text-xs text-red-600">{error}</p>}
   </div>
 );
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 // Badge session Oui/Non
 const SessionBadge = ({ value }) =>
@@ -109,7 +96,9 @@ const Class = ({ user }) => {
 
   const getCourses = async () => {
     try {
-      setCourseList(await getCoursesS());
+      const { list, error } = listOrError(await getCoursesS(), "Impossible de charger les cours.");
+      setCourseList(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -117,7 +106,9 @@ const Class = ({ user }) => {
 
   const getPrograms = async () => {
     try {
-      setPrograms(await getProgramsS());
+      const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+      setPrograms(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -158,7 +149,7 @@ const Class = ({ user }) => {
     try {
       const payload = { ...data, employeeCode: user?.code, programTitle };
       const result = await createCourseS(payload);
-      if (result) {
+      if (result.success) {
         showAlert(
           "success",
           panel === "create" ? `Cours "${data.sigle}" créé avec succès.` : `Cours "${data.sigle}" modifié.`,
@@ -166,7 +157,7 @@ const Class = ({ user }) => {
         await getCourses();
         closePanel();
       } else {
-        showAlert("error", "Une erreur est survenue.");
+        showAlert("error", result.message);
       }
     } catch {
       showAlert("warning", "Impossible de contacter le serveur.");
@@ -211,11 +202,7 @@ const Class = ({ user }) => {
             </button>
           </div>
 
-          {alert && (
-            <div className="px-8 pt-4">
-              <Alert type={alert.type} message={alert.message} />
-            </div>
-          )}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           {/* Filtre programme */}
           <div className="px-8 pt-4 shrink-0 flex flex-wrap items-center gap-3">

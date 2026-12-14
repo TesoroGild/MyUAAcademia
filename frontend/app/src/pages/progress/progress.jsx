@@ -5,6 +5,8 @@ import { HiChevronDown, HiCheck, HiClock, HiAcademicCap } from "react-icons/hi";
 import { getProgramCoursesS, getStudentCoursesS } from "../../services/course.service";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
+import { listOrError } from "../../utils/listResult.util";
+import FloatingAlert from "../../components/FloatingAlert";
 
 // ── Statut d'un cours ────────────────────────────────────────────────────────
 // "done"    = réussi (mention != E et != null)
@@ -118,6 +120,7 @@ const Progress = ({ user }) => {
   const [programCourses, setProgramCourses] = useState([]);
   const [studentCourses, setStudentCourses] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     const fetchInitial = async () => {
@@ -134,6 +137,10 @@ const Progress = ({ user }) => {
         }
 
         if (coursRes.success) setStudentCourses(coursRes.courses);
+
+        // Programmes ou cours suivis refusés : message du back, au lieu d'un cheminement vide
+        const failed = [progRes, coursRes].find((r) => !r.success);
+        if (failed) setLoadError(failed.message ?? "Impossible de charger votre cheminement.");
       } catch (e) {
         console.error(e);
       }
@@ -146,8 +153,13 @@ const Progress = ({ user }) => {
     const loadProgramCourses = async (title) => {
       setIsLoading(true);
       try {
-        const courses = await getProgramCoursesS({ programsTitles: [title] });
-        setProgramCourses(courses);
+        const { list, error } = listOrError(
+          await getProgramCoursesS({ programsTitles: [title] }),
+          "Impossible de charger les cours du programme.",
+        );
+        setProgramCourses(list);
+        // Seulement en cas d'échec : un succès ne doit pas effacer l'erreur du chargement initial
+        if (error) setLoadError(error);
       } catch (e) {
         console.error(e);
       } finally {
@@ -174,6 +186,7 @@ const Progress = ({ user }) => {
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={userPicture} />
 
+      {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">

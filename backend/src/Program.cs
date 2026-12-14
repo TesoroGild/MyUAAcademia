@@ -11,6 +11,7 @@ using Microsoft.OpenApi;
 using MyUAAcademiaB;
 using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
@@ -94,7 +95,7 @@ builder.Services.AddControllers()
                         .ToArray());
 
             var message = errors.Values.SelectMany(x => x).FirstOrDefault() ?? "Requête invalide.";
-            return new BadRequestObjectResult(new { success = false, message, errors });
+            return new BadRequestObjectResult(new ApiError(message, Errors: errors));
         };
     })
     .AddJsonOptions(x =>
@@ -169,14 +170,11 @@ builder.Services.AddAuthentication("Bearer")
                 }
                 return Task.CompletedTask;
             },
+            // Jeton refusé (expiré, signature) : utile au débogage, sans bruit à chaque requête valide
             OnAuthenticationFailed = context =>
             {
-                Console.WriteLine($"Auth failed: {context.Exception.Message}");
-                return Task.CompletedTask;
-            },
-            OnTokenValidated = context =>
-            {
-                Console.WriteLine("Token validé avec succès");
+                context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Auth").LogInformation("Jeton refusé : {Reason}", context.Exception.Message);
                 return Task.CompletedTask;
             }
         };
@@ -369,7 +367,7 @@ app.Use(async (context, next) =>
     await next(context);
 
     chronometre.Stop();
-    Console.WriteLine($"[C#] {context.Request.Method} {context.Request.Path} took {chronometre.ElapsedMilliseconds}ms");
+    app.Logger.LogDebug("{Method} {Path} : {Elapsed} ms", context.Request.Method, context.Request.Path, chronometre.ElapsedMilliseconds);
 });
 
 // CORS (avant auth — pour gérer le preflight OPTIONS)

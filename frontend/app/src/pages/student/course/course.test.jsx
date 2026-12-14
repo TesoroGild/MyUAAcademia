@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import CourseEnrollment from "./course";
 import { getProgramSessionCoursesS, enrollStudentsInCoursesS } from "../../../services/course.service";
@@ -35,12 +35,23 @@ beforeEach(() => {
   getProgramSessionCoursesS.mockResolvedValue([COURSE]);
 });
 
+// La page charge les programmes au montage : on attend cette mise à jour avant d'agir,
+// sinon elle arrive après le test (« not wrapped in act »)
+const renderPage = async () => {
+  render(<CourseEnrollment user={{}} />);
+  await act(async () => {});
+};
+
 const chooseSession = (value) => fireEvent.change(screen.getByLabelText("Session"), { target: { value } });
-const chooseProgram = async () => fireEvent.click(await screen.findByText("INF"));
+// Choisir un programme charge ses étudiants et ses séances en parallèle : on attend les deux
+const chooseProgram = async () => {
+  const program = await screen.findByText("INF");
+  await act(async () => fireEvent.click(program));
+};
 
 describe("Inscription par le personnel — choix de la session", () => {
-  it("ne propose aucune session terminée", () => {
-    render(<CourseEnrollment user={{}} />);
+  it("ne propose aucune session terminée", async () => {
+    await renderPage();
     const options = within(screen.getByLabelText("Session"))
       .getAllByRole("option")
       .map((o) => o.textContent);
@@ -48,7 +59,7 @@ describe("Inscription par le personnel — choix de la session", () => {
   });
 
   it("envoie l'année de la session avec le programme", async () => {
-    render(<CourseEnrollment user={{}} />);
+    await renderPage();
     chooseSession("Hiver|2027");
     await chooseProgram();
     await waitFor(() =>
@@ -61,8 +72,8 @@ describe("Inscription par le personnel — choix de la session", () => {
     expect(await screen.findByText("INF1070")).toBeInTheDocument();
   });
 
-  it("affiche le badge « hors période » pour une session en cours (locked), pas en période d'inscription", () => {
-    render(<CourseEnrollment user={{}} />);
+  it("affiche le badge « hors période » pour une session en cours (locked), pas en période d'inscription", async () => {
+    await renderPage();
     chooseSession("Automne|2026");
     expect(screen.getByText("Hors période")).toBeInTheDocument();
     chooseSession("Hiver|2027");
@@ -76,7 +87,7 @@ describe("Inscription par le personnel — choix de la session", () => {
       code: "UNKNOWN_SESSION",
       message: "Session inconnue : Printemps 2027.",
     });
-    render(<CourseEnrollment user={{}} />);
+    await renderPage();
     chooseSession("Hiver|2027");
     await chooseProgram();
     expect(await screen.findByText("Session inconnue : Printemps 2027.")).toBeInTheDocument();
@@ -85,12 +96,12 @@ describe("Inscription par le personnel — choix de la session", () => {
 
 describe("Inscription par le personnel — envoi", () => {
   const selectAndSubmit = async () => {
-    render(<CourseEnrollment user={{}} />);
+    await renderPage();
     chooseSession("Automne|2026");
     await chooseProgram();
     fireEvent.click(await screen.findByText("Wei Chen"));
     fireEvent.click(await screen.findByText("INF1070"));
-    fireEvent.click(screen.getByText("Confirmer"));
+    await act(async () => fireEvent.click(screen.getByText("Confirmer")));
   };
 
   it("envoie les séances dans cCourseIdsToAdd et confirme", async () => {

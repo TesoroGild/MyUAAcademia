@@ -219,6 +219,62 @@ namespace integrations.Controllers
             _fileServiceMock.Verify(x => x.GetAdmissionFilePath(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
+        // ── Format commun des réponses (voir claude/inventaire_erreurs_back.md) ──
+
+        private static async Task<JsonElement> BodyOf(HttpResponseMessage response) =>
+            await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        [Fact]
+        public async Task GetStudent_Unknown_Returns404_WithAMessage()
+        {
+            var response = await _client.SendAsync(Req(HttpMethod.Get, "/api/User/students/GONE-1", "Admin"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            var body = await BodyOf(response);
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("message").GetString().Should().Be("Étudiant introuvable.");
+        }
+
+        // « n'existe pas » : 404 (la requête est correcte, l'élément est introuvable), et non plus 400
+        [Fact]
+        public async Task UpdateProfile_UnknownStudent_Returns404()
+        {
+            var response = await _client.SendAsync(WithJson(Req(HttpMethod.Put, "/api/User/students", "Admin", code: "ADM-1"),
+                "{\"permanentCode\":\"GONE-1\",\"lastName\":\"Chan\"}"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await BodyOf(response)).GetProperty("message").GetString().Should().Be("Étudiant introuvable.");
+        }
+
+        [Fact]
+        public async Task DeleteStudent_Existing_ConfirmsInTheCommonFormat()
+        {
+            _userInterfaceMock.Setup(x => x.StudentExists("STU-1")).Returns(true);
+
+            var response = await _client.SendAsync(Req(HttpMethod.Delete, "/api/User/delete/STU-1", "Admin", code: "ADM-1"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await BodyOf(response);
+            body.GetProperty("success").GetBoolean().Should().BeTrue();
+            body.GetProperty("message").GetString().Should().Be("Étudiant supprimé.");
+            _userInterfaceMock.Verify(x => x.DeleteStudentTest("STU-1"), Times.Once);
+        }
+
+        [Fact]
+        public async Task DeleteStudent_Unknown_Returns404_AndDeletesNothing()
+        {
+            var response = await _client.SendAsync(Req(HttpMethod.Delete, "/api/User/delete/GONE-1", "Admin", code: "ADM-1"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            _userInterfaceMock.Verify(x => x.DeleteStudentTest(It.IsAny<string>()), Times.Never);
+        }
+
+        private static HttpRequestMessage WithJson(HttpRequestMessage req, string json)
+        {
+            req.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            return req;
+        }
+
         [Fact]
         public async Task ViewAdmissionFile_UnknownFile_Returns404()
         {
@@ -394,13 +450,13 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task CreateStudent_StudentAlreadyExists_Returns422_AndCreatesNothing()
+        public async Task CreateStudent_StudentAlreadyExists_Returns409_AndCreatesNothing()
         {
             _userInterfaceMock.Setup(x => x.StudentExists(It.IsAny<string>())).Returns(true);
 
             var response = await PostStudent(StudentForm(ValidPassword));
 
-            response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);   // conflit avec l'existant, pas une donnée invalide
             VerifyNoStudentCreated();
         }
 

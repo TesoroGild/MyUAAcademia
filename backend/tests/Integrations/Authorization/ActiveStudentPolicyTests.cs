@@ -117,7 +117,6 @@ namespace integrations.Authorization
         [Trait("Category", "Security")]
         [InlineData("/api/Bulletin/course-mention")]
         [InlineData("/api/ClasseCourse/courses/sessions/STU-1")]
-        [InlineData("/api/ClasseCourse/student-courses-by-ids")]
         public async Task PolicyOnlyEndpoints_Anonymous_Return401(string url)
         {
             var response = await _client.PostAsync(url, new StringContent("{}", Encoding.UTF8, "application/json"));

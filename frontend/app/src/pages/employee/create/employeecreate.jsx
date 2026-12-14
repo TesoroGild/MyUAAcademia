@@ -3,16 +3,7 @@ import adminPicture from "../../../assets/img/Admin.jpg";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
-import {
-  HiCheck,
-  HiExclamation,
-  HiX,
-  HiSearch,
-  HiLockClosed,
-  HiBriefcase,
-  HiClock,
-  HiCurrencyDollar,
-} from "react-icons/hi";
+import { HiSearch, HiLockClosed, HiBriefcase, HiClock, HiCurrencyDollar } from "react-icons/hi";
 import { createEmployee, getContractsS } from "../../../services/employee.service";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -22,6 +13,8 @@ import "react-phone-number-input/style.css";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
 import { buildEmployeePayload } from "../../../utils/employeePayload.util";
+import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS } from "../../../utils/identity.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
 
@@ -52,26 +45,6 @@ const Section = ({ title, subtitle, children }) => (
     <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-5">{children}</div>
   </div>
 );
-
-const Alert = ({ type, message, action }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-3 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      <span className="flex-1">{message}</span>
-      {action && (
-        <button onClick={action.fn} className="text-xs font-semibold underline shrink-0">
-          {action.label}
-        </button>
-      )}
-    </div>
-  );
-};
 
 const fmtSalary = (v) => (v ? `${Number(v).toLocaleString("fr-CA")} $` : "—");
 
@@ -175,7 +148,14 @@ const EmployeeCreate = ({ user }) => {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="p-8 max-w-4xl flex flex-col gap-5">
-          {alert && <Alert type={alert.type} message={alert.message} action={alert.action} />}
+          {alert && (
+            <FloatingAlert
+              type={alert.type}
+              message={alert.message}
+              action={alert.action}
+              onClose={() => setAlert(null)}
+            />
+          )}
 
           {/* ── Identité ── */}
           <Section title="Identité" subtitle="Informations personnelles de l'employé">
@@ -200,10 +180,11 @@ const EmployeeCreate = ({ user }) => {
                 <option value="" disabled>
                   Sélectionner
                 </option>
-                <option value="M">Masculin</option>
-                <option value="F">Féminin</option>
-                <option value="O">Autre</option>
-                <option value="-">Ne pas répondre</option>
+                {SEXE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="Date de naissance" required error={errors.birthday?.message}>
@@ -234,10 +215,12 @@ const EmployeeCreate = ({ user }) => {
                 <option value="" disabled>
                   Sélectionner
                 </option>
-                <option value="canadian">Canadien</option>
-                <option value="permanentresident">Résident permanent</option>
-                <option value="workpermit">Permis de travail</option>
-                <option value="studypermit">Permis d&apos;études</option>
+                {/* Valeurs de l'enum LegalStatus du back, partagées avec les fiches */}
+                {LEGAL_STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="NAS" required error={errors.nas?.message} hint="9 chiffres">

@@ -23,8 +23,6 @@ namespace MyUAAcademiaB.Services
                 .Join(courses, sb => sb.Sigle, c => c.Sigle,
                     (sb, c) => new SchoolReport
                     {
-                        Starting = sb.Starting,
-                        DateOfEnd = sb.DateOfEnd,
                         PermanentCode = sb.PermanentCode,
                         Grade = sb.Grade,
                         Mention = sb.Mention,

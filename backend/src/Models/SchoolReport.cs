@@ -4,10 +4,6 @@ namespace MyUAAcademiaB.Models
 {
     public class SchoolReport
     {
-        public DateTime? Starting { get; set; }
-
-        public DateTime? DateOfEnd { get; set; }
-
         public string? PermanentCode { get; set; }
 
         public double? Grade { get; set; }

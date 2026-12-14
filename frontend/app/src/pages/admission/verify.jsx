@@ -1,7 +1,8 @@
 import logo2 from "../../assets/img/UA_Logo2.jpg";
-import { HiOutlineArrowLeft, HiOutlineArrowRight, HiExclamation, HiX, HiCheck } from "react-icons/hi";
+import { HiOutlineArrowLeft, HiOutlineArrowRight, HiCheck } from "react-icons/hi";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import FloatingAlert from "../../components/FloatingAlert";
 import { admissionS } from "../../services/user.service";
 import { APPLICATION_FEE, applicationTotal } from "../../utils/fees.util";
 import { displayPhone } from "../../utils/phone.util";
@@ -94,22 +95,7 @@ const AdmissionVerify = () => {
           </p>
         </div>
 
-        {alert && (
-          <div
-            className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${
-              alert.type === "error"
-                ? "bg-red-50 border-red-200 text-red-700"
-                : alert.type === "warning"
-                  ? "bg-amber-50 border-amber-200 text-amber-700"
-                  : "bg-green-50 border-green-200 text-green-700"
-            }`}
-          >
-            {alert.type === "error" && <HiX className="w-4 h-4 shrink-0" />}
-            {alert.type === "warning" && <HiExclamation className="w-4 h-4 shrink-0" />}
-            {alert.type === "success" && <HiCheck className="w-4 h-4 shrink-0" />}
-            {alert.message}
-          </div>
-        )}
+        {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
         {/* Identité */}
         <div className="bg-white border border-slate-200 rounded-xl p-6">

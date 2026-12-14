@@ -7,16 +7,10 @@ const backend_url = import.meta.env.VITE_API_URL;
 export const createProgramS = async (programToCreate) => {
   try {
     const response = await axios.post(`${backend_url}/Program/program`, programToCreate, { withCredentials: true });
-    return response.data;
+    // { success } explicite : la page ne doit pas prendre un refus pour un succès
+    return { success: true, program: response.data };
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -63,14 +57,7 @@ export const getProgramsS = async () => {
     const response = await axios.get(`${backend_url}/Program/programs`);
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -82,14 +69,7 @@ export const getProgramsByGradeS = async (grade) => {
       programs: response.data,
     };
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -101,14 +81,7 @@ export const getStudentProgramsS = async (permanentcode) => {
       programs: response.data,
     };
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 

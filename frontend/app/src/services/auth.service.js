@@ -3,12 +3,6 @@ import { fail } from "../utils/serviceError.util";
 
 const backend_url = import.meta.env.VITE_API_URL;
 
-const DEMO_ERRORS = {
-  429: "Trop de tentatives. Réessayez dans un instant.",
-  404: "La démonstration est désactivée.",
-  400: "Compte de démonstration inconnu.",
-};
-
 //CREATE
 export const modifyPasswordS = async (changePwdCredentials) => {
   try {
@@ -52,7 +46,8 @@ export const demoLoginS = async (role) => {
     const response = await axios.post(`${backend_url}/Auth/demo-login`, { role }, { withCredentials: true });
     return { success: true, userConnected: response.data };
   } catch (error) {
-    return fail(error, DEMO_ERRORS[error.response?.status] ?? "Connexion impossible.");
+    // Démo désactivée, compte inconnu, trop de tentatives : le back donne le message
+    return fail(error, "Connexion impossible.");
   }
 };
 

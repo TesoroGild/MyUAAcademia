@@ -78,14 +78,14 @@ namespace MyUAAcademiaB.Controllers
         [EnableRateLimiting("auth")]
         public IActionResult Authenticate([FromBody] LoginCredentials loginCredentials)
         {
-            if (loginCredentials == null) return BadRequest("Format invalide.");
+            if (loginCredentials == null) return this.BadRequestError("Requête invalide : code et mot de passe requis.");
 
             var auth = _authService.AuthenticateEmployee(loginCredentials);
             var userConnected = auth.Employee;
 
             if (userConnected == null)
             {
-                return StatusCode(auth.StatusCode, new { message = auth.ErrorMessage });
+                return this.Error(auth.StatusCode, auth.ErrorMessage!);
             }
             else
             {
@@ -108,14 +108,14 @@ namespace MyUAAcademiaB.Controllers
         [EnableRateLimiting("auth")]
         public IActionResult AuthenticateStudent([FromBody] LoginCredentialsStudent loginCredentialsStudent)
         {
-            if (loginCredentialsStudent == null) return BadRequest("Format invalide.");
+            if (loginCredentialsStudent == null) return this.BadRequestError("Requête invalide : code et mot de passe requis.");
 
             var auth = _authService.AuthenticateUser(loginCredentialsStudent);
             var userConnected = auth.User;
 
             if (userConnected == null)
             {
-                return StatusCode(auth.StatusCode, new { message = auth.ErrorMessage });
+                return this.Error(auth.StatusCode, auth.ErrorMessage!);
             }
             else
             {
@@ -152,13 +152,13 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(404)]
         public IActionResult DemoLogin([FromBody] DemoLoginDto dto)
         {
-            if (!_configuration.GetValue<bool>("Demo:Enabled")) return NotFound();
+            if (!_configuration.GetValue<bool>("Demo:Enabled")) return this.NotFoundError("La connexion de démonstration n'est pas disponible.");
             if (dto is null || string.IsNullOrWhiteSpace(dto.Role))
-                return BadRequest(new { message = "Rôle démo manquant." });
+                return this.BadRequestError("Rôle démo manquant.");
 
             // Liste blanche dans DemoAccounts : le client n'envoie jamais de code
             var code = DemoAccounts.Resolve(dto.Role.Trim(), dto.Account);
-            if (code is null) return BadRequest(new { message = "Compte démo inconnu." });
+            if (code is null) return this.BadRequestError("Rôle de démonstration inconnu.");
 
             var employee = _employeeInterface.GetEmployee(code);
             if (employee is { IsDemo: true })
@@ -181,7 +181,7 @@ namespace MyUAAcademiaB.Controllers
             }
 
             // Code connu mais compte absent ou non démo : on ne l'ouvre jamais
-            return NotFound();
+            return this.NotFoundError("Compte de démonstration introuvable.");
         }
 
         [HttpPost("prelogin")]
@@ -190,13 +190,13 @@ namespace MyUAAcademiaB.Controllers
         [EnableRateLimiting("auth")]
         public IActionResult AuthenticateUserForReset([FromBody] ResetCredentialsDto resetCredentials)
         {
-            if (resetCredentials == null) return BadRequest("Format invalide.");
+            if (resetCredentials == null) return this.BadRequestError("Requête invalide : code et courriel personnel requis.");
 
             var user = _employeeInterface.GetEmployeeForReset(resetCredentials);
 
             if (user == null)
             {
-                return StatusCode(400, new { message = "Identifiants invalides." });
+                return this.BadRequestError("Identifiants invalides.");
             }
 
             return IssueResetCookie(user.Code!, user.UserRole, user.IsDemo, _mapper.Map<EmployeeCoDto>(user));
@@ -208,13 +208,13 @@ namespace MyUAAcademiaB.Controllers
         [EnableRateLimiting("auth")]
         public IActionResult AuthenticateUser1ForReset([FromBody] ResetCredentialsDto resetCredentials)
         {
-            if (resetCredentials == null) return BadRequest("Format invalide.");
+            if (resetCredentials == null) return this.BadRequestError("Requête invalide : code et courriel personnel requis.");
 
             var user = _userInterface.GetUserForReset(resetCredentials);
 
             if (user == null)
             {
-                return StatusCode(400, new { message = "Identifiants invalides." });
+                return this.BadRequestError("Identifiants invalides.");
             }
 
             return IssueResetCookie(user.PermanentCode, user.UserRole, user.IsDemo, _mapper.Map<StudentCoDto>(user));
@@ -235,7 +235,7 @@ namespace MyUAAcademiaB.Controllers
                 Expires = DateTime.UtcNow.AddDays(-1)
             });
 
-            return Ok(true);
+            return this.Done("Vous êtes déconnecté.");
         }
 
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Cashier)}, {nameof(UserRole.Professor)}, {nameof(UserRole.Student)}")]
@@ -256,8 +256,7 @@ namespace MyUAAcademiaB.Controllers
                     return Ok(MapStudentWithPhase(currentStudent));
                 }
 
-                ModelState.AddModelError("", "Erreur lors de la tentative de connection!");
-                return Unauthorized("Informations invalides.");
+                return this.UnauthorizedError("Session expirée ou compte introuvable. Reconnectez-vous.");
             }
             else
             {
@@ -301,6 +300,11 @@ namespace MyUAAcademiaB.Controllers
         // ── Helpers communs aux routes en double (employé / étudiant) ─────────
 
         private const string DemoResetMessage = "Ce compte est un compte de démonstration : son mot de passe ne peut pas être modifié.";
+        // Réinitialisation : le visiteur doit savoir qu'il lui suffit de recommencer « Mot de passe oublié »
+        public const string ResetMissingMessage = "Aucune demande de réinitialisation en cours. Recommencez « Mot de passe oublié ».";
+        public const string ResetExpiredMessage = "Votre demande de réinitialisation a expiré (10 minutes). Recommencez « Mot de passe oublié ».";
+        public const string ResetInvalidMessage = "Demande de réinitialisation invalide. Recommencez « Mot de passe oublié ».";
+
         private const string AdminResetMessage = "Le mot de passe d'un compte admin ne se réinitialise pas par « Mot de passe oublié ». Contactez l'administrateur du système.";
 
         // prelogin / prelogin2 : compte démo refusé, sinon jeton de réinitialisation (10 min) sur le chemin /api/Auth/reset
@@ -358,15 +362,15 @@ namespace MyUAAcademiaB.Controllers
         private async Task<IActionResult> ResetPasswordAsync(ResetPasswordCredentials resetPasswordCredentials, bool forStudent)
         {
             if (resetPasswordCredentials == null || string.IsNullOrWhiteSpace(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = "Format invalide." });
+                return this.BadRequestError("Le nouveau mot de passe est obligatoire.");
 
             if (!PasswordPolicy.IsValid(resetPasswordCredentials.NewPwd))
-                return BadRequest(new { success = false, message = PasswordPolicy.Message });
+                return this.BadRequestError(PasswordPolicy.Message);
 
             string token = Request.Cookies["RESET_TOKEN"];
 
             if (string.IsNullOrEmpty(token))
-                return Unauthorized(new { message = "Action non autorisée." });
+                return this.UnauthorizedError(ResetMissingMessage);
 
             ClaimsPrincipal principal;
             try
@@ -375,12 +379,12 @@ namespace MyUAAcademiaB.Controllers
             }
             catch (SecurityTokenExpiredException)
             {
-                return Unauthorized(new { message = "Token expiré." });
+                return this.UnauthorizedError(ResetExpiredMessage);
             }
             catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
             {
                 // Jeton mal formé, mauvaise signature, mauvais émetteur
-                return Unauthorized(new { message = "Token invalide." });
+                return this.UnauthorizedError(ResetInvalidMessage);
             }
 
             var userCodeFromToken = principal.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -388,12 +392,12 @@ namespace MyUAAcademiaB.Controllers
                 ?? principal.FindFirstValue("sub");
 
             if (string.IsNullOrEmpty(userCodeFromToken))
-                return Unauthorized(new { message = "Token invalide." });
+                return this.UnauthorizedError(ResetInvalidMessage);
 
             var studentToken = principal.FindFirstValue(ClaimTypes.Role) == nameof(UserRole.Student);
 
             if (studentToken != forStudent)
-                return Unauthorized(new { message = "Token invalide." });
+                return this.UnauthorizedError(ResetInvalidMessage);
 
             var employee = forStudent ? null : _employeeInterface.GetEmployee(userCodeFromToken);
             var isDemo = forStudent
@@ -410,15 +414,12 @@ namespace MyUAAcademiaB.Controllers
             resetPasswordCredentials.NewPwd = _authService.HashPassword(userCodeFromToken, resetPasswordCredentials.NewPwd);
 
             // Hors du try : une panne de base remonte au gestionnaire global (500), ce n'est pas un jeton invalide
-            var res = forStudent
-                ? await _userInterface.UpdatePasswordAsync(resetPasswordCredentials)
-                : await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
-
-            if (res <= 0) return StatusCode(500, new { message = "Échec de la mise à jour." });
+            if (forStudent) await _userInterface.UpdatePasswordAsync(resetPasswordCredentials);
+            else await _employeeInterface.UpdatePasswordAsync(resetPasswordCredentials);
 
             DeleteResetCookie();
 
-            return Ok(new { message = "Mot de passe mis à jour avec succès." });
+            return this.Done("Mot de passe mis à jour avec succès.");
         }
     }
 }

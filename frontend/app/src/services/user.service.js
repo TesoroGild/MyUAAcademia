@@ -30,14 +30,7 @@ export const getStudentS = async (permanentCode) => {
     const response = await axios.get(`${backend_url}/User/students/${permanentCode}`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -46,14 +39,7 @@ export const getStudentsS = async () => {
     const response = await axios.get(`${backend_url}/User/students`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 
@@ -82,14 +68,7 @@ export const getStudentsInfosS = async () => {
     const response = await axios.get(`${backend_url}/User/studentsV2`, { withCredentials: true });
     return response.data;
   } catch (error) {
-    if (error.response) {
-      return {
-        success: false,
-        message: error.response.data[""]?.[0] || error.response?.data?.message,
-      };
-    }
-
-    return { success: false, message: "Impossible de contacter le serveur" };
+    return fail(error);
   }
 };
 

@@ -36,26 +36,14 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult CreateProgram([FromBody] ProgramDto programTocreate)
         {
-            if (programTocreate == null) return BadRequest(ModelState);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             var titleExist = _programInterface.ProgramExist(programTocreate.Title);
 
             if (titleExist)
-            {
-                ModelState.AddModelError("", "Le programme existe déjà.");
-                return StatusCode(422, ModelState);
-            }
+                return this.ConflictError("Le programme existe déjà.");
 
             var programMap = _mapper.Map<Programs>(programTocreate);
+            // Une panne de base remonte au gestionnaire global (500)
             var programCreated = _programInterface.CreateProgram(programMap);
-
-            if (programCreated == null)
-            {
-                ModelState.AddModelError("", "Erreur lors de la création du programme.");
-                return StatusCode(500, ModelState);
-            }
 
             return Ok(programCreated);
         }
@@ -70,12 +58,8 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
-            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Accès refusé.");
-            if (!_userInterface.StudentExists(permanentCode)) return NotFound();
-            //if (User.IsInRole(nameof(UserRole.Student)) &&
-            //    !string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), permanentcode,
-            //                   StringComparison.OrdinalIgnoreCase))
-            //    return Forbid();
+            if (User.IsStudentAccessingOther(permanentCode)) return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
+            if (!_userInterface.StudentExists(permanentCode)) return this.NotFoundError("Étudiant introuvable.");
 
             return Ok(_userProgramService.BuildStudentPrograms(permanentCode));
         }
@@ -87,8 +71,6 @@ namespace MyUAAcademiaB.Controllers
             var programs = _programInterface.GetPrograms();
             var programsMap = _mapper.Map<List<ProgramDto>>(programs);
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(programsMap);
         }
 
@@ -98,8 +80,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var programs = _programInterface.GetProgramsByGrade(grade);
             var programsMap = _mapper.Map<List<ProgramDto>>(programs);
-
-            if (!ModelState.IsValid) return BadRequest(ModelState);
 
             return Ok(programsMap);
         }

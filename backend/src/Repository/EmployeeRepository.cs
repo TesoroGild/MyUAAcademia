@@ -20,11 +20,6 @@ namespace MyUAAcademiaB.Repository
             return _context.Employees.Any(e => e.Code == code);
         }
 
-        public bool EmployeeExistsV1(string code, string email)
-        {
-            return _context.Employees.Any(e => e.Code == code && e.PersonalEmail == email);
-        }
-
         /*CREATE*/
         public Employees CreateEmployee(Employees employees)
         {

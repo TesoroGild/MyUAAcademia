@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import Class from "./class";
-import { getCoursesS } from "../../../services/course.service";
+import { createCourseS, getCoursesS } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
@@ -71,5 +71,27 @@ describe("Cours du programme — liste longue", () => {
     renderPage("/employee/program/class?program=MAT-BAC");
     expect(await screen.findByText("1 à 20 sur 20 cours")).toBeInTheDocument();
     expect(screen.getByDisplayValue("MAT-BAC — Maths")).toBeInTheDocument();
+  });
+});
+
+describe("Cours du programme — retours du back", () => {
+  it("un refus à la création affiche le message du back, et non « Cours créé »", async () => {
+    createCourseS.mockResolvedValue({ success: false, status: 409, message: "Le cours INF3405 existe déjà." });
+    renderPage();
+    fireEvent.click(await screen.findByText("Nouveau cours"));
+    const panel = screen.getByText("Créer le cours").closest("form");
+    const programSelect = within(panel).getAllByRole("combobox")[0];
+    fireEvent.change(programSelect, { target: { value: "INF-BAC" } });
+    fireEvent.change(screen.getByPlaceholderText("ex. INF3405"), { target: { value: "INF3405" } });
+    fireEvent.click(within(panel).getByLabelText("3"));
+    fireEvent.change(screen.getByPlaceholderText("ex. Réseaux informatiques"), { target: { value: "Réseaux" } });
+    fireEvent.change(screen.getByPlaceholderText("ex. 450"), { target: { value: "450" } });
+    for (const session of ["winter", "summer", "autumn"])
+      fireEvent.click(panel.querySelector(`input[name="${session}"][value="1"]`));
+    await act(async () => fireEvent.submit(panel));
+
+    expect(createCourseS).toHaveBeenCalled();
+    expect(await screen.findByText("Le cours INF3405 existe déjà.")).toBeInTheDocument();
+    expect(screen.queryByText(/créé avec succès/)).not.toBeInTheDocument();
   });
 });

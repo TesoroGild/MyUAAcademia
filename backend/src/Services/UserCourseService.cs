@@ -241,9 +241,8 @@ namespace MyUAAcademiaB.Services
             }
 
             bill.Amount = amount;
-            // UpdateBill renvoie -1 en cas d'erreur : on lève une exception pour annuler la transaction
-            if (billInterface.UpdateBill(bill) < 0)
-                throw new InvalidOperationException($"Échec de la mise à jour de la facture {session} {year} de {code}.");
+            // Une panne lève une exception, qui annule la transaction de l'inscription
+            billInterface.UpdateBill(bill);
         }
     }
 }

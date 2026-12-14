@@ -1,6 +1,7 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCard, FloatingAlertStack } from "../../components/FloatingAlert";
 import { HiCheck, HiExclamation, HiX, HiPlus, HiTrash, HiChevronDown, HiAcademicCap } from "react-icons/hi";
 import {
   getAvailableCoursesS,
@@ -152,6 +153,8 @@ const Subscribe = ({ user }) => {
         setPrograms(enrolled);
         // Sélectionne le premier programme par défaut si plusieurs
         if (enrolled.length > 1) setSelectedProgram(enrolled[0]);
+      } else {
+        addAlert("warning", progRes.message ?? "Impossible de charger vos programmes.");
       }
 
       if (!sc) {
@@ -315,11 +318,11 @@ const Subscribe = ({ user }) => {
         <div className="p-8 flex flex-col gap-6 max-w-6xl">
           {/* ── Alertes ── */}
           {alerts.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <FloatingAlertStack>
               {alerts.map((a) => (
-                <InlineAlert key={a.id} type={a.type} message={a.message} onClose={() => removeAlert(a.id)} />
+                <AlertCard key={a.id} type={a.type} message={a.message} onClose={() => removeAlert(a.id)} />
               ))}
-            </div>
+            </FloatingAlertStack>
           )}
 
           {/* ── Sessions ouvertes à l'inscription ── */}
