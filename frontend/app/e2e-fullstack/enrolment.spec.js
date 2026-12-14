@@ -39,12 +39,21 @@ test.describe("Inscription à un cours et facture (vraie API, vraie base)", () =
     await page.getByRole("button", { name: "Confirmer l'inscription" }).click();
     expect((await registration).status()).toBe(200);
 
-    // La facture de la session, affichée par le front à partir de ce que le back a calculé
+    // La facture de la session. Les onglets de /bill/courses montrent les 3 dernières sessions jusqu'à la session en cours :
+    // la session ouverte à l'inscription (la suivante) n'y est pas toujours, mais « Historique » liste toutes les factures.
     await page.goto("/bill/courses");
+    await page.getByRole("button", { name: /Historique de toutes mes factures/ }).click();
+    // .last() : l'historique vient après les onglets, qui peuvent porter le même libellé de session
+    await page
+      .getByRole("button", { name: new RegExp(course.label) })
+      .last()
+      .click();
+
+    // .first() : si la session ouverte est aussi la session affichée par les onglets, la facture apparaît deux fois
     await expect(page.getByText(course.sigle).first()).toBeVisible();
-    await expect(page.getByRole("row", { name: /Sous-total cours.*400\.00 \$/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Sous-total cours.*400\.00 \$/ }).first()).toBeVisible();
     await expect(
-      page.getByRole("row", { name: new RegExp(`Total général.*${400 + FIXED_FEES}\\.00 \\$`) }),
+      page.getByRole("row", { name: new RegExp(`Total général.*${400 + FIXED_FEES}\\.00 \\$`) }).first(),
     ).toBeVisible();
 
     // Ce que la base contient : une seule facture, pour cette session, au montant du cours
