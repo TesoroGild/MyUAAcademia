@@ -259,21 +259,16 @@ Variables d'environnement (en anglais) : [docs/CONFIGURATION.md](docs/CONFIGURAT
 ## 🧭 Roadmap
 
 **DevOps et cloud**
-- [x] Prettier, commitlint et husky (vérifications avant commit)
-- [ ] Kubernetes
-- [ ] Observabilité : logs centralisés et alertes
+- [ ] Kubernetes (cluster local, EKS en option)
+- [ ] Observabilité : logs centralisés et alertes (CloudWatch), métriques et tableaux de bord (Prometheus, Grafana)
 - [ ] Tests d'intégration sur une vraie base PostgreSQL
-- [ ] Domaine personnalisé et certificat HTTPS dédié
-- [ ] Reprendre le workflow d'équipe (issues, PR revue par un pair)
+- [ ] Domaine personnalisé et certificat HTTPS (Route 53, ACM)
 
 **Application**
-- [x] Accès des employés dérivé de leur contrat
-- [ ] Emails (boîte de démo intégrée, puis fournisseur réel)
-- [ ] Mot de passe oublié par lien avec jeton
-- [ ] Motif et dates de suspension (la suspension elle-même est faite)
-- [ ] Délai de réponse aux admissions, statut « Retiré »
+- [ ] Emails (boîte de démo intégrée, puis fournisseur réel), avec le mot de passe oublié par lien
 - [ ] Rôle secrétaire
-- [ ] Contrôle des doubles réservations de salle côté API
+- [ ] Espace professeur : listes de classe de ses propres cours, remise des notes avec date limite, réservation de salle (labos, examens)
+- [ ] Paiement en ligne (mode test)
 
 ## 📚 Pour aller plus loin (en anglais)
 

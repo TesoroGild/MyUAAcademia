@@ -259,21 +259,16 @@ Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 ## 🧭 Roadmap
 
 **DevOps and cloud**
-- [x] Prettier, commitlint and husky (pre-commit checks)
-- [ ] Kubernetes
-- [ ] Observability: centralised logs and alerts
+- [ ] Kubernetes (local cluster, EKS as an option)
+- [ ] Observability: centralised logs and alerts (CloudWatch), metrics and dashboards (Prometheus, Grafana)
 - [ ] Integration tests on a real PostgreSQL database
-- [ ] Custom domain and dedicated HTTPS certificate
-- [ ] Resume the team workflow (issues, peer-reviewed PRs)
+- [ ] Custom domain and HTTPS certificate (Route 53, ACM)
 
 **Application**
-- [x] Employee access derived from their contract
-- [ ] Emails (built-in demo inbox, then a real provider)
-- [ ] Forgotten password through a link with a token
-- [ ] Suspension reason and dates (suspension itself is done)
-- [ ] Response deadline for admissions, "Withdrawn" status
+- [ ] Emails (built-in demo inbox, then a real provider), including password reset through a link
 - [ ] Secretary role
-- [ ] Room double-booking check on the API
+- [ ] Professor space: class lists for their own courses, grade submission with a deadline, room booking (labs, exams)
+- [ ] Online payment (test mode)
 
 ## 📚 Further reading
 
