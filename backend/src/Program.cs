@@ -387,8 +387,11 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-// Envoie des migrations vers postgreSQL
-if (!app.Environment.IsEnvironment("Testing"))
+// Migrations et seed au démarrage. Testing les saute (les tests préparent leur base eux-mêmes), sauf avec
+// Database__MigrateOnStartup=true : c'est le mode de la CI full-stack (vraie API sur un PostgreSQL vide).
+var migrateOnStartup = !app.Environment.IsEnvironment("Testing")
+    || app.Configuration.GetValue<bool>("Database:MigrateOnStartup");
+if (migrateOnStartup)
 {
     using (var scope = app.Services.CreateScope())
     {
