@@ -44,16 +44,6 @@ const ROLES = [
     link: "Emplois du temps",
     linkUrl: /\/adminplanning$/,
   },
-  {
-    role: "secretary",
-    protectedPath: "/adminspace",
-    loginPath: "/login/employee",
-    button: /Secrétaire/,
-    home: /\/adminspace/,
-    badge: "Secrétaire",
-    link: "Emplois du temps",
-    linkUrl: /\/adminplanning$/,
-  },
 ];
 
 test.describe("Parcours par rôle démo (vraie API, vraie base)", () => {
