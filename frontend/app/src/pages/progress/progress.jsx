@@ -137,6 +137,10 @@ const Progress = ({ user }) => {
         }
 
         if (coursRes.success) setStudentCourses(coursRes.courses);
+
+        // Programmes ou cours suivis refusés : message du back, au lieu d'un cheminement vide
+        const failed = [progRes, coursRes].find((r) => !r.success);
+        if (failed) setLoadError(failed.message ?? "Impossible de charger votre cheminement.");
       } catch (e) {
         console.error(e);
       }
@@ -154,7 +158,8 @@ const Progress = ({ user }) => {
           "Impossible de charger les cours du programme.",
         );
         setProgramCourses(list);
-        setLoadError(error);
+        // Seulement en cas d'échec : un succès ne doit pas effacer l'erreur du chargement initial
+        if (error) setLoadError(error);
       } catch (e) {
         console.error(e);
       } finally {

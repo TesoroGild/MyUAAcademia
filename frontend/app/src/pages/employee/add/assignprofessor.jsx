@@ -45,9 +45,12 @@ const AssignProfessor = ({ user }) => {
   const loadInitial = async () => {
     try {
       const [progs, emps] = await Promise.all([getProgramsS(), getEmployeesS()]);
-      setPrograms(Array.isArray(progs) ? progs : []);
-      const profs = (Array.isArray(emps) ? emps : []).filter((e) => e.userRole?.toLowerCase() === "professor");
-      setProfessors(profs);
+      const programsResult = listOrError(progs, "Impossible de charger les programmes.");
+      const employeesResult = listOrError(emps, "Impossible de charger les professeurs.");
+      setPrograms(programsResult.list);
+      setProfessors(employeesResult.list.filter((e) => e.userRole?.toLowerCase() === "professor"));
+      const error = programsResult.error ?? employeesResult.error;
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }

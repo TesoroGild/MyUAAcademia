@@ -192,6 +192,17 @@ describe("Carte étudiante — programmes", () => {
     expect(await screen.findByText("Aucun programme en cours")).toBeInTheDocument();
   });
 
+  it("programmes impossibles à charger : le message du back, et non « Aucun programme en cours »", async () => {
+    getStudentProgramsS.mockResolvedValueOnce({
+      success: false,
+      status: 500,
+      message: "Une erreur inattendue est survenue.",
+    });
+    renderAs({ userRole: "Admin", code: "ADM001" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Une erreur inattendue est survenue.");
+    expect(screen.queryByText("Aucun programme en cours")).not.toBeInTheDocument();
+  });
+
   it("montre le département dans les candidatures", async () => {
     getStudentProgramsS.mockResolvedValueOnce({ success: true, programs: [MATH] });
     renderAs({ userRole: "Admin", code: "ADM001" });

@@ -76,13 +76,16 @@ const StudentDetails = ({ user }) => {
     setTimeout(() => setToasts((t) => ({ ...t, [type]: false })), 5000);
   };
 
+  // Programmes refusés ou en panne : message dans la section, au lieu de « Aucun programme en cours »
+  const [programsError, setProgramsError] = useState(null);
+
+  // getStudentProgramsS ne lève pas d'exception : un échec renvoie { success: false, message }
   const loadPrograms = useCallback(async () => {
-    try {
-      const result = await getStudentProgramsS(targetCode);
-      if (result.success) setPrograms(result.programs);
-    } catch (e) {
-      console.error(e);
-    }
+    const result = await getStudentProgramsS(targetCode);
+    if (result.success) {
+      setPrograms(result.programs);
+      setProgramsError(null);
+    } else setProgramsError(result.message ?? "Impossible de charger les programmes.");
   }, [targetCode]);
 
   useEffect(() => {
@@ -343,7 +346,11 @@ const StudentDetails = ({ user }) => {
                 <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">
                   Programme(s) en cours
                 </span>
-                {enrolled.length === 0 ? (
+                {programsError ? (
+                  <p role="alert" className="text-sm text-red-700 mt-1">
+                    {programsError}
+                  </p>
+                ) : enrolled.length === 0 ? (
                   <p className="text-sm text-slate-500 mt-1">Aucun programme en cours</p>
                 ) : (
                   <ul className="mt-2 flex flex-col gap-2">
