@@ -40,6 +40,12 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
+            // Sans professeur : null (une chaîne vide violerait la clé étrangère vers les employés)
+            if (string.IsNullOrWhiteSpace(classeCourseToCreate.TaughtBy))
+                classeCourseToCreate.TaughtBy = null;
+            else if (!_employeeInterface.EmployeeExists(classeCourseToCreate.TaughtBy))
+                return this.NotFoundError("Professeur introuvable.");
+
             var classeCourseToCreateMap = _mapper.Map<ClassesCourses>(classeCourseToCreate);
             // Une panne de base remonte au gestionnaire global (500)
             var newSchedule = _classeCourseInterface.ScheduleACourse(classeCourseToCreateMap);

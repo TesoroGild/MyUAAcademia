@@ -22,6 +22,7 @@ namespace MyUAAcademiaB.Dto
 
         public string EmployeeCode { get; set; }
 
-        public string TaughtBy { get; set; }
+        // Facultatif : une séance peut être créée sans professeur, puis assignée plus tard
+        public string? TaughtBy { get; set; }
     }
 }
