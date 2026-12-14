@@ -399,6 +399,10 @@ if (migrateOnStartup)
         db.Database.Migrate();
         scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
 
+        // Compte admin réel pour la CI full-stack : Testing seulement, sur demande explicite
+        var e2eAccounts = E2EAccounts.Apply(db, scope.ServiceProvider.GetRequiredService<IAuthService>(), app.Configuration, app.Environment);
+        if (e2eAccounts != null) app.Logger.LogWarning("{Result}", e2eAccounts);
+
         // Mot de passe du compte admin par la configuration (le compte institutionnel n'a pas d'autre moyen)
         var adminPassword = AdminPasswordBootstrap.Apply(db, scope.ServiceProvider.GetRequiredService<IAuthService>(), app.Configuration);
         if (adminPassword is { } result)
