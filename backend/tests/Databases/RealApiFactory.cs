@@ -8,7 +8,7 @@ namespace databases
 {
     // L'API entière, branchée sur le vrai PostgreSQL du conteneur : vrais repositories, vraie authentification JWT,
     // vrai cookie de session. Seule la base change par rapport à la production (et aucune autre substitution).
-    public class RealApiFactory(string connectionString) : WebApplicationFactory<Program>
+    public class RealApiFactory(string connectionString, bool migrateOnStartup = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -20,6 +20,7 @@ namespace databases
             builder.UseSetting("Issuer", "MyUA-Test");
             builder.UseSetting("ExpiryHours", "2");
             builder.UseSetting("Demo:Enabled", "true");
+            if (migrateOnStartup) builder.UseSetting("Database:MigrateOnStartup", "true");
 
             builder.ConfigureServices(services =>
             {

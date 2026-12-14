@@ -16,9 +16,11 @@ namespace databases
 
         public string ConnectionString => _container.GetConnectionString();
 
-        public DataContext NewContext() =>
+        public DataContext NewContext() => NewContext(ConnectionString);
+
+        public static DataContext NewContext(string connectionString) =>
             new(new DbContextOptionsBuilder<DataContext>()
-                .UseNpgsql(ConnectionString)
+                .UseNpgsql(connectionString)
                 .UseSnakeCaseNamingConvention()
                 .Options);
 
