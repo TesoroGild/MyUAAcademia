@@ -2,7 +2,9 @@
 dist
 coverage
 playwright-report
+playwright-report-fullstack
 test-results
+test-results-fullstack
 package-lock.json
 
 # Fichiers statiques servis tels quels
