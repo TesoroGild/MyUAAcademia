@@ -10,6 +10,8 @@ on:
 #   integration-tests : back-end integration tests, repositories replaced by mocks
 #   database-tests    : back-end tests on a real PostgreSQL 18 started by Testcontainers (no mocks)
 #   e2e-mocked        : Playwright, every /api call intercepted (fast UI checks, no API, no database)
+#   e2e-fullstack     : Playwright on the real front, the real API and a real PostgreSQL 18
+#                       (empty database, filled only by EF migrations and the seed)
 # The deployment only starts once every job is green.
 jobs:
   # ----------------------------------------------------
@@ -131,10 +133,120 @@ jobs:
           retention-days: 5
 
   # ----------------------------------------------------
-  # JOB 4 : CALLING DEPLOYMENT WORKFLOW
+  # JOB 4 : PLAYWRIGHT ON THE REAL STACK (frontend/app/e2e-fullstack)
+  # Real PostgreSQL 18 created empty; the API applies the EF migrations and the seed at startup
+  # (Database__MigrateOnStartup=true) BEFORE it listens, so a successful wait-on on the API means the
+  # database is ready. No page.route here: the guard step fails if one appears.
+  # ----------------------------------------------------
+  e2e-fullstack:
+    name: Playwright E2E (real API, real PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: myuaacademia_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      VITE_PORT: 5173
+      VITE_API_URL: http://localhost:8080/api
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v5.2.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: './frontend/app/package-lock.json'
+
+      - name: Check that the fullstack suite does not mock the network
+        run: |
+          npm ci
+          npm run check:fullstack-mocks
+        working-directory: ./frontend/app/
+
+      - name: Build the API
+        run: dotnet build ./src/ --configuration Release
+        working-directory: ./backend/
+
+      - name: Fix Ubuntu Mirror
+        run: |
+          sudo sed -i 's/azure\.//g' /etc/apt/sources.list* /etc/apt/sources.list.d/* || true
+          sudo apt-get update
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: ./frontend/app/
+
+      # Empty database + migrations + seed, then the API listens on 8080.
+      # The key below is a throwaway value for this ephemeral CI database, not a secret.
+      - name: Start the real API (migrations and seed at startup)
+        run: dotnet run --project ./src/ --configuration Release --no-build --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
+        working-directory: ./backend/
+        env:
+          ASPNETCORE_ENVIRONMENT: Testing
+          Database__MigrateOnStartup: 'true'
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/myuaacademia_test?sslmode=disable
+          Demo__Enabled: 'true'
+          Key: ci-fullstack-throwaway-signing-key-0123456789
+          Issuer: myuaacademia-ci
+          FRONTEND_URL: http://localhost:5173
+
+      - name: Start Frontend Service
+        run: npm run dev > vite.log 2>&1 &
+        working-directory: ./frontend/app/
+
+      # The API only answers once migrations and seed are done
+      - name: Wait for the API and the frontend
+        run: npx wait-on http-get://localhost:8080 http-get://localhost:5173 --timeout 120000
+        working-directory: ./frontend/app/
+
+      - name: Run Playwright fullstack tests
+        run: npm run test:e2e:fullstack
+        working-directory: ./frontend/app/
+        env:
+          CI: true
+
+      # Always printed: proves the migrations were applied and the API received the test requests
+      - name: Output API logs
+        if: always()
+        run: |
+          echo "=== API LOGS (migrations, seed, requests) ==="
+          cat "$RUNNER_TEMP/api.log" || true
+          echo "=== MIGRATIONS APPLIED ==="
+          grep -i -E 'migration' "$RUNNER_TEMP/api.log" || echo "no migration line found in the API log"
+          echo "=== FRONTEND LOGS (VITE) ==="
+          cat ./frontend/app/vite.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Playwright E2E Report (fullstack)
+          path: frontend/app/playwright-report-fullstack/
+          retention-days: 5
+
+  # ----------------------------------------------------
+  # JOB 5 : CALLING DEPLOYMENT WORKFLOW
   # ----------------------------------------------------
   call-deployment-worker:
-    needs: [integration-tests, database-tests, e2e-mocked]
+    needs: [integration-tests, database-tests, e2e-mocked, e2e-fullstack]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     # On pointe vers le fichier numéro 1
