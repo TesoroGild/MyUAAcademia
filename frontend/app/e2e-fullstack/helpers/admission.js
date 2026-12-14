@@ -2,8 +2,23 @@ import { expect } from "@playwright/test";
 
 export const PASSWORD = "Secure123!";
 
-// Même saisie que la suite mockée (déjà validée contre le vrai DOM), avec un courriel unique par exécution.
-export const fillAdmissionForm = async (page, email) => {
+// Le code permanent de l'étudiant se calcule à partir du nom, du prénom, de la date de naissance et du sexe :
+// deux étudiants identiques reçoivent un 409 « L'étudiant existe déjà ». Chaque étudiant créé par un test
+// reçoit donc une date de naissance différente (28 jours × 12 mois × 21 ans = 7056 dates, parcourues à la suite
+// à partir d'un point de départ aléatoire : aucun doublon dans une exécution, très peu entre deux exécutions).
+const DATES = 28 * 12 * 21;
+let nextDate = Math.floor(Math.random() * DATES);
+
+export const uniqueBirthDay = () => {
+  const n = nextDate++ % DATES;
+  const day = String((n % 28) + 1).padStart(2, "0");
+  const month = String((Math.floor(n / 28) % 12) + 1).padStart(2, "0");
+  const year = 1980 + Math.floor(n / (28 * 12));
+  return `${day}/${month}/${year}`;
+};
+
+// Même saisie que la suite mockée (déjà validée contre le vrai DOM), avec un courriel et une date de naissance uniques.
+export const fillAdmissionForm = async (page, email, birthDayText = uniqueBirthDay()) => {
   await page.fill('input[name="lastname"]', "Testeur");
   await page.fill('input[name="firstname"]', "Reel");
   await page.selectOption('select[name="sexe"]', "F");
@@ -11,10 +26,10 @@ export const fillAdmissionForm = async (page, email) => {
   // react-datepicker : on tape la date, Tab ferme le calendrier (voir e2e/admission.spec.js pour le détail)
   const birthDay = page.getByPlaceholder("jj/mm/aaaa");
   await birthDay.click();
-  await birthDay.fill("15/06/1995");
+  await birthDay.fill(birthDayText);
   await birthDay.press("Tab");
   await expect(page.locator(".react-datepicker-popper")).toHaveCount(0);
-  await expect(birthDay).toHaveValue("15/06/1995");
+  await expect(birthDay).toHaveValue(birthDayText);
 
   await page.fill('input[name="nationality"]', "Japonaise");
   await page.fill('input[name="personalEmail"]', email);
