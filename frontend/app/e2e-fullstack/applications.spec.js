@@ -58,7 +58,10 @@ test.describe("Candidature, décision du personnel, réponse de l'étudiant (vra
     await expect(page).toHaveURL(/\/studentspace/);
 
     // 5. Ce que la base contient : la candidature est « Enrolled »
-    const programs = await (await admin.get(`UserProgram/${permanentCode}`)).json();
+    // (la lecture des programmes d'un étudiant est la route GET Program/{code})
+    const read = await admin.get(`Program/${permanentCode}`);
+    expect(read.status(), await read.text()).toBe(200);
+    const programs = await read.json();
     expect(programs.find((p) => p.title === title)?.status).toBe("Enrolled");
 
     await admin.dispose();
