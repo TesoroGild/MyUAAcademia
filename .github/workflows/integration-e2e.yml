@@ -205,6 +205,9 @@ jobs:
           Database__MigrateOnStartup: 'true'
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/myuaacademia_test?sslmode=disable
           Demo__Enabled: 'true'
+          # Real (non-demo) admin E2E-ADM-001, created only in Testing; the password is a GitHub secret
+          Seed__E2EAccounts: 'true'
+          Seed__E2EAdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
           Key: ci-fullstack-throwaway-signing-key-0123456789
           Issuer: myuaacademia-ci
           FRONTEND_URL: http://localhost:5173
@@ -223,6 +226,7 @@ jobs:
         working-directory: ./frontend/app/
         env:
           CI: true
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
 
       # Always printed: proves the migrations were applied and the API received the test requests
       - name: Output API logs
