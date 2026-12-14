@@ -9,6 +9,8 @@ const newProgram = (suffix) => ({
   grade: "Certificate",
   department: "Informatique",
   faculty: "Sciences",
+  // Comme le formulaire du front, qui envoie le code de l'employé connecté
+  employeeCode: "E2E-ADM-001",
 });
 
 // Un vrai refus du back : les comptes démo ne peuvent pas modifier le catalogue (politique NotDemo).
