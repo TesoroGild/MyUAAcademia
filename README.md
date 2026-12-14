@@ -267,7 +267,7 @@ Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 **Application**
 - [ ] Emails (built-in demo inbox, then a real provider), including password reset through a link
 - [ ] Secretary role
-- [ ] Professor space: class lists for their own courses, grade submission with a deadline, room booking (labs, exams)
+- [ ] Professor space: class lists for their own courses, room booking (demo interface)
 - [ ] Online payment (test mode)
 
 ## 📚 Further reading

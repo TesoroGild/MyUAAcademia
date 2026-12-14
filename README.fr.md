@@ -267,7 +267,7 @@ Variables d'environnement (en anglais) : [docs/CONFIGURATION.md](docs/CONFIGURAT
 **Application**
 - [ ] Emails (boîte de démo intégrée, puis fournisseur réel), avec le mot de passe oublié par lien
 - [ ] Rôle secrétaire
-- [ ] Espace professeur : listes de classe de ses propres cours, remise des notes avec date limite, réservation de salle (labos, examens)
+- [ ] Espace professeur : listes de classe de ses propres cours, réservation de salle (interface de démonstration)
 - [ ] Paiement en ligne (mode test)
 
 ## 📚 Pour aller plus loin (en anglais)
