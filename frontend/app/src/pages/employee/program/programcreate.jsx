@@ -10,6 +10,7 @@ import { useTableControls } from "../../../hooks/useTableControls";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Options formulaire ────────────────────────────────────────────────────────
 const DEPARTMENTS = [
@@ -162,8 +163,9 @@ const ProgramCreate = ({ user }) => {
   const getPrograms = async () => {
     try {
       // getProgramsS renvoie la liste, ou { success: false, message } en cas d'échec
-      const list = await getProgramsS();
-      setPrograms(Array.isArray(list) ? list : []);
+      const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+      setPrograms(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -209,13 +211,13 @@ const ProgramCreate = ({ user }) => {
     setIsLoading(true);
     try {
       const result = await createProgramS(data);
-      if (result) {
+      if (result.success) {
         showAlert("success", `Programme "${data.title}" créé avec succès.`);
         reset();
         setPanel(null);
         await getPrograms();
       } else {
-        showAlert("error", "Une erreur est survenue lors de la création.");
+        showAlert("error", result.message);
       }
     } catch (e) {
       console.error(e);

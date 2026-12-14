@@ -9,6 +9,7 @@ import { gradeLabel } from "../../../utils/grades.utill";
 import { getStaffRegistrationSessions, getSessionPhase, sessionLabel } from "../../../utils/sessions.util";
 import { registrationAlert } from "../../../utils/registrationErrors.util";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 const keyOf = ({ session, year }) => `${session}|${year}`;
 
@@ -65,7 +66,9 @@ const CourseEnrollment = ({ user }) => {
 
   const getPrograms = async () => {
     try {
-      setPrograms(await getProgramsS());
+      const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+      setPrograms(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }

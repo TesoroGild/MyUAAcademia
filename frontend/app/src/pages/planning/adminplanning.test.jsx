@@ -99,3 +99,11 @@ describe("Planning du personnel — salle et session", () => {
     expect(screen.getByLabelText("Semaine précédente")).toBeDisabled();
   });
 });
+
+describe("Planning du personnel — chargement refusé", () => {
+  it("affiche le message du back au lieu d'un planning vide sans explication", async () => {
+    getClassroomsS.mockResolvedValue({ success: false, status: 500, message: "Une erreur inattendue est survenue." });
+    renderAt("/adminplanning");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Une erreur inattendue est survenue.");
+  });
+});

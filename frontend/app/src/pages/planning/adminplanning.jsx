@@ -7,6 +7,8 @@ import { getClassesCoursesS, getClassroomsS } from "../../services/course.servic
 import { getEmployeesS } from "../../services/employee.service";
 import { getPlanningSessions, sessionLabel } from "../../utils/sessions.util";
 import { addDays, getMondayOf, initialWeekOf, isInSession, weekBounds } from "../../utils/planning.util";
+import { listOrError } from "../../utils/listResult.util";
+import FloatingAlert from "../../components/FloatingAlert";
 
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven"];
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 8);
@@ -46,6 +48,8 @@ const AdminPlanning = ({ user }) => {
   const [employeeNames, setEmployeeNames] = useState({}); // code → « Prénom Nom », pour afficher le professeur d'un cours
   const [weekStart, setWeekStart] = useState(() => initialWeekOf(sessions[1]));
   const [selectedBlock, setSelectedBlock] = useState(null);
+  // Un chargement refusé ou en panne : message du back, au lieu d'un planning vide sans explication
+  const [loadError, setLoadError] = useState(null);
   const today = new Date();
 
   // Chargement unique ; la salle passée dans l'adresse est sélectionnée dès que les salles sont là
@@ -53,15 +57,19 @@ const AdminPlanning = ({ user }) => {
     const loadData = async () => {
       try {
         const [emps, rms, courses] = await Promise.all([getEmployeesS(), getClassroomsS(), getClassesCoursesS()]);
-        const empList = Array.isArray(emps) ? emps : [];
-        const roomList = Array.isArray(rms) ? rms : [];
+        const employees = listOrError(emps, "Impossible de charger les employés.");
+        const roomsResult = listOrError(rms, "Impossible de charger les salles.");
+        const coursesResult = listOrError(courses, "Impossible de charger les séances.");
+        setLoadError(employees.error ?? roomsResult.error ?? coursesResult.error);
+        const empList = employees.list;
+        const roomList = roomsResult.list;
         setProfessors(empList.filter((e) => e.userRole?.toLowerCase() === "professor"));
         setEmployeeNames(
           Object.fromEntries(empList.map((e) => [e.code, `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim()])),
         );
         setRooms(roomList);
         if (roomFromUrl) setSelected(roomList.find((r) => r.classeName === roomFromUrl) ?? null);
-        setAllCourses(Array.isArray(courses) ? courses : (courses?.courses ?? courses?.data ?? []));
+        setAllCourses(coursesResult.list);
       } catch (e) {
         console.error(e);
       }
@@ -135,6 +143,7 @@ const AdminPlanning = ({ user }) => {
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={adminPicture} />
+      {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
       <main className="flex-1 flex overflow-hidden">
         {/* ── Panneau gauche ── */}
         <div className="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0">

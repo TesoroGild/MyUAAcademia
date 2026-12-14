@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProgramsByGradeS } from "../../../services/program.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 const GRADE_CONFIG = {
   Certificate: { color: "bg-slate-100 text-slate-700 border-slate-200", accent: "border-slate-400" },
@@ -19,6 +20,7 @@ const ProgramsByGrade = () => {
   const [gradePrograms, setGradePrograms] = useState([]);
   const [openId, setOpenId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   const config = GRADE_CONFIG[grade] ?? GRADE_CONFIG.Certificate;
 
@@ -28,6 +30,7 @@ const ProgramsByGrade = () => {
       try {
         const result = await getProgramsByGradeS(grade);
         if (result.success) setGradePrograms(result.programs);
+        else setLoadError(result.message ?? "Impossible de charger les programmes.");
       } catch (e) {
         console.error(e);
       } finally {
@@ -53,6 +56,7 @@ const ProgramsByGrade = () => {
 
   return (
     <div className="min-h-screen bg-slate-50">
+      {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
       {/* ── Header public ── */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">

@@ -14,6 +14,7 @@ import { SESSIONS } from "../../../utils/sessions.util";
 import SessionCopyPanel from "./sessioncopypanel";
 import { overlaps } from "../../../utils/planning.util";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -129,14 +130,18 @@ const CourseCreate = ({ user }) => {
   useEffect(() => {
     const getPrograms = async () => {
       try {
-        setPrograms(await getProgramsS());
+        const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+        setPrograms(list);
+        if (error) setAlert({ type: "warning", message: error });
       } catch (e) {
         console.error(e);
       }
     };
     const getClassrooms = async () => {
       try {
-        setClassrooms(await getClassroomsS());
+        const { list, error } = listOrError(await getClassroomsS(), "Impossible de charger les salles.");
+        setClassrooms(list);
+        if (error) setAlert({ type: "warning", message: error });
       } catch (e) {
         console.error(e);
       }
@@ -160,7 +165,12 @@ const CourseCreate = ({ user }) => {
       return;
     }
     try {
-      setCourses(await getProgramCoursesS(title));
+      const { list, error } = listOrError(
+        await getProgramCoursesS(title),
+        "Impossible de charger les cours du programme.",
+      );
+      setCourses(list);
+      if (error) showAlert("warning", error);
     } catch (e) {
       console.error(e);
     }

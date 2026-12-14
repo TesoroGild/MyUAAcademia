@@ -153,6 +153,8 @@ const Subscribe = ({ user }) => {
         setPrograms(enrolled);
         // Sélectionne le premier programme par défaut si plusieurs
         if (enrolled.length > 1) setSelectedProgram(enrolled[0]);
+      } else {
+        addAlert("warning", progRes.message ?? "Impossible de charger vos programmes.");
       }
 
       if (!sc) {

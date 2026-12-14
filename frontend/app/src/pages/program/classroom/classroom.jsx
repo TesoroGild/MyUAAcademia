@@ -10,6 +10,7 @@ import SortableHeader from "../../../components/SortableHeader";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -78,7 +79,9 @@ const Classroom = ({ user }) => {
 
   const getClassrooms = async () => {
     try {
-      setClassroomList(await getClassroomsS());
+      const { list, error } = listOrError(await getClassroomsS(), "Impossible de charger les salles.");
+      setClassroomList(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -118,7 +121,7 @@ const Classroom = ({ user }) => {
     try {
       const payload = { ...data, employeeCode: user?.code };
       const result = await createClassroomS(payload);
-      if (result) {
+      if (result.success) {
         showAlert(
           "success",
           panel === "create" ? `Salle "${data.classeName}" ajoutée.` : `Salle "${data.classeName}" mise à jour.`,
@@ -126,7 +129,7 @@ const Classroom = ({ user }) => {
         await getClassrooms();
         closePanel();
       } else {
-        showAlert("error", "Une erreur est survenue.");
+        showAlert("error", result.message);
       }
     } catch {
       showAlert("warning", "Impossible de contacter le serveur.");

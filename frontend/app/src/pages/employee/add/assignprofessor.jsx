@@ -7,6 +7,7 @@ import { getClassesCoursesByProgramS, assignProfessorToClasseCourseS } from "../
 import { getEmployeesS } from "../../../services/employee.service";
 import { gradeLabel } from "../../../utils/grades.utill";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -54,16 +55,18 @@ const AssignProfessor = ({ user }) => {
 
   const loadCourses = async (title) => {
     try {
-      const res = await getClassesCoursesByProgramS(title);
-      const courses = Array.isArray(res) ? res : (res?.courses ?? res?.data ?? []);
+      const { list: courses, error } = listOrError(
+        await getClassesCoursesByProgramS(title),
+        "Impossible de charger les séances du programme.",
+      );
       setClassesCourses(courses);
+      if (error) setAlert({ type: "warning", message: error });
       // Pré-remplir les assignations existantes
       const init = {};
       courses.forEach((c) => {
         if (c.taughtBy)
           init[c.id] = { profCode: c.taughtBy, profName: c.professorName ?? c.taughtBy, saved: true, saving: false };
       });
-      courses;
       setAssignments(init);
     } catch (e) {
       console.error(e);

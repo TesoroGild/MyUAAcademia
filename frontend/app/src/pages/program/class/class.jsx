@@ -12,6 +12,7 @@ import SortableHeader from "../../../components/SortableHeader";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
 import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
@@ -95,7 +96,9 @@ const Class = ({ user }) => {
 
   const getCourses = async () => {
     try {
-      setCourseList(await getCoursesS());
+      const { list, error } = listOrError(await getCoursesS(), "Impossible de charger les cours.");
+      setCourseList(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -103,7 +106,9 @@ const Class = ({ user }) => {
 
   const getPrograms = async () => {
     try {
-      setPrograms(await getProgramsS());
+      const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+      setPrograms(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -144,7 +149,7 @@ const Class = ({ user }) => {
     try {
       const payload = { ...data, employeeCode: user?.code, programTitle };
       const result = await createCourseS(payload);
-      if (result) {
+      if (result.success) {
         showAlert(
           "success",
           panel === "create" ? `Cours "${data.sigle}" créé avec succès.` : `Cours "${data.sigle}" modifié.`,
@@ -152,7 +157,7 @@ const Class = ({ user }) => {
         await getCourses();
         closePanel();
       } else {
-        showAlert("error", "Une erreur est survenue.");
+        showAlert("error", result.message);
       }
     } catch {
       showAlert("warning", "Impossible de contacter le serveur.");
