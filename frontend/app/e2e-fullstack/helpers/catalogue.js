@@ -69,5 +69,6 @@ export async function createCourseSession(admin, programTitle, suffix, { price =
   });
   expect(scheduled.status(), await scheduled.text()).toBe(200);
 
-  return { sigle, classeName, session, year, label, price };
+  const { id: ccourseId } = await scheduled.json();
+  return { sigle, classeName, session, year, label, price, ccourseId };
 }

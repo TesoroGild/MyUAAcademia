@@ -47,3 +47,13 @@ export async function enrollInProgram(admin, permanentCode, title) {
 
   await student.dispose();
 }
+
+/** Inscrit l'étudiant à une séance avec son propre compte (vrai appel authentifié) : la facture de la session est créée par le back. */
+export async function registerToCourse(permanentCode, ccourseId, programTitle) {
+  const student = await loginApi("Auth/login2", { permanentCode, pwd: PASSWORD });
+  const response = await student.post("UserCourse/students-courses", {
+    data: { cCourseIdsToAdd: [ccourseId], cCourseIdsToDrop: [], permanentCodes: [permanentCode], programTitle },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  await student.dispose();
+}
