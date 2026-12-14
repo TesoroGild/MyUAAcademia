@@ -23,6 +23,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.FULLSTACK_BASE_URL ?? "http://localhost:5173",
     headless: true,
+    // Les cartes de connexion démo flottent en boucle (CSS) : Playwright n'attend jamais qu'elles soient stables.
+    // Le front coupe cette animation avec prefers-reduced-motion, on le demande au navigateur.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     actionTimeout: 10000,
