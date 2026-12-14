@@ -2,12 +2,14 @@ import Sidebar from "../../sidebar/sidebar";
 import profPicture from "../../../assets/img/Professor.jpg";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { HiChevronRight, HiArrowLeft, HiCheck, HiExclamation, HiX, HiUpload } from "react-icons/hi";
+import { HiChevronRight, HiArrowLeft, HiCheck, HiUpload } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import { getStudentsInProgramS } from "../../../services/user.service";
 import { addNotesS } from "../../../services/bulletin.service";
+import { rejectedCodesOf } from "../../../utils/gradeBatch.util";
 import { getProfCourseS } from "../../../services/course.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const MENTION_OPTIONS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "E", "EXE", "I", "S", "R", "*"];
@@ -25,21 +27,6 @@ const MENTION_COLOR = {
   "D+": "text-orange-700",
   D: "text-orange-700",
   E: "text-red-700",
-};
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
 };
 
 const Breadcrumb = ({ items, onNavigate }) => (
@@ -73,11 +60,14 @@ const AddStudentsNotes = ({ user }) => {
   const [alert, setAlert] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // Lot refusé : codes permanents des lignes en cause, surlignées dans le tableau
+  const [rejectedCodes, setRejectedCodes] = useState(() => new Set());
 
   const loadStudents = useCallback(async (ccId) => {
     setIsLoading(true);
     try {
       const res = await getStudentsInProgramS(ccId);
+      setRejectedCodes(new Set());
       if (res.success) setStudents(res.students);
       else showAlert("error", res.message);
     } catch (e) {
@@ -194,7 +184,10 @@ const AddStudentsNotes = ({ user }) => {
       if (res.success) {
         showAlert("success", "Notes enregistrées avec succès.");
         await loadStudents(selectedCourse.id);
-      } else showAlert("error", res.message);
+      } else {
+        showAlert("error", res.message);
+        setRejectedCodes(rejectedCodesOf(res.errors));
+      }
     } catch {
       showAlert("warning", "Impossible de contacter le serveur.");
     } finally {
@@ -250,7 +243,7 @@ const AddStudentsNotes = ({ user }) => {
         </div>
 
         <div className="p-8 max-w-5xl flex flex-col gap-6">
-          {alert && <Alert type={alert.type} message={alert.message} />}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
           {isLoading && <p className="text-sm text-slate-400">Chargement...</p>}
 
           {/* ── Vue 1 : Niveaux ── */}
@@ -435,10 +428,23 @@ const AddStudentsNotes = ({ user }) => {
                         {students.map((student, i) => (
                           <tr
                             key={student.permanentCode}
-                            className={`border-b border-slate-50 last:border-0 ${i % 2 === 1 ? "bg-slate-50/40" : ""}`}
+                            className={`border-b border-slate-50 last:border-0 ${
+                              rejectedCodes.has(student.permanentCode)
+                                ? "bg-red-50"
+                                : i % 2 === 1
+                                  ? "bg-slate-50/40"
+                                  : ""
+                            }`}
                           >
-                            <td className="py-3 px-4 font-mono text-xs font-bold text-slate-700">
+                            <td
+                              className={`py-3 px-4 font-mono text-xs font-bold ${
+                                rejectedCodes.has(student.permanentCode)
+                                  ? "text-red-700 border-l-4 border-red-500"
+                                  : "text-slate-700"
+                              }`}
+                            >
                               {student.permanentCode}
+                              {rejectedCodes.has(student.permanentCode) && <span className="sr-only"> (refusé)</span>}
                             </td>
                             <td className="py-3 px-4 font-medium text-slate-900">{student.lastName}</td>
                             <td className="py-3 px-4 text-slate-700">{student.firstName}</td>

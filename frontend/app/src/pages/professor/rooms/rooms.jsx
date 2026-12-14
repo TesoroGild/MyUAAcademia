@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo } from "react";
 import { HiSearch, HiX, HiCheck } from "react-icons/hi";
 import { getClassroomsS, getClassesCoursesS } from "../../../services/course.service";
 import { getCurrentOrNextSession, getUpcomingSessions, sessionLabel } from "../../../utils/sessions.util";
+import { listOrError } from "../../../utils/listResult.util";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
 const PLAGES = ["09:30–12:30", "13:30–16:30", "18:00–21:00"];
@@ -29,6 +31,8 @@ const ProfessorRooms = ({ user }) => {
   const [selectedDay, setSelectedDay] = useState("");
   const [selectedPlage, setSelectedPlage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  // Un chargement refusé ou en panne : message du back, au lieu d'une liste de salles vide sans explication
+  const [loadError, setLoadError] = useState(null);
   const sessionChoices = useMemo(() => {
     const first = getCurrentOrNextSession(new Date());
     return [first, ...getUpcomingSessions(first.end, 1)];
@@ -48,8 +52,11 @@ const ProfessorRooms = ({ user }) => {
     setIsLoading(true);
     try {
       const [rms, courses] = await Promise.all([getClassroomsS(), getClassesCoursesS()]);
-      setRooms(Array.isArray(rms) ? rms : []);
-      setAllCourses(Array.isArray(courses) ? courses : (courses?.courses ?? courses?.data ?? []));
+      const roomsResult = listOrError(rms, "Impossible de charger les salles.");
+      const coursesResult = listOrError(courses, "Impossible de charger les séances.");
+      setRooms(roomsResult.list);
+      setAllCourses(coursesResult.list);
+      setLoadError(roomsResult.error ?? coursesResult.error);
     } catch (e) {
       console.error(e);
     } finally {
@@ -96,6 +103,7 @@ const ProfessorRooms = ({ user }) => {
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={profPicture} />
 
+      {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">

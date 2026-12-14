@@ -110,16 +110,17 @@ const EmployeeDetails = ({ user }) => {
   // Un employé ne modifie pas sa fiche : il passe par les RH, ici l'admin (le back refuse les autres rôles)
   const canEdit = viewerRole === "admin";
   const [assignments, setAssignments] = useState(null);
+  // Fiche introuvable ou refusée : on montre le message du back au lieu d'une fiche vide
+  const [loadError, setLoadError] = useState(null);
   const isAdminTarget = profile?.userRole?.toLowerCase() === "admin";
 
   useEffect(() => {
     if (!canView || !targetCode) return;
+    // getEmployeeS ne lève pas d'exception : un échec renvoie { success: false, status, code, message }
     const load = async () => {
-      try {
-        setProfile(await getEmployeeS(targetCode));
-      } catch (e) {
-        console.error(e.response?.data?.message ?? "Erreur lors du chargement du profil");
-      }
+      const result = await getEmployeeS(targetCode);
+      if (result?.success === false) setLoadError(result.message ?? "Impossible de charger cette fiche.");
+      else setProfile(result);
     };
     load();
   }, [targetCode, canView]);
@@ -170,6 +171,19 @@ const EmployeeDetails = ({ user }) => {
 
   if (!user) return null;
   if (!canView) return <Navigate to="/forbidden" replace />;
+
+  if (loadError) {
+    return (
+      <div className="flex h-screen bg-slate-50">
+        <Sidebar user={user} profilePic={pictureFor(user?.userRole)} />
+        <main className="flex-1 flex items-center justify-center p-8">
+          <p role="alert" className="text-sm text-slate-500">
+            {loadError}
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">

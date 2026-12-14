@@ -16,8 +16,6 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Bills> GetBills();
         ICollection<Bills> GetExpiredBills();
         ICollection<Bills> GetBillsPaidLate();
-        ICollection<Bills> GetExpiredBillsBefore(DateTime beforeDate);
-        ICollection<Bills> GetExpiredBillsAfter(DateTime afterDate);
         ICollection<BillCoursePrice> GetSessionBill(string permanentCode, string yearCourse, string sessionCourse);
         ICollection<BillCoursePrice> GetCoursesToDropOnBill(string permanentCode, string yearCourse, string sessionCourse, ICollection<int> coursesToDrop);
         ICollection<Bills> GetStudentBills(string permanentCode);

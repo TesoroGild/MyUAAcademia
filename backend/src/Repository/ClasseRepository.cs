@@ -32,42 +32,6 @@ namespace MyUAAcademiaB.Repository
             return _context.Classes.OrderBy(cl => cl.ClasseName).ToList();
         }
 
-        public ICollection<Classes> GetClassesType(string roomType)
-        {
-            return _context.Classes.Where(cl => cl.TypeOfClasse == roomType)
-                .ToList();
-        }
-
-        public ICollection<Classes> GetRoomsBiggerThanXPlaces(int nbPlaces)
-        {
-            return _context.Classes.Where(cl => cl.Capacity > nbPlaces)
-                .ToList();
-        }
-
-        public ICollection<Classes> GetRoomsSmallerThanXPlaces(int nbPlaces)
-        {
-            return _context.Classes.Where(cl => cl.Capacity < nbPlaces)
-                .ToList();
-        }
-
-        public ICollection<Classes> GetRoomsWithXPlaces(int nbPlaces)
-        {
-            return _context.Classes.Where(cl => cl.Capacity == nbPlaces)
-                .ToList();
-        }
-
-        public Classes GetTheBiggestRoom()
-        {
-            return _context.Classes.OrderByDescending(cl => cl.Capacity)
-                .FirstOrDefault();
-        }
-
-        public Classes GetTheSmallestRoom()
-        {
-            return _context.Classes.OrderBy(cl => cl.Capacity)
-                .FirstOrDefault();
-        }
-
         /*UPDATE*/
         public Classes UpdateClasse(Classes classe)
         {

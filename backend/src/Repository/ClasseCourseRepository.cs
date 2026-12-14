@@ -160,13 +160,6 @@ namespace MyUAAcademiaB.Repository
 
 
         /*UPDATE*/
-        public ClassesCourses UpdateACourse(ClassesCourses classesCourses)
-        {
-            _context.Update(classesCourses);
-            _context.SaveChanges();
-            return classesCourses;
-        }
-
         public async Task<int> AddProfessor(ProfCCoursesIdDto profCourseIds)
         {
             var classeCourse = await _context.ClassesCourses

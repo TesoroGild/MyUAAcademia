@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import Classroom from "./classroom";
-import { getClassroomsS } from "../../../services/course.service";
+import { createClassroomS, getClassroomsS } from "../../../services/course.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/course.service", () => ({ getClassroomsS: vi.fn(), createClassroomS: vi.fn() }));
@@ -51,5 +51,28 @@ describe("Salles — liste longue", () => {
       "href",
       "/adminplanning?room=A-1",
     );
+  });
+});
+
+describe("Salles — retours du back", () => {
+  it("un refus à l'ajout affiche le message du back, et non « Salle ajoutée »", async () => {
+    createClassroomS.mockResolvedValue({ success: false, status: 409, message: "La salle A-1420 existe déjà." });
+    renderPage();
+    fireEvent.click(await screen.findByText("Nouvelle salle"));
+    fireEvent.change(screen.getByPlaceholderText("ex. A-1420"), { target: { value: "A-1420" } });
+    fireEvent.change(screen.getByText("Type de salle").parentElement.querySelector("select"), {
+      target: { value: "Amphithéâtre" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("ex. 45"), { target: { value: "45" } });
+    await act(async () => fireEvent.click(screen.getByText("Ajouter la salle")));
+
+    expect(await screen.findByText("La salle A-1420 existe déjà.")).toBeInTheDocument();
+    expect(screen.queryByText(/ajoutée/)).not.toBeInTheDocument();
+  });
+
+  it("des salles impossibles à charger : le message du back au lieu d'une liste vide", async () => {
+    getClassroomsS.mockResolvedValue({ success: false, status: 500, message: "Une erreur inattendue est survenue." });
+    renderPage();
+    expect(await screen.findByText("Une erreur inattendue est survenue.")).toBeInTheDocument();
   });
 });

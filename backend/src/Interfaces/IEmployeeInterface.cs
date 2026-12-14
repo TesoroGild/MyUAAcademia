@@ -8,7 +8,6 @@ namespace MyUAAcademiaB.Interfaces
     public interface IEmployeeInterface
     {
         bool EmployeeExists(string code);
-        bool EmployeeExistsV1(string code, string email);
 
         /*CREATE*/
         Employees CreateEmployee(Employees employees);

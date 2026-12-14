@@ -101,7 +101,7 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task CreateProgram_Returns422_WhenProgramAlreadyExists()
+        public async Task CreateProgram_Returns409_WhenProgramAlreadyExists()
         {
             // Arrange
             var programDto = new ProgramDto
@@ -128,11 +128,11 @@ namespace integrations.Controllers
             var response = await _client.PostAsJsonAsync("/api/Program/program", programDto, jsonOptions);
 
             // Assert
-            response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity); // 422
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);   // conflit avec l'existant, et non plus 422
         }
 
         [Fact]
-        public async Task CreateProgram_Returns500_WhenCreationFails()
+        public async Task CreateProgram_DatabaseFails_Returns500_InTheCommonFormat()
         {
             // Arrange
             var programDto = new ProgramDto
@@ -152,7 +152,7 @@ namespace integrations.Controllers
 
             _programInterfaceMock
                 .Setup(x => x.CreateProgram(It.IsAny<Programs>()))
-                .Returns((Programs)null);
+                .Throws(new InvalidOperationException("base indisponible"));   // une vraie panne lève une exception
 
             _client.DefaultRequestHeaders.Add(TestAuthHandler.RoleHeader, nameof(UserRole.Admin));
 
@@ -165,6 +165,9 @@ namespace integrations.Controllers
 
             // Assert
             response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("message").GetString().Should().NotContain("base indisponible");
         }
 
         // ── GET /api/Program/programs ─────────────────────────────────────────

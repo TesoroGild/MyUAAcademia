@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { getStudentSessionCoursesS } from "../../services/course.service";
 
@@ -13,6 +13,8 @@ const renderAt = async (date) => {
   vi.setSystemTime(date);
   const { default: StudentPlanning } = await import("./studentplanning");
   render(<StudentPlanning user={user} />);
+  // Attend le chargement des cours lancé au montage, sinon il se termine après le test (« not wrapped in act »)
+  await act(async () => {});
 };
 
 beforeAll(() => vi.useFakeTimers({ toFake: ["Date"] }));

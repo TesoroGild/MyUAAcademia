@@ -1,30 +1,17 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useState } from "react";
-import { HiSearch, HiX, HiCheck, HiExclamation, HiAcademicCap, HiUser } from "react-icons/hi";
+import { HiSearch, HiX, HiCheck, HiAcademicCap, HiUser } from "react-icons/hi";
 import { getProgramsS } from "../../../services/program.service";
 import { getClassesCoursesByProgramS, assignProfessorToClasseCourseS } from "../../../services/course.service";
 import { getEmployeesS } from "../../../services/employee.service";
 import { gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const inputCls =
   "w-full text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700 transition bg-white";
-
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-xl px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 // ── Page principale ───────────────────────────────────────────────────────────
 const AssignProfessor = ({ user }) => {
@@ -58,9 +45,12 @@ const AssignProfessor = ({ user }) => {
   const loadInitial = async () => {
     try {
       const [progs, emps] = await Promise.all([getProgramsS(), getEmployeesS()]);
-      setPrograms(Array.isArray(progs) ? progs : []);
-      const profs = (Array.isArray(emps) ? emps : []).filter((e) => e.userRole?.toLowerCase() === "professor");
-      setProfessors(profs);
+      const programsResult = listOrError(progs, "Impossible de charger les programmes.");
+      const employeesResult = listOrError(emps, "Impossible de charger les professeurs.");
+      setPrograms(programsResult.list);
+      setProfessors(employeesResult.list.filter((e) => e.userRole?.toLowerCase() === "professor"));
+      const error = programsResult.error ?? employeesResult.error;
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -68,16 +58,18 @@ const AssignProfessor = ({ user }) => {
 
   const loadCourses = async (title) => {
     try {
-      const res = await getClassesCoursesByProgramS(title);
-      const courses = Array.isArray(res) ? res : (res?.courses ?? res?.data ?? []);
+      const { list: courses, error } = listOrError(
+        await getClassesCoursesByProgramS(title),
+        "Impossible de charger les séances du programme.",
+      );
       setClassesCourses(courses);
+      if (error) setAlert({ type: "warning", message: error });
       // Pré-remplir les assignations existantes
       const init = {};
       courses.forEach((c) => {
         if (c.taughtBy)
           init[c.id] = { profCode: c.taughtBy, profName: c.professorName ?? c.taughtBy, saved: true, saving: false };
       });
-      courses;
       setAssignments(init);
     } catch (e) {
       console.error(e);
@@ -169,7 +161,7 @@ const AssignProfessor = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-7xl">
-          {alert && <Alert type={alert.type} message={alert.message} />}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           {/* ── Étape 1 : Choisir un programme ── */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">

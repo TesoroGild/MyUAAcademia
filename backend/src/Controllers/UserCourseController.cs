@@ -29,8 +29,6 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public async Task<IActionResult> RegisterStudentsToCourse([FromBody] UsersCoursesList userCourseToCreate)
         {
-            if (userCourseToCreate == null) return BadRequest(ModelState);
-
             if (userCourseToCreate.PermanentCodes.Any(code => !this.IsOwnerOrStaff(code)))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez inscrire que vous-même.");
 
@@ -44,11 +42,8 @@ namespace MyUAAcademiaB.Controllers
 
             return result.Outcome switch
             {
-                ReviewOutcome.Ok => Ok(true),
-                ReviewOutcome.BadRequest => BadRequest(new { success = false, code = result.Code, message = result.Message }),
-                ReviewOutcome.NotFound => NotFound(new { success = false, message = result.Message }),
-                ReviewOutcome.Conflict => Conflict(new { success = false, code = result.Code, message = result.Message }),
-                _ => StatusCode(500)
+                ReviewOutcome.Ok => this.Done("Inscriptions aux cours enregistrées."),
+                _ => this.FromFailure(result)
             };
         }
 
@@ -62,7 +57,6 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
-            if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);
             var studentClassesCoursesId = _userCourseInterface.GetStudentClasseCourse(permanentCode);
             var studentCoursesSigle = _classeCourseInterface.GetCoursesSigle(studentClassesCoursesId.ToList());
             var studentCourses = _courseInterface.GetProgramCoursesBySigle(studentCoursesSigle.ToList());

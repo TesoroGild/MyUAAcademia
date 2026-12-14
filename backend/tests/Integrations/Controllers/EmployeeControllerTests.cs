@@ -5,6 +5,7 @@ using Moq;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 
 namespace integrations.Controllers
@@ -126,11 +127,11 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task UpdateEmployee_UnknownEmployee_Returns400()
+        public async Task UpdateEmployee_UnknownEmployee_Returns404()
         {
             var response = await Put("Admin", "{\"code\":\"NOPE\",\"firstName\":\"X\",\"lastName\":\"Y\"}");
 
-            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
             _employees.Verify(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()), Times.Never);
         }
 
@@ -582,6 +583,21 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             assignment!.RealEndDate.Should().BeNull();
+        }
+
+        // « existe déjà » : 409 (conflit avec l'existant), et non plus 422
+        [Fact]
+        public async Task CreateEmployee_CodeAlreadyTaken_Returns409_NothingCreated()
+        {
+            _employees.Setup(x => x.EmployeeExists(It.IsAny<string>())).Returns(true);
+
+            var response = await PostEmployee(CreationBodyWithEnd(""));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict, because: await response.Content.ReadAsStringAsync());
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("message").GetString().Should().Be("L'employé existe déjà.");
+            _employees.Verify(x => x.CreateEmployee(It.IsAny<Employees>()), Times.Never);
         }
 
         [Fact]

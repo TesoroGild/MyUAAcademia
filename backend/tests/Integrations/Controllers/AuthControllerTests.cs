@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
+using MyUAAcademiaB.Controllers;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
@@ -14,6 +15,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 
 namespace integrations.Controllers
 {
@@ -334,7 +336,7 @@ namespace integrations.Controllers
             var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={forged}");
 
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await response.Content.ReadAsStringAsync()).Should().Contain("Token invalide.");
+            (await MessageOf(response)).Should().Be(AuthController.ResetInvalidMessage);
             VerifyNothingUpdated();
         }
 
@@ -346,7 +348,7 @@ namespace integrations.Controllers
             var response = await PutReset(CreateClient(), url, $"RESET_TOKEN={ExpiredResetToken("PRO-1")}");
 
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            (await response.Content.ReadAsStringAsync()).Should().Contain("Token expir");
+            (await MessageOf(response)).Should().Be(AuthController.ResetExpiredMessage);
             VerifyNothingUpdated();
         }
 
@@ -555,6 +557,51 @@ namespace integrations.Controllers
         }
 
 
+        // ── Format commun des réponses (voir claude/inventaire_erreurs_back.md) ──
+
+        private static async Task<string?> MessageOf(HttpResponseMessage response) =>
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString();
+
+        [Fact]
+        public async Task Reconnect_AccountNoLongerExists_Returns401_WithAClearMessage()
+        {
+            var response = await CreateClient().SendAsync(TestRequests.Create(HttpMethod.Get, "/api/Auth/reconnect", "Professor", false, "GONE-1"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("message").GetString().Should().Be("Session expirée ou compte introuvable. Reconnectez-vous.");
+        }
+
+        [Fact]
+        public async Task DemoLogin_WhenDisabled_SaysSo()
+        {
+            var response = await CreateClient(demoEnabled: false).PostAsJsonAsync(DemoLoginUrl, new { role = "admin" });
+
+            (await MessageOf(response)).Should().Be("La connexion de démonstration n'est pas disponible.");
+        }
+
+        [Theory]
+        [InlineData("/api/Auth/reset/password")]
+        [InlineData("/api/Auth/reset/password2")]
+        public async Task ResetPassword_WithoutResetCookie_TellsToStartAgain(string url)
+        {
+            var response = await PutReset(CreateClient(), url, cookie: null);
+
+            (await MessageOf(response)).Should().Be(AuthController.ResetMissingMessage);
+        }
+
+        [Fact]
+        public async Task Logout_ConfirmsInTheCommonFormat()
+        {
+            var response = await CreateClient().SendAsync(TestRequests.Create(HttpMethod.Post, "/api/Auth/logout", "Professor", false, "EMP-1"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeTrue();
+            body.GetProperty("message").GetString().Should().Be("Vous êtes déconnecté.");
+        }
+
         // ── Cookie de session de login et login2 (verrouillé avant le partage de SetSessionCookie) ──
 
         private static void ShouldBeASecureSessionCookie(string? cookie, string expectedRole)
@@ -617,7 +664,7 @@ namespace integrations.Controllers
             var response = await PutReset(CreateClient(), "/api/Auth/reset/password", "RESET_TOKEN=" + ResetToken("EMP-1", UserRole.Professor));
 
             response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
-            (await response.Content.ReadAsStringAsync()).Should().NotContain("Token invalide");
+            (await MessageOf(response)).Should().NotBe(AuthController.ResetInvalidMessage);
         }
 
         [Fact]

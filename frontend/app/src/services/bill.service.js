@@ -16,7 +16,7 @@ export const getStudentBillsS = async (permanentCode) => {
 export const payBill = async (billToPay) => {
   try {
     const response = await axios.put(`${backend_url}/Bill/pay`, billToPay, { withCredentials: true });
-    return { success: response.data };
+    return { success: true, message: response.data?.message };
   } catch (error) {
     return fail(error);
   }

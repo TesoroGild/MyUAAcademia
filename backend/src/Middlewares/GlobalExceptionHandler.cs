@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-using System.Net;
+using MyUAAcademiaB.Dto;
 
 namespace MyUAAcademiaB.Middlewares
 {
@@ -18,23 +17,13 @@ namespace MyUAAcademiaB.Middlewares
             Exception exception,
             CancellationToken cancellationToken)
         {
-            // 1. Log the exception details for debugging and monitoring
+            // Détail technique dans les logs seulement, jamais dans la réponse
             _logger.LogError(exception, "Une exception non gérée s'est produite : {Message}", exception.Message);
 
-            // 2. Prepare a ProblemDetails response to return to the client
-            var problemDetails = new ProblemDetails
-            {
-                Status = (int)HttpStatusCode.InternalServerError,
-                Title = "Erreur Interne du Serveur",
-                Detail = "Une erreur technique inattendue est survenue sur l'API.",
-                Instance = httpContext.Request.Path
-            };
-
-            httpContext.Response.StatusCode = problemDetails.Status.Value;
-            httpContext.Response.ContentType = "application/json";
-
-            // 3. Return JSON response with ProblemDetails
-            await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+            // Même format que toutes les autres erreurs de l'API
+            httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await httpContext.Response.WriteAsJsonAsync(
+                new ApiError("Une erreur inattendue est survenue. Réessayez plus tard."), cancellationToken);
 
             return true;
         }

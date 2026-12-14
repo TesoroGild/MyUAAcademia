@@ -86,6 +86,14 @@ beforeEach(() => {
   getEmployeesS.mockResolvedValue(EMPLOYEES);
 });
 
+describe("Liste des employés — chargement refusé", () => {
+  it("affiche le message du back au lieu d'une liste vide", async () => {
+    getEmployeesS.mockResolvedValue({ success: false, status: 403, message: "Accès refusé." });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Accès refusé.");
+  });
+});
+
 describe("Liste des employés — affichage", () => {
   it("affiche tous les employés, sans section « en attente de validation »", async () => {
     renderPage();

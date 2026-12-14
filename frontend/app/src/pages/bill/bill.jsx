@@ -161,6 +161,8 @@ const Bill = ({ user }) => {
   const [expandedBill, setExpandedBill] = useState(null); // pour l'historique
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  // Factures refusées ou introuvables : on montre le message du back au lieu d'une liste vide
+  const [loadError, setLoadError] = useState(null);
 
   const getCourses = useCallback(
     async (year, session) => {
@@ -185,8 +187,9 @@ const Bill = ({ user }) => {
       setIsLoading(true);
       try {
         const bills = await getStudentBillsS(user.permanentCode);
-        // Le service renvoie { success: false } en cas d'échec (au lieu d'un tableau)
-        setStudentBills(Array.isArray(bills) ? bills : []);
+        // Le service renvoie { success: false, message } en cas d'échec (au lieu d'un tableau)
+        if (Array.isArray(bills)) setStudentBills(bills);
+        else setLoadError(bills?.message ?? "Impossible de charger vos factures.");
       } catch (e) {
         console.error(e);
       } finally {
@@ -238,6 +241,12 @@ const Bill = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
+          {loadError && (
+            <p role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
+              {loadError}
+            </p>
+          )}
+
           {/* ── Onglets session ── */}
           <div className="bg-white border border-slate-200 rounded-xl p-6">
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Sessions récentes</p>

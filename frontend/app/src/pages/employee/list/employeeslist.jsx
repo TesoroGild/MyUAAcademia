@@ -73,13 +73,12 @@ const EmployeesList = ({ user }) => {
     initialSort: { key: "lastName", dir: "asc" },
   });
 
+  // getEmployeesS ne lève pas d'exception : un échec renvoie { success: false, message } au lieu d'un tableau.
+  // On l'affiche, sinon la page ressemble à une liste vraiment vide
   const getEmployees = async () => {
-    try {
-      const list = await getEmployeesS();
-      setEmployees(Array.isArray(list) ? list : []);
-    } catch (e) {
-      console.error(e);
-    }
+    const list = await getEmployeesS();
+    if (Array.isArray(list)) setEmployees(list);
+    else setError(list?.message ?? "Impossible de charger les employés.");
   };
 
   // suspendEmployeeS ne lève pas d'exception : un échec renvoie { success: false, code, message }

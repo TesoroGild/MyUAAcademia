@@ -49,8 +49,6 @@ namespace MyUAAcademiaB.Controllers
         {
             var bulletins = _bulletinInterface.GetBulletins();
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             return Ok(bulletins);
         }
 
@@ -60,17 +58,13 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "ActiveStudent")]
         public IActionResult GetCourseMention(SchoolReportKeysDto schoolReportKeys)
         {
-            if (schoolReportKeys == null) return BadRequest(ModelState);
-
             if (!this.IsOwnerOrStaff(schoolReportKeys.PermanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
 
             var courseGrade = _bulletinInterface.GetCourseMention(schoolReportKeys);
 
             if (courseGrade is null)
-            {
-                return NotFound(new { message = "Aucun élement trouvé." });
-            }
+                return this.NotFoundError("Aucune note trouvée pour ce cours.");
 
             return Ok(courseGrade);
         }
@@ -84,8 +78,8 @@ namespace MyUAAcademiaB.Controllers
         {
             if (!this.IsOwnerOrStaff(permanentCode))
                 return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres données.");
-            if (string.IsNullOrEmpty(permanentCode)) return BadRequest(ModelState);
-            if (!_bulletinInterface.BulletinExists(permanentCode)) return NotFound();
+            if (!_bulletinInterface.BulletinExists(permanentCode))
+                return this.NotFoundError("Aucun bulletin : aucune note n'a encore été enregistrée pour cet étudiant.");
 
             var studentBulletin = _bulletinInterface.GetStudentBulletin(permanentCode);
             var list1Sorted = studentBulletin.OrderBy(l1s => l1s.Sigle);
@@ -103,8 +97,6 @@ namespace MyUAAcademiaB.Controllers
             var schoolReport = _schoolReportService.CreateSchoolReport(studentBulletinMap, bulletinCourses, courses);
             var average = _bulletinService.CalculateAverage(studentBulletin);
 
-            if (!ModelState.IsValid) return BadRequest(ModelState);
-
             var bulletin = new BulletinResponse
             {
                 Bulletins = schoolReport,
@@ -117,67 +109,46 @@ namespace MyUAAcademiaB.Controllers
 
         /*UPDATE*/
         [HttpPut("bulletins")]
-        [ProducesResponseType(200, Type = typeof(bool))]
-        [ProducesResponseType(207)]
-        [ProducesResponseType(400)]
+        [ProducesResponseType(200)]
         [ProducesResponseType(404)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public async Task<IActionResult> UpdateBulletin([FromBody] List<BulletinDto> bulletinsToUpdate)
         {
-            if (bulletinsToUpdate == null) return BadRequest(ModelState);
-
             if (this.IsDemo() && !_userInterface.AreDemoStudents(bulletinsToUpdate.Select(b => b.PermanentCode)))
                 return this.DemoScopeForbidden();
 
-            var invalidStudent = 0;
-            var updatesFailed = 0;
-            var student404 = new List<string>();
-            var bull500 = new List<string>();
+            // Tout ou rien : le lot est vérifié en entier avant la première écriture, et un refus nomme les lignes en cause
+            var unknownStudents = bulletinsToUpdate
+                .Select(b => b.PermanentCode)
+                .Distinct()
+                .Where(code => !_userInterface.StudentExists(code))
+                .ToList();
+            if (unknownStudents.Count > 0)
+                return this.NotFoundError(
+                    $"Étudiants introuvables : {ControllerExtensions.ListForMessage(unknownStudents)}. Aucune note n'a été enregistrée.",
+                    errors: new { permanentCodes = unknownStudents });
+
+            // Étudiant existant mais non inscrit à ce cours : pas de ligne de bulletin à noter
+            var notRegistered = bulletinsToUpdate
+                .Where(b => !_bulletinInterface.CourseExists(b.PermanentCode, b.Sigle))
+                .Select(b => $"{b.PermanentCode} ({b.Sigle})")
+                .Distinct()
+                .ToList();
+            if (notRegistered.Count > 0)
+                return this.NotFoundError(
+                    $"Aucune inscription à ce cours pour : {ControllerExtensions.ListForMessage(notRegistered)}. Aucune note n'a été enregistrée.",
+                    errors: new { bulletins = notRegistered });
 
             foreach (var bulletinToUpdate in bulletinsToUpdate)
             {
-                if (!_userInterface.StudentExists(bulletinToUpdate.PermanentCode))
-                {
-                    invalidStudent++;
-                    student404.Add(bulletinToUpdate.PermanentCode);
-                }
-                else
-                {
-                    if (bulletinToUpdate.Grade > 0 && bulletinToUpdate.Mention == null)
-                    {
-                        bulletinToUpdate.Mention = _bulletinService.SetMention(bulletinToUpdate.Grade);
-                    }
+                if (bulletinToUpdate.Grade > 0 && bulletinToUpdate.Mention == null)
+                    bulletinToUpdate.Mention = _bulletinService.SetMention(bulletinToUpdate.Grade);
 
-                    var bulletinMap = _mapper.Map<Bulletins>(bulletinToUpdate);
-                    var res = await _bulletinInterface.UpdateBulletin(bulletinMap);
-
-                    if (res <= 0) updatesFailed++;
-                }
+                // Une panne de base remonte au gestionnaire global (500)
+                await _bulletinInterface.UpdateBulletin(_mapper.Map<Bulletins>(bulletinToUpdate));
             }
 
-            if (invalidStudent != 0 || updatesFailed != 0)
-            {
-                if (invalidStudent == bulletinsToUpdate.Count)
-                {
-                    ModelState.AddModelError("", "Etudiants non existants!.");
-                    return StatusCode(400, ModelState);
-                }
-                else if (updatesFailed == bulletinsToUpdate.Count)
-                {
-                    ModelState.AddModelError("", "Erreur lors de l'ajout des notes!.");
-                    return StatusCode(500, ModelState);
-                }
-                else
-                {
-                    return StatusCode(207, new
-                    {
-                        message = "Etudiants non existants!",
-                        failedItems = student404
-                    });
-                }
-            }
-
-            return Ok(false);
+            return this.Done("Notes enregistrées.");
         }
     }
 }

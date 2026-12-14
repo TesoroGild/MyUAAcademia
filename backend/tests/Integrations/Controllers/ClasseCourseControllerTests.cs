@@ -7,6 +7,8 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text;
 
 namespace integrations.Controllers
@@ -17,6 +19,7 @@ namespace integrations.Controllers
         private readonly HttpClient _client;
         private readonly Mock<IClasseCourseService> _serviceMock = new();
         private readonly Mock<IClasseCourseInterface> _repoMock = new();
+        private readonly Mock<IEmployeeInterface> _employeesMock = new();
 
         public ClasseCourseControllerTests(CustomWebApplicationFactory factory)
         {
@@ -25,11 +28,60 @@ namespace integrations.Controllers
                 {
                     services.AddScoped<IClasseCourseService>(_ => _serviceMock.Object);
                     services.AddScoped<IClasseCourseInterface>(_ => _repoMock.Object);
+                    services.AddScoped<IEmployeeInterface>(_ => _employeesMock.Object);
                 })).CreateClient();
             _repoMock.Setup(x => x.ScheduleACourse(It.IsAny<ClassesCourses>())).Returns((ClassesCourses cc) => cc);
 
             // 3. ScheduleACourse_Student_Returns403 : ajouter à la fin du test
             _repoMock.Verify(x => x.ScheduleACourse(It.IsAny<ClassesCourses>()), Times.Never);
+        }
+
+        // ── Assignation d'un professeur à une séance ──
+
+        private Task<HttpResponseMessage> AssignProf(int sessionId, string professorCode)
+        {
+            var req = TestRequests.Create(HttpMethod.Put, "/api/ClasseCourse/assign-prof-course", "Admin", code: "ADM-1");
+            req.Content = JsonContent.Create(new { classCourseId = sessionId, professorCode });
+            return _client.SendAsync(req);
+        }
+
+        private static async Task<string?> MessageOf(HttpResponseMessage r) =>
+            (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString();
+
+        // Régression : réassigner le même professeur modifie 0 ligne, ce qui donnait un 500
+        [Fact]
+        public async Task AssignProf_SameProfessorAgain_Returns200()
+        {
+            _repoMock.Setup(x => x.IsClasseExist("20")).Returns(true);
+            _employeesMock.Setup(x => x.EmployeeExists("PRO-1")).Returns(true);
+            _repoMock.Setup(x => x.AddProfessor(It.IsAny<ProfCCoursesIdDto>())).ReturnsAsync(0);
+
+            var response = await AssignProf(20, "PRO-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await MessageOf(response)).Should().Be("Professeur assigné à la séance.");
+        }
+
+        // Régression : un professeur inconnu faisait échouer l'écriture en base (500)
+        [Fact]
+        public async Task AssignProf_UnknownProfessor_Returns404_AndChangesNothing()
+        {
+            _repoMock.Setup(x => x.IsClasseExist("20")).Returns(true);
+
+            var response = await AssignProf(20, "GONE-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await MessageOf(response)).Should().Be("Professeur introuvable.");
+            _repoMock.Verify(x => x.AddProfessor(It.IsAny<ProfCCoursesIdDto>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AssignProf_UnknownSession_Returns404()
+        {
+            var response = await AssignProf(999, "PRO-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await MessageOf(response)).Should().Be("Séance introuvable.");
         }
 
         private Task<HttpResponseMessage> Post(string json)

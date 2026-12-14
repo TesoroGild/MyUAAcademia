@@ -208,6 +208,10 @@ namespace MyUAAcademiaB.Data
             cb.Properties<Grade>().HaveConversion<string>();
             cb.Properties<Mention>().HaveConversion<string>();
             cb.Properties<ApplicationStatus>().HaveConversion<string>();
+
+            // Tous les DateTime en UTC (timestamptz) : voir UtcDateTimeConverter
+            cb.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+            cb.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
         }
     }
 }

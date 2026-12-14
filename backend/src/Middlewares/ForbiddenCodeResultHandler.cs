@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Authorization.Policy;
 using MyUAAcademiaB.Authorization;
+using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Helper;
 using MyUAAcademiaB.Interfaces;
 using System.Security.Claims;
@@ -13,9 +14,19 @@ namespace MyUAAcademiaB.Middlewares
     {
         private readonly AuthorizationMiddlewareResultHandler _default = new();
 
+        public const string SessionRequiredMessage = "Session absente ou expirée. Connectez-vous.";
+
         public async Task HandleAsync(RequestDelegate next, HttpContext context,
             AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
         {
+            // Sans session : 401 au format commun (le corps était vide)
+            if (authorizeResult.Challenged)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(new ApiError(SessionRequiredMessage));
+                return;
+            }
+
             if (!authorizeResult.Forbidden)
             {
                 await _default.HandleAsync(next, context, policy, authorizeResult);   // 401, succès...

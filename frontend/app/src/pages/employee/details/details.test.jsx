@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { vi } from "vitest";
 import EmployeeDetails from "./details";
@@ -39,6 +39,15 @@ beforeEach(() => {
   getAssignmentsS.mockResolvedValue({ success: true, assignments: [] });
 });
 
+describe("Profil employé — fiche introuvable", () => {
+  it("affiche le message du back au lieu d'une fiche vide", async () => {
+    getEmployeeS.mockResolvedValue({ success: false, status: 404, message: "Employé introuvable." });
+    renderAs(ADMIN, "XXX999");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Employé introuvable.");
+    expect(screen.queryByText("Modifier le profil")).not.toBeInTheDocument();
+  });
+});
+
 describe("Profil employé — qui peut modifier", () => {
   it("l'admin voit « Modifier le profil »", async () => {
     renderAs(ADMIN);
@@ -71,7 +80,8 @@ describe("Profil employé — enregistrement par l'admin", () => {
     renderAs(ADMIN);
     fireEvent.click(await screen.findByText("Modifier le profil"));
     fireEvent.change(screen.getByLabelText(/^Nom/), { target: { value: "Dupond" } });
-    fireEvent.click(screen.getByText("Enregistrer les modifications"));
+    // L'enregistrement est asynchrone et met la page à jour à son retour : on l'attend
+    await act(async () => fireEvent.click(screen.getByText("Enregistrer les modifications")));
   };
 
   it("envoie l'identité et les coordonnées connues, sans mot de passe ni champ vide, puis met l'affichage à jour", async () => {

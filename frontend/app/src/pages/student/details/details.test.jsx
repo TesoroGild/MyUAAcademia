@@ -133,6 +133,21 @@ describe("Profil étudiant — enregistrement", () => {
   });
 });
 
+describe("Profil étudiant — dossier introuvable", () => {
+  it("affiche le message du back au lieu d'une fiche vide", async () => {
+    getStudentS.mockResolvedValue({ success: false, status: 404, message: "Étudiant introuvable." });
+    renderAs({ userRole: "Admin", code: "emp1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Étudiant introuvable.");
+    expect(screen.queryByText("Modifier le profil")).not.toBeInTheDocument();
+  });
+
+  it("serveur injoignable : un message quand même", async () => {
+    getStudentS.mockResolvedValue({ success: false, message: "Impossible de contacter le serveur" });
+    renderAs({ userRole: "Admin", code: "emp1" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de contacter le serveur");
+  });
+});
+
 describe("Carte étudiante — programmes", () => {
   const INF = {
     title: "BAC-INF",
@@ -175,6 +190,17 @@ describe("Carte étudiante — programmes", () => {
   it("indique l'absence de programme en cours", async () => {
     renderAs({ userRole: "Admin", code: "ADM001" });
     expect(await screen.findByText("Aucun programme en cours")).toBeInTheDocument();
+  });
+
+  it("programmes impossibles à charger : le message du back, et non « Aucun programme en cours »", async () => {
+    getStudentProgramsS.mockResolvedValueOnce({
+      success: false,
+      status: 500,
+      message: "Une erreur inattendue est survenue.",
+    });
+    renderAs({ userRole: "Admin", code: "ADM001" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Une erreur inattendue est survenue.");
+    expect(screen.queryByText("Aucun programme en cours")).not.toBeInTheDocument();
   });
 
   it("montre le département dans les candidatures", async () => {

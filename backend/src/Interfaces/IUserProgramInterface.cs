@@ -7,11 +7,9 @@ namespace MyUAAcademiaB.Interfaces
     public interface IUserProgramInterface
     {
         /*CREATE*/
-        UserProgramEnrollment RegisterAStudentToAProgram(UserProgramEnrollment userProgramToRegister);
 
 
         /*READ*/
-        ICollection<UserProgramEnrollment> GetStudentsRegistered();
         ICollection<string> GetStudentsInTheProgram(string progTitle);
         List<ProgEnrFinDto> GetStudentPrograms(string permanentcode);
         List<UserProgramEnrollment> GetEnrollments(string permanentCode, IEnumerable<string> titles);

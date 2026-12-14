@@ -44,11 +44,6 @@ namespace MyUAAcademiaB.Repository
         }
 
         /*READ*/
-        public bool UserExistsV1(string permanentCode, string email)
-        {
-            return _context.Users.Any(e => e.PermanentCode == permanentCode && e.PersonalEmail == email);
-        }
-
         public ICollection<Users> GetStudents()
         {
             return _context.Users
@@ -75,20 +70,6 @@ namespace MyUAAcademiaB.Repository
             var students = _context.Users.Where(u => permanentCodes.Contains(u.PermanentCode))
                 .ToList();
             return _mapper.Map<List<UserV3Dto>>(students);
-        }
-
-        public ICollection<Users> GetUsers()
-        {
-            return _context.Users
-                .OrderBy(u => u.PermanentCode)
-                .ToList();
-        }
-
-        public ICollection<Users> GetUsersByName(string userName)
-        {
-            return _context.Users.Where(u => u.LastName == userName || u.FirstName == userName)
-                .OrderBy(u => u.PermanentCode)
-                .ToList();
         }
 
         public Task<IDbContextTransaction> BeginTransactionAsync() => _context.Database.BeginTransactionAsync();

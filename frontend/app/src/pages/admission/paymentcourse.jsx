@@ -65,14 +65,14 @@ const PaymentCourse = ({ user }) => {
   const pay = async (e) => {
     e.preventDefault();
 
-    bill.amountPaid = bill.amountPaid + 500;
-
     try {
+      // On ne modifie pas la facture affichée avant la réponse : si le paiement est refusé,
+      // le reste à payer doit rester juste, et un nouvel essai ne doit pas compter 500 $ de plus
       const billToUpdate = {
         sessionStudy: bill.sessionStudy,
         yearStudy: bill.yearStudy,
         permanentCode: bill.permanentCode,
-        amountPaid: bill.amountPaid,
+        amountPaid: (bill.amountPaid || 0) + 500,
       };
 
       const response = await payBill(billToUpdate);

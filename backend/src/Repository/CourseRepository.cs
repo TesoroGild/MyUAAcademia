@@ -32,32 +32,6 @@ namespace MyUAAcademiaB.Repository
             return _context.Courses.OrderBy(co => co.Sigle).ToList();
         }
 
-        public ICollection<Courses> GetCoursesBySessionYear(CourseRequest progSesYr)
-        {
-            IQueryable<Courses> query = _context.Courses;
-
-            if (progSesYr.SessionCourse == "Été")
-            {
-                query = query.Where(c => c.Summer == 1);
-            }
-            else if (progSesYr.SessionCourse == "Automne")
-            {
-                query = query.Where(c => c.Autumn == 1);
-            }
-            else if (progSesYr.SessionCourse == "Hiver")
-            {
-                query = query.Where(c => c.Winter == 1);
-            }
-
-            return query.Where(c => c.ProgramTitle == progSesYr.ProgramTitle)
-                .ToList();
-        }
-
-        public Courses GetCourse(string courseSigle)
-        {
-            return _context.Courses.Where(co => co.Sigle == courseSigle).FirstOrDefault();
-        }
-
         public ICollection<Courses> GetProgramCourses(string programTitle)
         {
             return _context.Courses.Where(co => co.ProgramTitle == programTitle)
@@ -78,20 +52,6 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
-        public ICollection<Courses> GetSessionCourses(SessionsAvailables sessionsAvailables)
-        {
-            int winterInt = sessionsAvailables.Winter ? 1 : 0;
-            int summerInt = sessionsAvailables.Summer ? 1 : 0;
-            int autumnInt = sessionsAvailables.Autumn ? 1 : 0;
-
-            return _context.Courses
-                .Where(co =>
-                    (co.Winter == winterInt && co.Summer == summerInt && co.Autumn == autumnInt)
-                        && (co.Winter == 1 || co.Summer == 1 || co.Autumn == 1)
-                    )
-                .ToList();
-        }
-
         public ICollection<Course1> GetSigleName(ICollection<string> coursesIds)
         {
             return _context.Courses.Where(c => coursesIds.Contains(c.Sigle))
@@ -103,19 +63,6 @@ namespace MyUAAcademiaB.Repository
                     ProgramTitle = c.ProgramTitle
                 })
                 .ToList();
-        }
-
-        public Course1 GetSigleName1(string courseId)
-        {
-            return _context.Courses.Where(c => c.Sigle == courseId)
-                .Select(c => new Course1
-                {
-                    Sigle = c.Sigle,
-                    FullName = c.FullName,
-                    Credits = c.Credits,
-                    ProgramTitle = c.ProgramTitle
-                })
-                .FirstOrDefault();
         }
 
         public ICollection<Courses> GetSessionCoursePrice(UserSessionInfos userSessionInfos)

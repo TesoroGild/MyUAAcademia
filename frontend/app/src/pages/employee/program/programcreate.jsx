@@ -3,12 +3,14 @@ import adminPicture from "../../../assets/img/Admin.jpg";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
-import { HiCheck, HiPencil, HiTrash, HiPlus, HiX, HiExclamation, HiChevronRight, HiAcademicCap } from "react-icons/hi";
+import { HiPencil, HiTrash, HiPlus, HiX, HiChevronRight, HiAcademicCap } from "react-icons/hi";
 import { createProgramS, getProgramsS } from "../../../services/program.service";
 import { GRADE_KEYS, GRADE_BADGE, gradeLabel, gradesOf } from "../../../utils/grades.utill";
 import { useTableControls } from "../../../hooks/useTableControls";
 import TablePagination from "../../../components/TablePagination";
 import SearchInput from "../../../components/SearchInput";
+import FloatingAlert from "../../../components/FloatingAlert";
+import { listOrError } from "../../../utils/listResult.util";
 
 // ── Options formulaire ────────────────────────────────────────────────────────
 const DEPARTMENTS = [
@@ -44,20 +46,6 @@ const inputCls =
   "border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition w-full";
 
 // ── Alert inline ──────────────────────────────────────────────────────────────
-const Alert = ({ type, message }) => {
-  const s = {
-    success: "bg-green-50 border-green-200 text-green-700",
-    error: "bg-red-50 border-red-200 text-red-700",
-    warning: "bg-amber-50 border-amber-200 text-amber-700",
-  }[type];
-  const Icon = type === "success" ? HiCheck : type === "warning" ? HiExclamation : HiX;
-  return (
-    <div className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm ${s}`}>
-      <Icon className="w-4 h-4 shrink-0" />
-      {message}
-    </div>
-  );
-};
 
 const PROGRAM_SEARCH_KEYS = ["title", "programName", "department", "faculty"];
 const NO_BADGE = "bg-slate-100 text-slate-600 border-slate-200";
@@ -175,8 +163,9 @@ const ProgramCreate = ({ user }) => {
   const getPrograms = async () => {
     try {
       // getProgramsS renvoie la liste, ou { success: false, message } en cas d'échec
-      const list = await getProgramsS();
-      setPrograms(Array.isArray(list) ? list : []);
+      const { list, error } = listOrError(await getProgramsS(), "Impossible de charger les programmes.");
+      setPrograms(list);
+      if (error) setAlert({ type: "warning", message: error });
     } catch (e) {
       console.error(e);
     }
@@ -222,13 +211,13 @@ const ProgramCreate = ({ user }) => {
     setIsLoading(true);
     try {
       const result = await createProgramS(data);
-      if (result) {
+      if (result.success) {
         showAlert("success", `Programme "${data.title}" créé avec succès.`);
         reset();
         setPanel(null);
         await getPrograms();
       } else {
-        showAlert("error", "Une erreur est survenue lors de la création.");
+        showAlert("error", result.message);
       }
     } catch (e) {
       console.error(e);
@@ -300,11 +289,7 @@ const ProgramCreate = ({ user }) => {
           </div>
 
           {/* Alertes */}
-          {alert && (
-            <div className="px-8 pt-4">
-              <Alert type={alert.type} message={alert.message} />
-            </div>
-          )}
+          {alert && <FloatingAlert type={alert.type} message={alert.message} onClose={() => setAlert(null)} />}
 
           <div className="flex-1 overflow-y-auto px-8 py-6 flex flex-col gap-5">
             {/* Fil d'Ariane : Niveaux › Master */}

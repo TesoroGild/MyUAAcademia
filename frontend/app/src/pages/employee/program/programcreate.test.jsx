@@ -1,8 +1,8 @@
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import ProgramCreate from "./programcreate";
-import { getProgramsS } from "../../../services/program.service";
+import { createProgramS, getProgramsS } from "../../../services/program.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/program.service", () => ({ getProgramsS: vi.fn(), createProgramS: vi.fn() }));
@@ -102,5 +102,25 @@ describe("Programmes — dans un niveau", () => {
     getProgramsS.mockResolvedValue({ success: false, message: "Impossible de contacter le serveur" });
     renderPage();
     expect(await screen.findByRole("button", { name: "Master : 0 programme(s)" })).toBeInTheDocument();
+  });
+});
+
+describe("Programmes — retours du back", () => {
+  it("un refus à la création affiche le message du back, et non « créé avec succès »", async () => {
+    createProgramS.mockResolvedValue({ success: false, status: 409, message: "Le programme INF-BACC existe déjà." });
+    renderPage();
+    fireEvent.click(await screen.findByText("Nouveau programme"));
+    const form = screen.getByText("Créer le programme").closest("form");
+    fireEvent.change(screen.getByPlaceholderText("ex. INF-BACC"), { target: { value: "INF-BACC" } });
+    fireEvent.change(screen.getByPlaceholderText("ex. Baccalauréat en informatique"), { target: { value: "Bacc" } });
+    fireEvent.change(screen.getByPlaceholderText("Décrivez le programme..."), { target: { value: "Un programme." } });
+    // Niveau, département, faculté : la première vraie option de chaque liste
+    for (const select of within(form).getAllByRole("combobox"))
+      fireEvent.change(select, { target: { value: [...select.options].find((o) => o.value).value } });
+    await act(async () => fireEvent.submit(form));
+
+    expect(createProgramS).toHaveBeenCalled();
+    expect(await screen.findByText("Le programme INF-BACC existe déjà.")).toBeInTheDocument();
+    expect(screen.queryByText(/créé avec succès/)).not.toBeInTheDocument();
   });
 });

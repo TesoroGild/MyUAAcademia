@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
-import { suspendEmployeeS, getAssignmentsS, assignContractS, endAssignmentS } from "./employee.service";
+import {
+  suspendEmployeeS,
+  getAssignmentsS,
+  assignContractS,
+  endAssignmentS,
+  getEmployeeS,
+  getEmployeesS,
+} from "./employee.service";
 
 vi.mock("axios");
 beforeEach(() => vi.resetAllMocks());
@@ -67,5 +74,23 @@ describe("attributions", () => {
       { withCredentials: true },
     );
     expect(res).toEqual({ success: true, assignment: { contractCode: "C1", realEndDate: "2027-03-31" } });
+  });
+});
+
+// Les erreurs de lecture passent par le lecteur commun : statut, code et message arrivent à la page
+describe.each([
+  ["getEmployeeS", () => getEmployeeS("E1")],
+  ["getEmployeesS", () => getEmployeesS()],
+])("%s — erreurs", (_, call) => {
+  it("format commun : garde le statut, le code et le message", async () => {
+    axios.get.mockRejectedValue({
+      response: { status: 403, data: { success: false, code: "NOT_OWNER", message: "Accès refusé." } },
+    });
+    expect(await call()).toEqual({ success: false, status: 403, code: "NOT_OWNER", message: "Accès refusé." });
+  });
+
+  it("serveur injoignable", async () => {
+    axios.get.mockRejectedValue(new Error("Network Error"));
+    expect(await call()).toEqual({ success: false, message: "Impossible de contacter le serveur" });
   });
 });

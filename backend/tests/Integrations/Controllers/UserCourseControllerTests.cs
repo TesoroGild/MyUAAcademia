@@ -6,6 +6,8 @@ using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text;
 
 namespace integrations.Controllers
@@ -44,7 +46,7 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task StudentsCourses_Success_Returns200True()
+        public async Task StudentsCourses_Success_ConfirmsInTheCommonFormat()
         {
             _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<RegistrationActor>(), It.IsAny<UsersCoursesList>()))
                 .ReturnsAsync(new ReviewResult(ReviewOutcome.Ok));
@@ -52,7 +54,28 @@ namespace integrations.Controllers
             var response = await Post();
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await response.Content.ReadAsStringAsync()).Should().Be("true");
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeTrue();
+            body.GetProperty("message").GetString().Should().Be("Inscriptions aux cours enregistrées.");
+        }
+
+        // Un refus du service garde son code métier (le front réagit selon le code)
+        [Theory]
+        [InlineData(ReviewOutcome.Conflict, HttpStatusCode.Conflict)]
+        [InlineData(ReviewOutcome.BadRequest, HttpStatusCode.BadRequest)]
+        [InlineData(ReviewOutcome.NotFound, HttpStatusCode.NotFound)]
+        public async Task StudentsCourses_Refused_KeepsTheBusinessCode(ReviewOutcome outcome, HttpStatusCode expected)
+        {
+            _serviceMock.Setup(x => x.UpdateRegistrationsAsync(It.IsAny<RegistrationActor>(), It.IsAny<UsersCoursesList>()))
+                .ReturnsAsync(new ReviewResult(outcome, "Refusé.", "SCHEDULE_CONFLICT"));
+
+            var response = await Post();
+
+            response.StatusCode.Should().Be(expected);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeFalse();
+            body.GetProperty("code").GetString().Should().Be("SCHEDULE_CONFLICT");
+            body.GetProperty("message").GetString().Should().Be("Refusé.");
         }
 
         [Fact]
