@@ -13,28 +13,24 @@ describe("fail — formats d'erreur du back", () => {
     });
   });
 
-  it('lit le ModelState { "": [...] }', () => {
-    expect(fail(httpError(422, { "": ["L'étudiant existe déjà."] })).message).toBe("L'étudiant existe déjà.");
-  });
-
-  it("lit le ProblemDetails { title }", () => {
-    expect(fail(httpError(400, { title: "One or more validation errors occurred." })).message).toBe(
-      "One or more validation errors occurred.",
-    );
-  });
-
-  it("préfère le premier message de validation au titre générique", () => {
+  it("validation : lit le message, et garde le détail par champ dans errors", () => {
     const data = {
-      title: "One or more validation errors occurred.",
+      success: false,
+      message: "Numéro de téléphone invalide (format international, ex. +15145550123).",
       errors: { PhoneNumber: ["Numéro de téléphone invalide (format international, ex. +15145550123)."] },
     };
-    expect(fail(httpError(400, data)).message).toBe(
-      "Numéro de téléphone invalide (format international, ex. +15145550123).",
-    );
+    const res = fail(httpError(400, data));
+    expect(res.message).toBe("Numéro de téléphone invalide (format international, ex. +15145550123).");
+    expect(res.errors).toEqual(data.errors);
   });
 
-  it("lit une réponse texte", () => {
-    expect(fail(httpError(401, "Session expirée")).message).toBe("Session expirée");
+  it("n'affiche jamais un corps qui ne vient pas de l'API (page HTML d'un proxy, texte brut)", () => {
+    expect(fail(httpError(502, "<html><body>Bad Gateway</body></html>")).message).toBe("Une erreur est survenue.");
+  });
+
+  it("les anciens formats ne sont plus lus (ModelState, ProblemDetails) : message par défaut", () => {
+    expect(fail(httpError(404, { "": ["L'étudiant n'existe pas."] })).message).toBe("Une erreur est survenue.");
+    expect(fail(httpError(500, { title: "An error occurred." })).message).toBe("Une erreur est survenue.");
   });
 
   it("garde le code métier (403 DEMO_ACCOUNT, 429 RATE_LIMITED)", () => {

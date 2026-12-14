@@ -89,11 +89,6 @@ describe.each([
     expect(await call()).toEqual({ success: false, status: 403, code: "NOT_OWNER", message: "Accès refusé." });
   });
 
-  it("lit encore l'ancien ModelState tant que tous les contrôleurs ne sont pas migrés", async () => {
-    axios.get.mockRejectedValue({ response: { status: 404, data: { "": ["L'employé n'existe pas."] } } });
-    expect((await call()).message).toBe("L'employé n'existe pas.");
-  });
-
   it("serveur injoignable", async () => {
     axios.get.mockRejectedValue(new Error("Network Error"));
     expect(await call()).toEqual({ success: false, message: "Impossible de contacter le serveur" });

@@ -25,11 +25,6 @@ describe.each([
     expect(await call()).toMatchObject({ success: false, status: 404, message: "Étudiant introuvable." });
   });
 
-  it("lit encore l'ancien ModelState tant que tous les contrôleurs ne sont pas migrés", async () => {
-    axios.get.mockRejectedValue(httpError(400, { "": ["L'étudiant n'existe pas."] }));
-    expect((await call()).message).toBe("L'étudiant n'existe pas.");
-  });
-
   it("serveur injoignable", async () => {
     axios.get.mockRejectedValue(new Error("Network Error"));
     expect(await call()).toEqual({ success: false, message: "Impossible de contacter le serveur" });

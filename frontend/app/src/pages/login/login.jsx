@@ -100,16 +100,10 @@ function Login({ type, onLogin }) {
       const result = await call();
       if (result.success) finishLogin(result);
       else showError(result.message);
-    } catch (e) {
-      console.error(e);
-      const status = e.response?.status;
-      if (status === 429) showError("Trop de tentatives. Réessayez dans un instant.");
-      else if (status === 404) showError("La démonstration est désactivée.");
-      else if (status === 400) showError("Compte de démonstration inconnu.");
-      else {
-        setWarnToast(true);
-        setTimeout(() => setWarnToast(false), 5000);
-      }
+    } catch {
+      // Les services ne lèvent pas d'exception (fail()) : ce cas reste un filet de sécurité
+      setWarnToast(true);
+      setTimeout(() => setWarnToast(false), 5000);
     } finally {
       setLoading(false);
     }
