@@ -127,11 +127,11 @@ namespace integrations.Controllers
         }
 
         [Fact]
-        public async Task UpdateEmployee_UnknownEmployee_Returns400()
+        public async Task UpdateEmployee_UnknownEmployee_Returns404()
         {
             var response = await Put("Admin", "{\"code\":\"NOPE\",\"firstName\":\"X\",\"lastName\":\"Y\"}");
 
-            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
             _employees.Verify(x => x.UpdateEmployee(It.IsAny<EmployeeTU>()), Times.Never);
         }
 
