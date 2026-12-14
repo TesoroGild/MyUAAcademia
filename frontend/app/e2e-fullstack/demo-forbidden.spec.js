@@ -25,7 +25,8 @@ test.describe("Compte démo en lecture seule (vraie API, vraie base)", () => {
     // Contrôle : le même appel avec le vrai admin réussit, et le programme est bien en base
     const admin = await loginAsE2EAdmin();
     const created = await admin.post("Program/program", { data: program });
-    expect(created.status()).toBe(200);
+    // Le corps de la réponse est joint au message : en cas de 400, on lit la raison dans le rapport
+    expect(created.status(), await created.text()).toBe(200);
     const programs = await (await admin.get("Program/programs")).json();
     expect(programs.map((p) => p.title)).toContain(program.title);
     await admin.dispose();
