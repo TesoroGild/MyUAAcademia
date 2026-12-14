@@ -6,13 +6,18 @@ on:
   push:
     branches: [main, develop]
 
+# Three test levels, one job each, run in parallel (see the README):
+#   integration-tests : back-end integration tests, repositories replaced by mocks
+#   e2e-mocked        : Playwright, every /api call intercepted (fast UI checks, no API, no database)
+# The deployment only starts once every job is green.
 jobs:
   # ----------------------------------------------------
-  # JOB 1 : BACKEND & STAGING INTEGRATION TESTS FOR PLAYWRIGHT (TEMPORARY)
+  # JOB 1 : BACK-END INTEGRATION TESTS (MOCKED REPOSITORIES)
   # ----------------------------------------------------
-  e2e-testing:
+  integration-tests:
+    name: Back integration tests (mocked repositories)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       FRONTEND_URL: http://localhost:5173
       Key: ${{ secrets.KEY }}
@@ -20,24 +25,6 @@ jobs:
       Audience: ${{ secrets.AUDIENCE }}
       ResetKey: ${{ secrets.RESETKEY }}
       ResetIssuer: ${{ secrets.RESETISSUER }}
-      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=myuaacademia_test;Username=postgres;Password=postgres"
-      VITE_PORT: 5173
-      VITE_API_URL: http://localhost:8080/api
-
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: myuaacademia_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 3
 
     steps:
       - name: Checkout code
@@ -48,24 +35,34 @@ jobs:
         with:
           dotnet-version: '9.0.x'
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5.0.0
-        with:
-          node-version: 22
-          cache: 'npm'
-          cache-dependency-path: './frontend/app/package-lock.json'
-
-      # 1. Integrationt tests (.NET + BDD)
       - name: Run Backend Integration Tests
         run: dotnet test ./tests/Integrations/ --configuration Release --logger "console;verbosity=detailed"
         working-directory: ./backend/
         env:
           DOTNET_hostBuilder__reloadConfigOnChange: "false"
 
-      # 2. Preparing for the Pop-Up Staging (Playwright)
-      - name: Build Backend for Local Run
-        run: dotnet build --configuration Release
-        working-directory: ./backend/
+  # ----------------------------------------------------
+  # JOB 2 : PLAYWRIGHT WITH MOCKED NETWORK (frontend/app/e2e)
+  # Every /api call is intercepted: no API and no database are started here.
+  # ----------------------------------------------------
+  e2e-mocked:
+    name: Playwright E2E (mocked API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_PORT: 5173
+      VITE_API_URL: http://localhost:8080/api
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: './frontend/app/package-lock.json'
 
       - name: Install Frontend dependencies
         run: npm ci
@@ -80,55 +77,43 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: ./frontend/app/
 
-      # 3. Start as background task (&)
-      - name: Start Backend Service
-        run: dotnet run --project ./src/ --configuration Release --no-build --no-launch-profile &
-        working-directory: ./backend/
-        env :
-          ASPNETCORE_ENVIRONMENT: Testing
-
       - name: Start Frontend Service
         run: npm run dev > vite.log 2>&1 &
         working-directory: ./frontend/app/
 
-      # 4. Wait for a response from the servers
-      - name: Wait for local ports
-        run: npx wait-on http-get://localhost:5173 http-get://localhost:8080 --timeout 60000
+      # Only the front end is started: the API is never called by the mocked suite
+      - name: Wait for the frontend
+        run: npx wait-on http-get://localhost:5173 --timeout 60000
+        working-directory: ./frontend/app/
 
-      # logs
-      - name: Output Backend Logs on Failure
+      - name: Output Frontend Logs on Failure
         if: failure()
         run: |
-          echo "=== AFFICHAGE DES LOGS DE L'API NET ==="
-          ps aux | grep dotnet
-          echo "=== LOGS DU FRONT (VITE) ==="
+          echo "=== FRONTEND LOGS (VITE) ==="
           cat ./frontend/app/vite.log || true
 
-
-      # 5. End To End Test
-      - name: Run Playwright E2E tests
+      - name: Run Playwright E2E tests (mocked)
         run: npm run test:e2e
         working-directory: ./frontend/app/
         env:
           CI: true
 
-      # Auto save of repports and bugs (Playwright)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Playwright E2E Report
-          path: '**/playwright-report/'
+          name: Playwright E2E Report (mocked)
+          path: frontend/app/playwright-report/
           retention-days: 5
 
   # ----------------------------------------------------
-  # JOB 2 : CALLING DEPLOYMENT WORKFLOW
+  # JOB 3 : CALLING DEPLOYMENT WORKFLOW
   # ----------------------------------------------------
   call-deployment-worker:
-    needs: e2e-testing
+    needs: [integration-tests, e2e-mocked]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
+
     # On pointe vers le fichier numéro 1
     uses: ./.github/workflows/deploy-actions.yml
-    
+
     # On transmet de manière sécurisée nos variables d'environnement secrètes
     secrets: inherit
