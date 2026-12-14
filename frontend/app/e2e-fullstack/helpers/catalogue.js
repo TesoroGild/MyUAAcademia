@@ -28,7 +28,7 @@ export function openRegistrationSession(now = new Date()) {
 }
 
 /** Salle, cours et séance créés par le vrai admin, dans la session ouverte à l'inscription. Renvoie leurs identifiants. */
-export async function createCourseSession(admin, programTitle, suffix, { price = 400 } = {}) {
+export async function createCourseSession(admin, programTitle, suffix, { price = 400, taughtBy } = {}) {
   const { session, year, label } = openRegistrationSession();
   const classeName = `SALLE-${suffix}`;
   const sigle = `E2E${suffix}`;
@@ -63,6 +63,8 @@ export async function createCourseSession(admin, programTitle, suffix, { price =
       sessionCourse: session,
       yearCourse: year,
       employeeCode: ADMIN_CODE,
+      // Comme le formulaire du front : sans professeur, sauf si le scénario en demande un (taughtBy)
+      ...(taughtBy ? { taughtBy } : {}),
     },
   });
   expect(scheduled.status(), await scheduled.text()).toBe(200);
