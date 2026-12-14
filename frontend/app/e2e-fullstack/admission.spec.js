@@ -1,31 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { expectNoApiFailures, watchApiFailures } from "./helpers/page.js";
 import { uniqueSuffix } from "./helpers/api.js";
-
-const PASSWORD = "Secure123!";
-
-// Même saisie que la suite mockée (déjà validée contre le vrai DOM), avec un courriel unique par exécution.
-const fillAdmissionForm = async (page, email) => {
-  await page.fill('input[name="lastname"]', "Testeur");
-  await page.fill('input[name="firstname"]', "Reel");
-  await page.selectOption('select[name="sexe"]', "F");
-
-  // react-datepicker : on tape la date, Tab ferme le calendrier (voir e2e/admission.spec.js pour le détail)
-  const birthDay = page.getByPlaceholder("jj/mm/aaaa");
-  await birthDay.click();
-  await birthDay.fill("15/06/1995");
-  await birthDay.press("Tab");
-  await expect(page.locator(".react-datepicker-popper")).toHaveCount(0);
-  await expect(birthDay).toHaveValue("15/06/1995");
-
-  await page.fill('input[name="nationality"]', "Japonaise");
-  await page.fill('input[name="personalEmail"]', email);
-  await page.locator('input[type="tel"]').fill("5145550123");
-  await page.fill('input[name="streetAddress"]', "1234 rue des Tests, Montréal, QC");
-
-  await page.getByPlaceholder("Au moins 10 caractères").fill(PASSWORD);
-  await page.getByPlaceholder("Répétez votre mot de passe").fill(PASSWORD);
-};
+import { PASSWORD, fillAdmissionForm } from "./helpers/admission.js";
 
 test.describe("Admission d'un nouvel étudiant (vraie API, vraie base)", () => {
   test("le compte créé existe en base : on s'y connecte avec le code permanent donné", async ({ page }) => {
