@@ -32,6 +32,29 @@ namespace databases
             (await db.UserCourses.CountAsync(uc => uc.PermanentCode == "DEMO-STU-001")).Should().BeGreaterThan(0);
         }
 
+        // Le front l'appelle au chargement pour réveiller l'API et la base, et afficher un message d'attente
+        [Fact]
+        public async Task Health_AnswersOnceTheDatabaseIsReachable()
+        {
+            using var api = new RealApiFactory(postgres.ConnectionString);
+
+            var response = await api.CreateBrowserLikeClient().GetAsync("/api/health");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            body.GetProperty("success").GetBoolean().Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task Health_WithoutADatabase_Returns503()
+        {
+            using var api = new RealApiFactory(FreshDatabase("health_without_database"));
+
+            var response = await api.CreateBrowserLikeClient().GetAsync("/api/health");
+
+            response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        }
+
         // Sans le réglage, Testing ne touche pas à la base : les autres suites de tests gardent la main
         [Fact]
         public async Task WithoutTheSetting_TestingLeavesTheDatabaseAlone()

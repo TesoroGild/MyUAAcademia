@@ -439,6 +439,12 @@ if (migrateOnStartup)
     }
 }
 
+// Pour le front : réveille l'API et la base (offres gratuites endormies) et dit quand tout répond
+app.MapGet("/api/health", async (DataContext db) => await db.Database.CanConnectAsync()
+        ? Results.Ok(new ApiDone("L'API et la base répondent."))
+        : Results.Json(new ApiError("La base de données ne répond pas."), statusCode: StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
+
 // Redirection vers Swagger
 app.MapGet("/", () => Results.Redirect("/swagger"));
 app.Run();
