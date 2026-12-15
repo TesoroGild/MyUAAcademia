@@ -1,7 +1,8 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import FloatingAlert from "../../components/FloatingAlert";
 import {
   HiOutlineCash,
   HiInformationCircle,
@@ -163,6 +164,9 @@ const Bill = ({ user }) => {
   const [isLoading, setIsLoading] = useState(false);
   // Factures refusées ou introuvables : on montre le message du back au lieu d'une liste vide
   const [loadError, setLoadError] = useState(null);
+  // Retour de la page de paiement : message de succès transmis par la navigation
+  const location = useLocation();
+  const [paymentMessage, setPaymentMessage] = useState(location.state?.paymentMessage ?? null);
 
   const getCourses = useCallback(
     async (year, session) => {
@@ -241,6 +245,9 @@ const Bill = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
+          {paymentMessage && (
+            <FloatingAlert type="success" message={paymentMessage} onClose={() => setPaymentMessage(null)} />
+          )}
           {loadError && (
             <p role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
               {loadError}
