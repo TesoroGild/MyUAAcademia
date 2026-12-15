@@ -23,6 +23,9 @@ namespace MyUAAcademiaB.Migrations
                 {
                     table.PrimaryKey("pk_demo_login_dailies", x => new { x.day, x.role });
                 });
+
+            // THROWAWAY BRANCH: the column already exists, so this migration fails on an empty database
+            migrationBuilder.Sql("ALTER TABLE demo_login_dailies ADD COLUMN count integer;");
         }
 
         /// <inheritdoc />
