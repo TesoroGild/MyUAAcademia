@@ -80,16 +80,11 @@ const AddStudentsNotes = ({ user }) => {
   useEffect(() => {
     const loadCourses = async () => {
       setIsLoading(true);
-      try {
-        const res = await getProfCourseS(user?.code);
-        const all = Array.isArray(res) ? res : (res?.courses ?? res?.data ?? []);
-        const mine = all.filter((c) => c.taughtBy === user?.code);
-        setAllCourses(mine);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setIsLoading(false);
-      }
+      // getProfCourseS : { success, courses } ou { success: false, message } (403 NOT_OWNER, panne…)
+      const res = await getProfCourseS(user?.code);
+      if (res.success) setAllCourses((res.courses ?? []).filter((c) => c.taughtBy === user?.code));
+      else setAlert({ type: "error", message: res.message ?? "Impossible de charger vos cours." });
+      setIsLoading(false);
     };
 
     loadCourses();
