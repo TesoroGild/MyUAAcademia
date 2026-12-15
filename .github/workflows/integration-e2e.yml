@@ -19,7 +19,7 @@ jobs:
   # ----------------------------------------------------
   integration-tests:
     name: Back integration tests (mocked repositories)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       FRONTEND_URL: http://localhost:5173
@@ -47,12 +47,12 @@ jobs:
   # ----------------------------------------------------
   # JOB 2 : BACK-END TESTS ON A REAL POSTGRESQL (backend/tests/Databases)
   # The test project starts its own PostgreSQL 18 container (Testcontainers): it only needs Docker,
-  # which ubuntu-latest provides. No `services:` block, no secret.
+  # which ubuntu-24.04 provides. No `services:` block, no secret.
   # Migrations and seed come from the application itself; nothing is mocked.
   # ----------------------------------------------------
   database-tests:
     name: Back database tests (real PostgreSQL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     steps:
@@ -74,7 +74,7 @@ jobs:
   # ----------------------------------------------------
   e2e-mocked:
     name: Playwright E2E (mocked API)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       VITE_PORT: 5173
@@ -140,7 +140,7 @@ jobs:
   # ----------------------------------------------------
   e2e-fullstack:
     name: Playwright E2E (real API, real PostgreSQL)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:

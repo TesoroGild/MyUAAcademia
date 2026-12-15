@@ -185,7 +185,9 @@ Each entry follows the same format: the context, the problem, the chosen solutio
 ### `ubuntu-latest` changed under the pipeline
 - **Problem**: Playwright could not install its browser: GitHub had moved `ubuntu-latest` to Ubuntu 26.04, which Playwright 1.59 did not support.
 - **Solution**: upgrade Playwright to a version that supports it.
-- **Takeaway**: `-latest` runners move without notice; pinning the version trades surprise breakages for planned upgrades.
+- **It happened again**: a few days later, on the same 26.04 image, `apt-get update` failed with `403 Forbidden` from `packages.microsoft.com/ubuntu/26.04/prod`, and the two Playwright jobs went red on `main` without any change in the repository.
+- **Solution**: every workflow now runs on `ubuntu-24.04` instead of `ubuntu-latest`.
+- **Takeaway**: `-latest` runners move without notice; pinning the version trades surprise breakages for planned upgrades. Moving to a newer image becomes a pull request of its own, tested before it reaches `main`.
 
 ### An end-to-end test that failed only in CI
 - **Problem**: on a slow runner, the nationality typed in the admission form landed in the date field ("15/06/1995Japonaise").
