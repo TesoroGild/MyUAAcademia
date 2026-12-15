@@ -26,6 +26,10 @@ namespace databases
             await using var db = PostgresFixture.NewContext(connectionString);
             (await db.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
             (await db.Employees.AnyAsync(e => e.Code == "DEMO-PRO-001" && e.IsDemo)).Should().BeTrue();
+
+            // Et la démo a de quoi montrer : séances du professeur démo, cours suivis par l'étudiant démo
+            (await db.ClassesCourses.CountAsync(cc => cc.TaughtBy == "DEMO-PRO-001")).Should().BeGreaterThan(0);
+            (await db.UserCourses.CountAsync(uc => uc.PermanentCode == "DEMO-STU-001")).Should().BeGreaterThan(0);
         }
 
         // Sans le réglage, Testing ne touche pas à la base : les autres suites de tests gardent la main
