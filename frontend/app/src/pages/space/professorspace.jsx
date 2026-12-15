@@ -5,7 +5,7 @@ import { HiPencilAlt, HiEye } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import profPicture from "../../assets/img/Professor.jpg";
 import { Link } from "react-router-dom";
-import { getCurrentOrNextSession, sessionHeaderLabel, sessionLabel } from "../../utils/sessions.util";
+import { getLastStartedSession, getSessionAt, getUpcomingSessions, sessionLabel } from "../../utils/sessions.util";
 import { getProfCourseS } from "../../services/course.service";
 import { getStudentsInProgramS } from "../../services/user.service";
 import { coursesOfSession, dashboardTotals, gradingStatus } from "../../utils/professorDashboard.util";
@@ -24,8 +24,14 @@ const StatCard = ({ label, value, hint, highlight = false }) => (
 
 const ProfessorSpace = ({ user }) => {
   const firstName = user?.firstName ?? "Professeur";
-  // Session en cours, ou la prochaine pendant les vacances
-  const session = useMemo(() => getCurrentOrNextSession(new Date()), []);
+  // Dernière session commencée (règle du back) : pendant les vacances, le prof saisit encore les notes de la
+  // session qui vient de finir. L'en-tête annonce alors la suivante.
+  const session = useMemo(() => getLastStartedSession(new Date()), []);
+  const headerLabel = useMemo(() => {
+    const now = new Date();
+    if (getSessionAt(now)) return `Session ${sessionLabel(session)}`;
+    return `Session ${sessionLabel(session)} (terminée) · Prochaine : ${sessionLabel(getUpcomingSessions(now, 1)[0])}`;
+  }, [session]);
 
   // [{ course, status: { students, missing } }]
   const [rows, setRows] = useState([]);
@@ -68,7 +74,7 @@ const ProfessorSpace = ({ user }) => {
         <div className="h-16 bg-white border-b border-slate-200 flex items-center px-8 sticky top-0 z-10">
           <div>
             <p className="text-sm font-semibold text-slate-900">Bonjour, {firstName} 👋</p>
-            <p className="text-xs text-slate-400">{sessionHeaderLabel()}</p>
+            <p className="text-xs text-slate-400">{headerLabel}</p>
           </div>
         </div>
 

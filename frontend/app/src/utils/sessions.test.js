@@ -10,6 +10,7 @@ import {
   sessionLabel,
   getPreviousSession,
   getRecentSessions,
+  getLastStartedSession,
   getBillSessions,
   sessionHeaderLabel,
 } from "./sessions.util";
@@ -185,5 +186,16 @@ describe("sessions.util — onglets des factures", () => {
 
   it("sans doublon quand la session ouverte est aussi la prochaine", () => {
     expect(labels(new Date(2026, 6, 1))).toEqual(["Hiver 2026", "Été 2026", "Automne 2026"]);
+  });
+});
+
+describe("sessions.util — dernière session commencée (tableau de bord prof)", () => {
+  it("pendant une session : la session en cours", () => {
+    expect(sessionLabel(getLastStartedSession(new Date(2026, 11, 15)))).toBe("Automne 2026");
+  });
+
+  it("pendant les vacances : la session qui vient de finir, pas la suivante", () => {
+    expect(sessionLabel(getLastStartedSession(new Date(2026, 11, 28)))).toBe("Automne 2026");
+    expect(sessionLabel(getLastStartedSession(new Date(2027, 0, 2)))).toBe("Automne 2026");
   });
 });

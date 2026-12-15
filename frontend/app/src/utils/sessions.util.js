@@ -85,6 +85,11 @@ export const getUpcomingSessions = (date = new Date(), n = 1) => {
 // Session en cours si on est dedans, sinon la prochaine (utile pendant les vacances)
 export const getCurrentOrNextSession = (date = new Date()) => getSessionAt(date) ?? getUpcomingSessions(date, 1)[0];
 
+// Dernière session commencée (même règle que le back) : pendant les vacances, c'est la session qui vient de
+// finir. Le 28 décembre 2026 : Automne 2026, terminée.
+export const getLastStartedSession = (date = new Date()) =>
+  getSessionAt(date) ?? getPreviousSession(getUpcomingSessions(date, 1)[0]);
+
 // Sessions ouvertes à l'inscription à cette date (1 ou 2), dans l'ordre chronologique.
 // Les calendriers renvoyés contiennent les dates limites, pour les afficher.
 export const getRegistrationSessions = (date = new Date()) => {

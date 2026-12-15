@@ -110,4 +110,19 @@ describe("Tableau de bord professeur — vraies données", () => {
     fireEvent.click(await screen.findByText("Saisir les notes"));
     expect(await screen.findByText("Cible — INF1070")).toBeInTheDocument();
   });
+
+  it("pendant les vacances : reste sur la session qui vient de finir, et annonce la suivante", async () => {
+    vi.setSystemTime(new Date(2026, 11, 28));
+    getProfCourseS.mockResolvedValue({
+      success: true,
+      courses: [course(1, "INF1070", "Automne", "2026"), course(3, "MAT1000", "Hiver", "2027")],
+    });
+    getStudentsInProgramS.mockResolvedValue({ success: true, students: [{ mention: "" }] });
+    renderPage();
+
+    expect(await screen.findByText("INF1070")).toBeInTheDocument();
+    expect(screen.queryByText("MAT1000")).not.toBeInTheDocument();
+    expect(screen.getByText("Session Automne 2026 (terminée) · Prochaine : Hiver 2027")).toBeInTheDocument();
+    expect(statValue("Notes à saisir")).toHaveTextContent("1");
+  });
 });
