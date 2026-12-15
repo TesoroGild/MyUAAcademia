@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
@@ -138,6 +139,21 @@ namespace MyUAAcademiaB.Controllers
                 return this.NotFoundError(
                     $"Aucune inscription à ce cours pour : {ControllerExtensions.ListForMessage(notRegistered)}. Aucune note n'a été enregistrée.",
                     errors: new { bulletins = notRegistered });
+
+            // Un professeur ne note que les étudiants de ses propres séances, pour le cours qu'il y donne
+            if (User.IsInRole(nameof(UserRole.Professor)))
+            {
+                var professorCode = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+                var notHis = bulletinsToUpdate
+                    .Where(b => !_userCourseInterface.IsTaughtBy(b.PermanentCode, b.Sigle, professorCode))
+                    .Select(b => $"{b.PermanentCode} ({b.Sigle})")
+                    .Distinct()
+                    .ToList();
+                if (notHis.Count > 0)
+                    return this.Error(StatusCodes.Status403Forbidden,
+                        $"Vous ne pouvez noter que les étudiants de vos séances : {ControllerExtensions.ListForMessage(notHis)}. Aucune note n'a été enregistrée.",
+                        ForbiddenCodes.NotOwner, new { bulletins = notHis });
+            }
 
             foreach (var bulletinToUpdate in bulletinsToUpdate)
             {

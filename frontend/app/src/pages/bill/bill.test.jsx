@@ -193,6 +193,17 @@ describe("Bill — Statut de paiement", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+describe("Bill — retour du paiement", () => {
+  it("affiche le message de succès transmis par la page de paiement", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/bill/courses", state: { paymentMessage: "Paiement enregistré." } }]}>
+        <Bill user={mockUser} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Paiement enregistré.");
+  });
+});
+
 describe("Bill — Chargement refusé", () => {
   it("affiche le message du back au lieu d'une liste vide", async () => {
     getStudentBillsS.mockResolvedValue({ success: false, status: 404, message: "Étudiant introuvable." });

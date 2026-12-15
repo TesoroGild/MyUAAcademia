@@ -13,6 +13,8 @@
     "test": "vitest",
     "test:all": "npm run test:run && npm run test:e2e",
     "test:e2e": "playwright test",
+    "test:e2e:fullstack": "playwright test --config=playwright.fullstack.config.js",
+    "check:fullstack-mocks": "node scripts/check-fullstack-no-mocks.mjs",
     "test:run": "vitest run",
     "test:ui": "vitest --ui"
   },

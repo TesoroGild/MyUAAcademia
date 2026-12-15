@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import CourseCreate from "./coursecreate";
-import { createClasseCourseS, getClassesCoursesS } from "../../../services/course.service";
+import { createClasseCourseS, getClassesCoursesS, getProgramCoursesS } from "../../../services/course.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/program.service", () => ({
@@ -11,7 +11,7 @@ vi.mock("../../../services/program.service", () => ({
 vi.mock("../../../services/course.service", () => ({
   getClassroomsS: vi.fn().mockResolvedValue([{ classeName: "A-101" }]),
   getClassesCoursesS: vi.fn(),
-  getProgramCoursesS: vi.fn().mockResolvedValue([{ sigle: "INF1070", name: "Intro" }]),
+  getProgramCoursesS: vi.fn(),
   createClasseCourseS: vi.fn(),
   copySessionS: vi.fn(),
 }));
@@ -45,6 +45,49 @@ const fillAndSubmit = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   getClassesCoursesS.mockResolvedValue([]);
+  getProgramCoursesS.mockResolvedValue([
+    { sigle: "INF1070", fullName: "Intro", winter: 1, summer: 0, autumn: 1 },
+    { sigle: "INF2000", fullName: "Avancé", winter: 0, summer: 0, autumn: 1 },
+  ]);
+});
+
+const courseOptions = () =>
+  Array.from(fieldOf("Cours").options)
+    .map((o) => o.value)
+    .filter(Boolean);
+
+describe("Cours proposés", () => {
+  // Régression : le titre partait seul, en formulaire, et l'API répondait 415
+  it("demande les cours du programme au format attendu par l'API", async () => {
+    await renderPage();
+    await act(async () => choose("Programme", "INF"));
+
+    expect(getProgramCoursesS).toHaveBeenCalledWith({ programsTitles: ["INF"] });
+  });
+
+  it("filtre les cours selon la session, sans changer de programme", async () => {
+    await renderPage();
+    await act(async () => choose("Programme", "INF"));
+    expect(courseOptions()).toEqual(["INF1070", "INF2000"]); // sans session : tout le programme
+
+    choose("Session", "Hiver");
+    expect(courseOptions()).toEqual(["INF1070"]);
+
+    choose("Session", "Automne");
+    expect(courseOptions()).toEqual(["INF1070", "INF2000"]);
+    expect(getProgramCoursesS).toHaveBeenCalledTimes(1); // le programme n'est pas rechargé
+  });
+
+  it("un cours non offert à la nouvelle session est désélectionné", async () => {
+    await renderPage();
+    choose("Session", "Automne");
+    await act(async () => choose("Programme", "INF"));
+    choose("Cours", "INF2000");
+
+    await act(async () => choose("Session", "Hiver"));
+
+    expect(fieldOf("Cours").value).toBe("");
+  });
 });
 
 describe("Créer une séance", () => {

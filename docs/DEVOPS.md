@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   F["Push feature/** or fix/**"] --> CI["Front CI + back CI<br/>lint, format, build, unit tests"]
-  PR["PR to develop / main"] --> E2E["Controller tests<br/>+ Playwright E2E"]
+  PR["PR to develop / main"] --> E2E["4 parallel test jobs<br/>controllers, real PostgreSQL,<br/>mocked E2E, full-stack E2E"]
   M["Push to main"] --> D["Deployment"]
   D --> AWS["AWS"]
   D --> FREE["Vercel + Render"]
@@ -15,8 +15,10 @@ flowchart LR
 |---|---|---|
 | Push to `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → unit and component tests (Vitest) |
 | Push to `feature/**`, `fix/**` | `ci-backend.yml` | Format check → build → unit tests (.NET) |
-| PR to `develop` / `main` | `integration-e2e.yml` | Controller tests (.NET, mocked repositories) → E2E tests (Playwright, mocked API) |
+| PR to `develop` / `main` | `integration-e2e.yml` | Four parallel jobs: controller tests (.NET, mocked repositories), database tests (.NET + Testcontainers, real PostgreSQL 18), E2E tests (Playwright, mocked API), full-stack E2E tests (Playwright, real front, API and PostgreSQL) |
 | Push to `main` | `deploy-actions.yml` | Deployment to both targets |
+
+The four test jobs run in parallel and do not stop each other. On a push to `main`, the deployment job of `integration-e2e.yml` declares `needs` on all four, so a single red job means nothing is deployed. The full-stack job reads the password of its test admin account from the `E2E_ADMIN_PASSWORD` GitHub secret (see [CONFIGURATION.md](CONFIGURATION.md)).
 
 ## Deployment
 
@@ -77,5 +79,4 @@ Problems met on AWS, Terraform and the pipeline, with their solutions: [DECISION
 
 - Kubernetes.
 - Observability: centralised logs and alerts.
-- Integration tests on a real PostgreSQL database in the pipeline.
 - Custom domain and ACM certificate.

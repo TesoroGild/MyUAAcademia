@@ -46,6 +46,14 @@ namespace MyUAAcademiaB.Repository
                 .ToList();
         }
 
+        public bool IsTaughtBy(string permanentCode, string courseSigle, string professorCode)
+        {
+            return _context.UserCourses.Any(uc =>
+                uc.PermanentCode == permanentCode
+                && uc.ClassesCourses.CourseSigle == courseSigle
+                && uc.ClassesCourses.TaughtBy == professorCode);
+        }
+
         public ICollection<string> GetPermanentCodes(string classeCourse)
         {
             return _context.UserCourses.Where(cc => cc.CCourseId.ToString().Equals(classeCourse))
