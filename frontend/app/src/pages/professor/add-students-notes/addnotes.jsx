@@ -363,15 +363,16 @@ const AddStudentsNotes = ({ user }) => {
           {!isLoading && view === "notes" && selectedCourse && (
             <>
               {/* Récap cours */}
-              <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+              {/* Sur mobile, la progression passe sous le cours au lieu de déborder de la carte */}
+              <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <div className="flex items-center gap-4 min-w-0">
                   <div className="w-10 h-10 rounded-lg bg-blue-800 flex items-center justify-center shrink-0">
                     <RiGraduationCapFill className="w-5 h-5 text-white" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs font-bold text-slate-800">{selectedCourse.courseSigle}</span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-400 whitespace-nowrap">
                         {selectedCourse.sessionCourse} {selectedCourse.yearCourse}
                       </span>
                     </div>
@@ -382,14 +383,14 @@ const AddStudentsNotes = ({ user }) => {
                   </div>
                 </div>
                 {/* Barre progression */}
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="w-24 bg-slate-200 rounded-full h-1.5">
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="flex-1 sm:flex-none sm:w-24 bg-slate-200 rounded-full h-1.5">
                     <div
                       className="h-1.5 bg-blue-700 rounded-full transition-all"
                       style={{ width: `${completion}%` }}
                     />
                   </div>
-                  <span className="text-xs text-slate-500">{completion}% saisi</span>
+                  <span className="text-xs text-slate-500 whitespace-nowrap">{completion}% saisi</span>
                 </div>
               </div>
 
