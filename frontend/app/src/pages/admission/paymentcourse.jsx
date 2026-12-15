@@ -26,6 +26,8 @@ const PaymentCourse = ({ user }) => {
   const location = useLocation();
   const bill = location.state.billToDisplay;
   const [total, setTotal] = useState(0);
+  // Date d'expiration de la carte : sans état, le champ se vidait et le formulaire (required) ne partait jamais
+  const [expiration, setExpiration] = useState(null);
   const [warnToast, setWarnToast] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorToast, setErrorToast] = useState({ show: false, message: "" });
@@ -66,13 +68,13 @@ const PaymentCourse = ({ user }) => {
     e.preventDefault();
 
     try {
-      // On ne modifie pas la facture affichée avant la réponse : si le paiement est refusé,
-      // le reste à payer doit rester juste, et un nouvel essai ne doit pas compter 500 $ de plus
+      // Paiement simulé : « Payer » règle le solde, donc le montant payé devient le total de la facture.
+      // La facture affichée n'est pas modifiée avant la réponse : après un refus, le reste à payer reste juste.
       const billToUpdate = {
         sessionStudy: bill.sessionStudy,
         yearStudy: bill.yearStudy,
         permanentCode: bill.permanentCode,
-        amountPaid: (bill.amountPaid || 0) + 500,
+        amountPaid: total,
       };
 
       const response = await payBill(billToUpdate);
@@ -299,8 +301,9 @@ const PaymentCourse = ({ user }) => {
                         <DatePicker
                           id="card-expiration-input"
                           dateFormat="MM/yy"
-                          // selected={field.value ? new Date(field.value) : null}
-                          // onChange={(date) => field.onChange(date ? date.toISOString().split("T")[0] : "")}
+                          selected={expiration}
+                          onChange={setExpiration}
+                          minDate={new Date()} // une carte expirée n'est pas proposée
                           showMonthYearPicker
                           scrollableYearDropdown
                           yearDropdownItemNumber={80}

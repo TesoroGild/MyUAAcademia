@@ -45,7 +45,22 @@ describe("Paiement d'une facture", () => {
     await submit();
 
     expect(payBill).toHaveBeenCalledTimes(2);
-    expect(payBill.mock.calls.map(([b]) => b.amountPaid)).toEqual([600, 600]);
+    // « Payer » règle le solde : le montant payé envoyé est le total de la facture (800 $), à chaque essai
+    expect(payBill.mock.calls.map(([b]) => b.amountPaid)).toEqual([800, 800]);
     expect(payBill.mock.calls[0][0]).toMatchObject({ sessionStudy: "Hiver", yearStudy: 2027 });
+  });
+});
+
+describe("Paiement — date d'expiration de la carte", () => {
+  it("garde le mois choisi dans le sélecteur (le champ ne se vide plus, le formulaire peut partir)", async () => {
+    renderPage();
+    const field = () => document.querySelector("#card-expiration-input");
+    fireEvent.click(field());
+    // Un mois proposé (les mois passés sont désactivés)
+    const month = [...document.querySelectorAll(".react-datepicker__month-text")].find(
+      (m) => m.getAttribute("aria-disabled") !== "true",
+    );
+    fireEvent.click(month);
+    expect(field().value).toMatch(/^\d{2}\/\d{2}$/);
   });
 });
