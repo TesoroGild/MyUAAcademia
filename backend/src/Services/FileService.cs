@@ -16,6 +16,10 @@ namespace MyUAAcademiaB.Services
             _context = context;
         }
 
+        // Dossier des pièces d'admission d'un candidat (aussi utilisé par les dossiers démo)
+        public static string AdmissionFolderOf(string code) =>
+            Path.Combine(Directory.GetCurrentDirectory(), "Uploads", "StudentsAdmission", Path.GetFileName(code));
+
         public async Task<string> SaveFileAsync(IFormFile file, string folder, string code, string filetype)
         {
             var basePath = Path.Combine(Directory.GetCurrentDirectory(), "Uploads/" + folder);

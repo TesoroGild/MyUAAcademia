@@ -1,12 +1,14 @@
 import Sidebar from "../../sidebar/sidebar";
 import professorPicture from "../../../assets/img/Professor.jpg";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { HiChevronRight, HiArrowLeft, HiAcademicCap, HiUserGroup, HiSearch, HiX } from "react-icons/hi";
 import { RiGraduationCapFill } from "react-icons/ri";
 import { getProfCourseS } from "../../../services/course.service";
 import { getStudentsInProgramS } from "../../../services/user.service";
 import { GRADE_BADGE, gradeLabel } from "../../../utils/grades.utill";
+import FloatingAlert from "../../../components/FloatingAlert";
 
 // Fil d'Ariane
 const Breadcrumb = ({ items, onNavigate }) => (
@@ -37,35 +39,40 @@ const ProfessorCourses = ({ user }) => {
   const [students, setStudents] = useState([]);
   const [searchStudent, setSearchStudent] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  // Cours ou étudiants refusés (403 NOT_OWNER…) ou en panne : message du back au lieu d'une page vide ou d'un plantage
+  const [loadError, setLoadError] = useState(null);
+  // Arrivée depuis le tableau de bord (« Voir les étudiants ») : la séance est déjà choisie
+  const courseFromDashboard = useLocation().state?.classeCourse;
 
   useEffect(() => {
     const loadCourses = async () => {
       setIsLoading(true);
-      try {
-        const res = await getProfCourseS(user.code);
-        setAllCourses(res.courses);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        setIsLoading(false);
-      }
+      const res = await getProfCourseS(user.code);
+      if (res.success) setAllCourses(res.courses);
+      else setLoadError(res.message ?? "Impossible de charger vos cours.");
+      setIsLoading(false);
     };
 
     loadCourses();
   }, [user]);
 
-  const loadStudents = async (programTitle) => {
+  // getStudentsInProgramS(id de la séance) : { success, students } ou { success: false, message }
+  const loadStudents = useCallback(async (classeCourseId) => {
     setIsLoading(true);
-    try {
-      const res = await getStudentsInProgramS(programTitle);
-      const list = Array.isArray(res) ? res : (res?.students ?? res?.data ?? []);
-      setStudents(list);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const res = await getStudentsInProgramS(classeCourseId);
+    setStudents(res.success ? (res.students ?? []) : []);
+    if (!res.success) setLoadError(res.message ?? "Impossible de charger les étudiants de ce cours.");
+    setIsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!courseFromDashboard) return;
+    setSelectedGrade(gradeLabel(courseFromDashboard.grade) ?? null);
+    setSelectedProgram(courseFromDashboard.programTitle ?? null);
+    setSelectedCourse(courseFromDashboard);
+    setView("students");
+    loadStudents(courseFromDashboard.id);
+  }, [courseFromDashboard, loadStudents]);
 
   // Données dérivées
   const grades = [...new Set(allCourses.map((c) => gradeLabel(c.grade) ?? c.programGrade).filter(Boolean))];
@@ -162,6 +169,7 @@ const ProfessorCourses = ({ user }) => {
         </div>
 
         <div className="p-8 max-w-5xl">
+          {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
           {isLoading && <p className="text-sm text-slate-400">Chargement...</p>}
 
           {/* ── Vue 1 : Niveaux ── */}

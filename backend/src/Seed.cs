@@ -1,5 +1,6 @@
 ﻿using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Demo;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
@@ -11,8 +12,8 @@ namespace MyUAAcademiaB
         private readonly DataContext _dataContext = dataContext;
         private readonly IAuthService _authService = authService;
 
-        private const string DemoProgramTitle = "DEMO-INF";
-        private static readonly (string Code, string FirstName)[] DemoApplicants =
+        public const string DemoProgramTitle = "DEMO-INF";
+        public static readonly (string Code, string FirstName)[] DemoApplicants =
         [
             ("DEMO-APP-001", "Alice"),
             ("DEMO-APP-002", "Bob")
@@ -28,50 +29,32 @@ namespace MyUAAcademiaB
             SeedDemoApplicants();
         }
 
-        private Employees BuildEmployee(string code, string password, string lastName, UserRole role,
-            char sexe, DateOnly birthDay, int nas, string phone, string address) => new()
+        private Employees BuildEmployee(string code, string password, UserRole role, int nas)
+        {
+            var employee = new Employees
             {
                 Code = code,
-                LegalStatus = LegalStatus.Citizen,
-                BirthDay = birthDay,
-                FirstName = "Demo",
                 CreatedAt = DateTime.UtcNow,
-                LastName = lastName,
                 Nas = nas,
-                Nationality = "Canadian",
-                PersonalEmail = $"{lastName.ToLower()}@demo.ca",
-                PhoneNumber = phone,
-                ProfessionalEmail = $"{lastName.ToLower()}.demo@myua.ca",
                 Pwd = _authService.HashPassword(code, password),
-                Sexe = sexe,
-                StreetAddress = address,
-                UserRole = role,
                 IsDemo = true
             };
+            DemoProfiles.ApplyEmployee(employee, role);
+            return employee;
+        }
 
         // 2 comptes par rôle, mots de passe aléatoires : on y entre uniquement via demo-login
         private void SeedDemoAccounts()
         {
-            var employeeRoles = new Dictionary<string, UserRole>
-            {
-                ["admin"] = UserRole.Admin,
-                ["director"] = UserRole.Director,
-                ["secretary"] = UserRole.Secretary,
-                ["professor"] = UserRole.Professor
-            };
-
             var n = 0;
-            foreach (var (role, userRole) in employeeRoles)
+            foreach (var (role, userRole) in DemoProfiles.EmployeeRoles)
             {
                 foreach (var code in DemoAccounts.Codes[role])
                 {
                     n++;
                     if (_dataContext.Employees.Any(e => e.Code == code)) continue;
 
-                    // le nom de famille dérive du code : e-mails uniques (admin001@demo.ca…)
-                    var lastName = $"{userRole}{code[^3..]}";
-                    _dataContext.Employees.Add(BuildEmployee(code, Guid.NewGuid().ToString("N"), lastName, userRole,
-                        'M', new DateOnly(1990, 1, 1), 900000000 + n, "5140000000", "1 rue Demo, Montréal, QC"));
+                    _dataContext.Employees.Add(BuildEmployee(code, Guid.NewGuid().ToString("N"), userRole, 900000000 + n));
                 }
             }
             _dataContext.SaveChanges();
@@ -80,25 +63,15 @@ namespace MyUAAcademiaB
             {
                 if (_dataContext.Users.Any(u => u.PermanentCode == code)) continue;
 
-                var suffix = code[^3..];
-                _dataContext.Users.Add(new Users
+                var student = new Users
                 {
                     PermanentCode = code,
-                    LegalStatus = LegalStatus.Citizen,
-                    BirthDay = new DateOnly(2004, 6, 15),
-                    FirstName = "Demo",
-                    LastName = $"Student{suffix}",
-                    Nas = 910000000 + int.Parse(suffix),
-                    Nationality = "Canadian",
-                    PersonalEmail = $"student{suffix}@demo.ca",
-                    PhoneNumber = "5140000000",
-                    ProfessionalEmail = $"student{suffix}.demo@myua.ca",
+                    Nas = 910000000 + int.Parse(code[^3..]),
                     Pwd = _authService.HashPassword(code, Guid.NewGuid().ToString("N")),
-                    Sexe = '-',
-                    StreetAddress = "1 rue Demo, Montréal, QC",
-                    UserRole = UserRole.Student,
                     IsDemo = true
-                });
+                };
+                DemoProfiles.ApplyStudent(student);
+                _dataContext.Users.Add(student);
             }
             _dataContext.SaveChanges();
         }
@@ -227,23 +200,14 @@ namespace MyUAAcademiaB
             {
                 if (!_dataContext.Users.Any(u => u.PermanentCode == code))
                 {
-                    _dataContext.Users.Add(new Users
+                    var applicant = new Users
                     {
                         PermanentCode = code,
-                        FirstName = firstName,
-                        LastName = "Exemple",
-                        BirthDay = new DateOnly(2005, 5, 5),
-                        LegalStatus = LegalStatus.Citizen,
-                        Nationality = "Canadian",
-                        PersonalEmail = $"{code.ToLower()}@example.com",
-                        ProfessionalEmail = $"{code.ToLower()}.pro@example.com",
-                        PhoneNumber = "5140000000",
-                        Sexe = '-',
-                        StreetAddress = "1 rue Démo, Montréal, QC",
-                        UserRole = UserRole.Student,
                         IsDemo = true,
                         Pwd = _authService.HashPassword(code, Guid.NewGuid().ToString("N"))
-                    });
+                    };
+                    DemoProfiles.ApplyApplicant(applicant, firstName);
+                    _dataContext.Users.Add(applicant);
                     _dataContext.SaveChanges();
                 }
 

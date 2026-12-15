@@ -3,6 +3,7 @@ import userPicture from "../../assets/img/Professor.jpg";
 import { useEffect, useMemo, useState } from "react";
 import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import { getProfCourseS } from "../../services/course.service";
+import FloatingAlert from "../../components/FloatingAlert";
 import { getCurrentOrNextSession, getSessionAt, sessionLabel } from "../../utils/sessions.util";
 import { addDays, getMondayOf, initialWeekOf, isInSession, weekBounds } from "../../utils/planning.util";
 
@@ -30,17 +31,16 @@ export const ProfessorAcademicPlanning = ({ user }) => {
   const activeSession = useMemo(() => getCurrentOrNextSession(new Date()), []);
   const isUpcoming = !getSessionAt(today);
   const [courses, setCourses] = useState([]);
+  const [loadError, setLoadError] = useState(null);
   const [weekStart, setWeekStart] = useState(() => initialWeekOf(activeSession));
 
   useEffect(() => {
     const load = async () => {
-      try {
-        const res = await getProfCourseS(user?.code);
-        const all = Array.isArray(res) ? res : (res?.courses ?? res?.data ?? []);
-        setCourses(all.filter((c) => c.taughtBy === user?.code && isInSession(c, activeSession)));
-      } catch (e) {
-        console.error(e);
-      }
+      // getProfCourseS : { success, courses } ou { success: false, message } ; message du back à l'écran
+      const res = await getProfCourseS(user?.code);
+      if (res.success)
+        setCourses(res.courses.filter((c) => c.taughtBy === user?.code && isInSession(c, activeSession)));
+      else setLoadError(res.message ?? "Impossible de charger vos cours.");
     };
 
     load();
@@ -71,6 +71,7 @@ export const ProfessorAcademicPlanning = ({ user }) => {
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <Sidebar user={user} profilePic={userPicture} />
+      {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
       <main className="flex-1 flex flex-col overflow-hidden">
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
           <div>

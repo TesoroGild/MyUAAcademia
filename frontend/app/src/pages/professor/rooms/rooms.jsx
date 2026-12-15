@@ -6,6 +6,7 @@ import { getClassroomsS, getClassesCoursesS } from "../../../services/course.ser
 import { getCurrentOrNextSession, getUpcomingSessions, sessionLabel } from "../../../utils/sessions.util";
 import { listOrError } from "../../../utils/listResult.util";
 import FloatingAlert from "../../../components/FloatingAlert";
+import RoomBookingDialog from "./RoomBookingDialog";
 
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
 const PLAGES = ["09:30–12:30", "13:30–16:30", "18:00–21:00"];
@@ -33,6 +34,9 @@ const ProfessorRooms = ({ user }) => {
   const [isLoading, setIsLoading] = useState(false);
   // Un chargement refusé ou en panne : message du back, au lieu d'une liste de salles vide sans explication
   const [loadError, setLoadError] = useState(null);
+  // Réservation (démo) : la salle dont le formulaire est ouvert, puis l'avertissement « pas dans la démo »
+  const [bookingRoom, setBookingRoom] = useState(null);
+  const [bookingNotice, setBookingNotice] = useState(null);
   const sessionChoices = useMemo(() => {
     const first = getCurrentOrNextSession(new Date());
     return [first, ...getUpcomingSessions(first.end, 1)];
@@ -104,6 +108,19 @@ const ProfessorRooms = ({ user }) => {
       <Sidebar user={user} profilePic={profPicture} />
 
       {loadError && <FloatingAlert type="error" message={loadError} onClose={() => setLoadError(null)} />}
+      {bookingNotice && <FloatingAlert type="warning" message={bookingNotice} onClose={() => setBookingNotice(null)} />}
+      {bookingRoom && (
+        <RoomBookingDialog
+          room={bookingRoom}
+          onCancel={() => setBookingRoom(null)}
+          onSubmit={() => {
+            setBookingRoom(null);
+            setBookingNotice(
+              "La réservation de salle n'est pas comprise dans la démo. Aucune demande n'a été envoyée.",
+            );
+          }}
+        />
+      )}
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
         <div className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
@@ -276,6 +293,14 @@ const ProfessorRooms = ({ user }) => {
                         Libre à ce créneau
                       </div>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => setBookingRoom(room)}
+                      className="mt-auto self-start text-xs font-medium border border-slate-200 hover:border-blue-700 hover:text-blue-800 text-slate-600 px-3 py-1.5 rounded-lg transition-colors"
+                    >
+                      Réserver
+                    </button>
                   </div>
                 );
               })}

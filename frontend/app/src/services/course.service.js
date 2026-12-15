@@ -203,6 +203,9 @@ export const getProfCourseS = async (profCode) => {
     const response = await axios.get(`${backend_url}/ClasseCourse/professor-courses/${profCode}`, {
       withCredentials: true,
     });
+    // Un 200 qui n'est pas une liste ne vient pas de l'API (page d'un proxy, simulation incomplète…) :
+    // un échec avec message, plutôt qu'un plantage de la page (« .filter is not a function »)
+    if (!Array.isArray(response.data)) return { success: false, message: "Réponse inattendue du serveur." };
     return { success: true, courses: response.data };
   } catch (error) {
     return fail(error, "Aucun élément trouvé");

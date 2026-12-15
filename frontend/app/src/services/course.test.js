@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
 import { getAvailableCoursesS, copySessionS } from "./course.service";
 import { getProgramSessionCoursesS } from "./course.service";
-import { getClassesCoursesByProgramS, getClassesCoursesS } from "./course.service";
+import { getClassesCoursesByProgramS, getClassesCoursesS, getProfCourseS } from "./course.service";
 
 vi.mock("axios");
 
@@ -78,5 +78,19 @@ describe("séances : routes protégées", () => {
     expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/ClasseCourse\/classe-course\/INF-BAC$/), {
       withCredentials: true,
     });
+  });
+});
+
+describe("getProfCourseS", () => {
+  it("renvoie les séances du prof", async () => {
+    axios.get.mockResolvedValue({ data: [{ id: 1 }] });
+    expect(await getProfCourseS("P1")).toEqual({ success: true, courses: [{ id: 1 }] });
+  });
+
+  it("200 qui n'est pas une liste (proxy, simulation incomplète) : un échec avec message, pas un plantage", async () => {
+    axios.get.mockResolvedValue({ data: { message: "ok" } });
+    expect(await getProfCourseS("P1")).toEqual({ success: false, message: "Réponse inattendue du serveur." });
+    axios.get.mockResolvedValue({ data: "<!doctype html>" });
+    expect((await getProfCourseS("P1")).success).toBe(false);
   });
 });

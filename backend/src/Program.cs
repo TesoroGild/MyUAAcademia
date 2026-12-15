@@ -11,6 +11,7 @@ using Microsoft.OpenApi;
 using MyUAAcademiaB;
 using MyUAAcademiaB.Authorization;
 using MyUAAcademiaB.Data;
+using MyUAAcademiaB.Demo;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Helper;
@@ -18,6 +19,7 @@ using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Middlewares;
 using MyUAAcademiaB.Repository;
 using MyUAAcademiaB.Services;
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
@@ -289,6 +291,11 @@ builder.Services.AddDbContext<DataContext>(options =>
 });
 
 builder.Services.AddScoped<Seed>();
+builder.Services.AddScoped<DemoData>();
+
+// Démo remise à zéro chaque nuit ; pas en Testing, où chaque test prépare sa base
+if (builder.Configuration.GetValue<bool>("Demo:Enabled") && !builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<DemoResetService>();
 
 // Logging
 builder.Logging.AddConsole();
@@ -395,9 +402,15 @@ if (migrateOnStartup)
 {
     using (var scope = app.Services.CreateScope())
     {
+        // Durée de chaque étape dans les logs : si un déploiement expire, on sait laquelle a traîné
+        var watch = Stopwatch.StartNew();
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
         db.Database.Migrate();
+        app.Logger.LogInformation("Migrations : {Elapsed} ms", watch.ElapsedMilliseconds);
+
+        watch.Restart();
         scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
+        app.Logger.LogInformation("Seed : {Elapsed} ms", watch.ElapsedMilliseconds);
 
         // Compte admin réel pour la CI full-stack : Testing seulement, sur demande explicite
         var e2eAccounts = E2EAccounts.Apply(db, scope.ServiceProvider.GetRequiredService<IAuthService>(), app.Configuration, app.Environment);
@@ -408,7 +421,29 @@ if (migrateOnStartup)
         if (adminPassword is { } result)
             app.Logger.LogWarning("{Result}", result.Message);
     }
+
+    // Démo remise à zéro à chaque démarrage (un réveil sur Render, un déploiement). Un échec n'empêche pas l'API de démarrer.
+    if (app.Configuration.GetValue<bool>("Demo:Enabled"))
+    {
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            using var scope = app.Services.CreateScope();
+            var report = scope.ServiceProvider.GetRequiredService<DemoData>().Reset();
+            app.Logger.LogInformation("{Report} ({Elapsed} ms)", report?.ToString() ?? "Démo absente.", watch.ElapsedMilliseconds);
+        }
+        catch (Exception ex)
+        {
+            app.Logger.LogError(ex, "Remise à zéro de la démo impossible.");
+        }
+    }
 }
+
+// Pour le front : réveille l'API et la base (offres gratuites endormies) et dit quand tout répond
+app.MapGet("/api/health", async (DataContext db) => await db.Database.CanConnectAsync()
+        ? Results.Ok(new ApiDone("L'API et la base répondent."))
+        : Results.Json(new ApiError("La base de données ne répond pas."), statusCode: StatusCodes.Status503ServiceUnavailable))
+    .AllowAnonymous();
 
 // Redirection vers Swagger
 app.MapGet("/", () => Results.Redirect("/swagger"));

@@ -39,9 +39,14 @@ test.describe("Inscription à un cours et facture (vraie API, vraie base)", () =
     await page.getByRole("button", { name: "Confirmer l'inscription" }).click();
     expect((await registration).status()).toBe(200);
 
-    // La facture de la session. Les onglets de /bill/courses montrent les 3 dernières sessions jusqu'à la session en cours :
-    // la session ouverte à l'inscription (la suivante) n'y est pas toujours, mais « Historique » liste toutes les factures.
+    // La facture de la session. La session ouverte à l'inscription est un onglet de /bill/courses, et c'est l'onglet ouvert
+    // par défaut tant que sa facture reste à payer : la facture s'affiche sans rien cliquer.
     await page.goto("/bill/courses");
+    await expect(
+      page.getByRole("row", { name: new RegExp(`Total général.*${400 + FIXED_FEES}\\.00 \\$`) }).first(),
+    ).toBeVisible();
+
+    // L'historique liste aussi toutes les factures : la même facture s'ouvre depuis sa ligne
     await page.getByRole("button", { name: /Historique de toutes mes factures/ }).click();
     // .last() : l'historique vient après les onglets, qui peuvent porter le même libellé de session
     await page

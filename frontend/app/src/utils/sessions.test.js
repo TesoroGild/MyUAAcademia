@@ -10,6 +10,8 @@ import {
   sessionLabel,
   getPreviousSession,
   getRecentSessions,
+  getLastStartedSession,
+  getBillSessions,
   sessionHeaderLabel,
 } from "./sessions.util";
 import { getCopyTargets, getCopySources, getStaffRegistrationSessions } from "./sessions.util";
@@ -168,5 +170,32 @@ describe("sessions.util — inscription par le personnel", () => {
   it("une session n'est plus proposée le lendemain de sa fin", () => {
     expect(getStaffRegistrationSessions(d(2026, 12, 20)).map(sessionLabel)).toContain("Automne 2026");
     expect(getStaffRegistrationSessions(d(2026, 12, 21)).map(sessionLabel)).not.toContain("Automne 2026");
+  });
+});
+
+describe("sessions.util — onglets des factures", () => {
+  const labels = (d) => getBillSessions(d).map(sessionLabel);
+
+  it("pendant une session : ajoute la session déjà ouverte à l'inscription", () => {
+    expect(labels(new Date(2026, 2, 10))).toEqual(["Automne 2025", "Hiver 2026", "Été 2026"]);
+  });
+
+  it("en décembre : Hiver de l'année suivante est déjà là", () => {
+    expect(labels(new Date(2026, 11, 15))).toEqual(["Été 2026", "Automne 2026", "Hiver 2027"]);
+  });
+
+  it("sans doublon quand la session ouverte est aussi la prochaine", () => {
+    expect(labels(new Date(2026, 6, 1))).toEqual(["Hiver 2026", "Été 2026", "Automne 2026"]);
+  });
+});
+
+describe("sessions.util — dernière session commencée (tableau de bord prof)", () => {
+  it("pendant une session : la session en cours", () => {
+    expect(sessionLabel(getLastStartedSession(new Date(2026, 11, 15)))).toBe("Automne 2026");
+  });
+
+  it("pendant les vacances : la session qui vient de finir, pas la suivante", () => {
+    expect(sessionLabel(getLastStartedSession(new Date(2026, 11, 28)))).toBe("Automne 2026");
+    expect(sessionLabel(getLastStartedSession(new Date(2027, 0, 2)))).toBe("Automne 2026");
   });
 });
