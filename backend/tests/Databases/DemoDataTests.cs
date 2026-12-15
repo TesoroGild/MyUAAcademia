@@ -258,9 +258,9 @@ namespace databases
                 {
                     ClasseName = "REAL-101",
                     CourseSigle = "REAL1001",
-                    Jours = "Mardi",
-                    StartTime = "09:00",
-                    EndTime = "12:00",
+                    Jours = "Lundi",
+                    StartTime = "13:00",
+                    EndTime = "16:00",
                     SessionCourse = "Hiver",
                     YearCourse = "2027",
                     EmployeeCode = admin!,
@@ -285,6 +285,79 @@ namespace databases
                 (await db.Classes.AnyAsync(c => c.ClasseName == "REAL-101")).Should().BeTrue();
                 (await db.ClassesCourses.CountAsync(cc => cc.CourseSigle == "REAL1001")).Should().Be(1);
                 (await db.UserProgramEnrollments.AnyAsync(e => e.PermanentCode == Student2 && e.Title == "REAL-PRG")).Should().BeFalse();
+            }
+        }
+
+        // En juin, la démo occupe Hiver, Été et Automne 2026 ; le vrai admin prend alors en Hiver 2027 le professeur démo
+        // et une salle démo sur des créneaux que la démo voudra en décembre. La remise à zéro de décembre s'adapte.
+        [Fact]
+        public async Task Reset_WhenRealSeancesTookDemoSlots_KeepsThemAndAdapts()
+        {
+            var connectionString = await SeededDatabase("demo_taken_slots");
+            Reset(connectionString, new DateTimeOffset(2026, 6, 15, 16, 0, 0, TimeSpan.Zero));
+
+            await using (var db = PostgresFixture.NewContext(connectionString))
+            {
+                var admin = await db.Employees.Select(e => e.Code).FirstAsync();
+                db.Programs.Add(new Programs
+                {
+                    Title = "REAL-PRG2",
+                    ProgramName = "Programme réel",
+                    Descriptions = "Réel",
+                    Grade = Grade.Bachelor,
+                    Department = "Informatique",
+                    Faculty = "Sciences",
+                    EmployeeCode = admin!
+                });
+                db.Courses.Add(new Courses
+                {
+                    Sigle = "REAL2001",
+                    FullName = "Cours réel",
+                    Credits = 3,
+                    Price = 300,
+                    Winter = 1,
+                    EmployeeCode = admin!,
+                    ProgramTitle = "REAL-PRG2"
+                });
+                db.Classes.Add(new Classes { ClasseName = "REAL-102", Capacity = 20, TypeOfClasse = "Salle de cours", EmployeeCode = admin! });
+
+                // Le professeur démo, au créneau de DEMO3001 (mardi 9 h), dans une vraie salle
+                db.ClassesCourses.Add(new ClassesCourses
+                {
+                    ClasseName = "REAL-102",
+                    CourseSigle = "REAL2001",
+                    Jours = "Mardi",
+                    StartTime = "09:00",
+                    EndTime = "12:00",
+                    SessionCourse = "Hiver",
+                    YearCourse = "2027",
+                    EmployeeCode = admin!,
+                    TaughtBy = Professor1
+                });
+                // Une salle démo, au créneau de DEMO3003 (jeudi 13 h), sans professeur
+                db.ClassesCourses.Add(new ClassesCourses
+                {
+                    ClasseName = "DEMO-B202",
+                    CourseSigle = "REAL2001",
+                    Jours = "Jeudi",
+                    StartTime = "13:00",
+                    EndTime = "16:00",
+                    SessionCourse = "Hiver",
+                    YearCourse = "2027",
+                    EmployeeCode = admin!
+                });
+                await db.SaveChangesAsync();
+            }
+
+            var report = Reset(connectionString, December15);
+
+            report.Seances.Should().Be(8, because: "DEMO3003 saute : sa salle est prise");
+            await using (var db = PostgresFixture.NewContext(connectionString))
+            {
+                (await db.ClassesCourses.CountAsync(cc => cc.CourseSigle == "REAL2001")).Should().Be(2);
+                (await db.ClassesCourses.AnyAsync(cc => cc.CourseSigle == "DEMO3003")).Should().BeFalse();
+                (await db.ClassesCourses.SingleAsync(cc => cc.CourseSigle == "DEMO3001")).TaughtBy.Should().BeNull();
+                (await db.ClassesCourses.SingleAsync(cc => cc.CourseSigle == "DEMO3002")).TaughtBy.Should().Be(Professor1);
             }
         }
 

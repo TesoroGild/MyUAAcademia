@@ -243,20 +243,36 @@ namespace MyUAAcademiaB.Demo
             db.SaveChanges();
         }
 
+        // Un vrai admin peut avoir pris une salle démo ou un professeur démo sur un créneau de la démo
+        // (créé quand la démo occupait d'autres sessions) : salle prise, la séance démo saute ;
+        // professeur pris, elle reste sans professeur. Sinon l'index unique ferait échouer chaque remise à zéro.
         private List<ClassesCourses> Schedule(Slot[] slots, SessionCalendarInfo session)
         {
-            var seances = slots.Select(s => new ClassesCourses
+            var year = session.Year.ToString();
+            var taken = db.ClassesCourses
+                .Where(cc => cc.SessionCourse == session.Session && cc.YearCourse == year)
+                .Select(cc => new { cc.ClasseName, cc.TaughtBy, cc.Jours, cc.StartTime })
+                .ToList();
+
+            var seances = new List<ClassesCourses>();
+            foreach (var s in slots)
             {
-                CourseSigle = s.Sigle,
-                ClasseName = s.Room,
-                Jours = s.Day,
-                StartTime = s.Start,
-                EndTime = s.End,
-                SessionCourse = session.Session,
-                YearCourse = session.Year.ToString(),
-                EmployeeCode = Admin,
-                TaughtBy = s.Professor
-            }).ToList();
+                var sameSlot = taken.Where(t => t.Jours == s.Day && t.StartTime == s.Start).ToList();
+                if (sameSlot.Any(t => t.ClasseName == s.Room)) continue;
+
+                seances.Add(new ClassesCourses
+                {
+                    CourseSigle = s.Sigle,
+                    ClasseName = s.Room,
+                    Jours = s.Day,
+                    StartTime = s.Start,
+                    EndTime = s.End,
+                    SessionCourse = session.Session,
+                    YearCourse = year,
+                    EmployeeCode = Admin,
+                    TaughtBy = sameSlot.Any(t => t.TaughtBy != null && t.TaughtBy == s.Professor) ? null : s.Professor
+                });
+            }
 
             db.ClassesCourses.AddRange(seances);
             db.SaveChanges();
