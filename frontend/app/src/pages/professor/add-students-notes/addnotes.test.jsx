@@ -68,3 +68,34 @@ describe("Saisie des notes — cours du prof", () => {
     expect(await screen.findByText("Une erreur inattendue est survenue.")).toBeInTheDocument();
   });
 });
+
+describe("Saisie des notes — fichier CSV", () => {
+  const gradeInputOf = (code) => screen.getByText(code).closest("tr").querySelector("input");
+
+  it("l'import reporte les notes à l'écran sans rien enregistrer, et signale les codes inconnus", async () => {
+    await renderPage();
+    const file = new File(["\uFEFFcode_permanent;note\r\nCHEW7758200122;85,5\r\nZZZZ99999999;70\r\n"], "notes.csv", {
+      type: "text/csv",
+    });
+    fireEvent.change(document.querySelector('input[type="file"]'), { target: { files: [file] } });
+
+    expect(await screen.findByText(/1 note reportée à l'écran/)).toHaveTextContent(
+      "Codes inconnus dans ce cours, ignorés : ZZZZ99999999.",
+    );
+    expect(gradeInputOf("CHEW7758200122")).toHaveValue("85.5");
+    expect(gradeInputOf("GONE7")).toHaveValue("");
+    expect(addNotesS).not.toHaveBeenCalled();
+  });
+
+  it("le modèle se télécharge sous le nom notes_SIGLE_….csv", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:modele");
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await renderPage();
+    fireEvent.click(screen.getByText("Télécharger le modèle"));
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(click.mock.instances[0].download).toBe("notes_INF1070.csv");
+    click.mockRestore();
+  });
+});
