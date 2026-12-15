@@ -114,6 +114,16 @@ export const getRecentSessions = (date = new Date(), n = 3) => {
   return result;
 };
 
+// Onglets des factures : les sessions récentes + celles déjà ouvertes à l'inscription (la facture d'une session
+// existe dès l'inscription). Sans doublon, dans l'ordre chronologique, on garde les n plus récentes.
+// Le 10 mars 2026 : Automne 2025, Hiver 2026, Été 2026.
+export const getBillSessions = (date = new Date(), n = 3) => {
+  const byLabel = new Map(
+    [...getRecentSessions(date, n), ...getRegistrationSessions(date)].map((s) => [sessionLabel(s), s]),
+  );
+  return [...byLabel.values()].sort((a, b) => a.start - b.start).slice(-n);
+};
+
 // Libellé d'en-tête des tableaux de bord : "Session Hiver 2026", ou "Prochaine session : Hiver 2027" pendant les vacances
 export const sessionHeaderLabel = (date = new Date()) => {
   const current = getSessionAt(date);
