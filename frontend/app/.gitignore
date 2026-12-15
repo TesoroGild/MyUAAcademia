@@ -31,3 +31,7 @@ dist-ssr
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Playwright full-stack
+playwright-report-fullstack/
+test-results-fullstack/

@@ -39,7 +39,9 @@ namespace MyUAAcademiaB.Services
 
         }
 
-        public Mention SetMention(double grade)
+        public Mention SetMention(double grade) => MentionFor(grade);
+
+        public static Mention MentionFor(double grade)
         {
             if (grade >= 95) return Mention.APlus;
             if (grade >= 90) return Mention.A;

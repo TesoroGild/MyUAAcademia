@@ -85,6 +85,11 @@ export const getUpcomingSessions = (date = new Date(), n = 1) => {
 // Session en cours si on est dedans, sinon la prochaine (utile pendant les vacances)
 export const getCurrentOrNextSession = (date = new Date()) => getSessionAt(date) ?? getUpcomingSessions(date, 1)[0];
 
+// Dernière session commencée (même règle que le back) : pendant les vacances, c'est la session qui vient de
+// finir. Le 28 décembre 2026 : Automne 2026, terminée.
+export const getLastStartedSession = (date = new Date()) =>
+  getSessionAt(date) ?? getPreviousSession(getUpcomingSessions(date, 1)[0]);
+
 // Sessions ouvertes à l'inscription à cette date (1 ou 2), dans l'ordre chronologique.
 // Les calendriers renvoyés contiennent les dates limites, pour les afficher.
 export const getRegistrationSessions = (date = new Date()) => {
@@ -112,6 +117,16 @@ export const getRecentSessions = (date = new Date(), n = 3) => {
   const result = [getCurrentOrNextSession(date)];
   while (result.length < n) result.unshift(getPreviousSession(result[0]));
   return result;
+};
+
+// Onglets des factures : les sessions récentes + celles déjà ouvertes à l'inscription (la facture d'une session
+// existe dès l'inscription). Sans doublon, dans l'ordre chronologique, on garde les n plus récentes.
+// Le 10 mars 2026 : Automne 2025, Hiver 2026, Été 2026.
+export const getBillSessions = (date = new Date(), n = 3) => {
+  const byLabel = new Map(
+    [...getRecentSessions(date, n), ...getRegistrationSessions(date)].map((s) => [sessionLabel(s), s]),
+  );
+  return [...byLabel.values()].sort((a, b) => a.start - b.start).slice(-n);
 };
 
 // Libellé d'en-tête des tableaux de bord : "Session Hiver 2026", ou "Prochaine session : Hiver 2027" pendant les vacances

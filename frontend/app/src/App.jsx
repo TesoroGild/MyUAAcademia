@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import "./App.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import PageViewTracker from "./components/PageViewTracker.jsx";
+import ServerWakeBanner from "./components/ServerWakeBanner.jsx";
 import ApplyPrograms from "./pages/student/choice/apply.jsx";
 import { createPageShowGuard, createStorageSync } from "./utils/sessionSync.util";
 import { handleRejectedSessionCheck } from "./utils/sessionEnd.util";
@@ -139,6 +140,9 @@ const App = () => {
 
   return (
     <div>
+      {/* Appelle /api/health au chargement : réveille l'hébergement gratuit et le dit si c'est long */}
+      <ServerWakeBanner />
+
       {demoBlocked && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl px-5 py-3 text-sm shadow-md">
           Compte de démonstration : cette action est désactivée.

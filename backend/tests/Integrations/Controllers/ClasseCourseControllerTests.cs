@@ -233,14 +233,45 @@ namespace integrations.Controllers
             _serviceMock.Verify(x => x.GetProgramSessionClassesCourses(It.IsAny<ProgramSessionDto>()), Times.Never);
         }
 
-        private Task<HttpResponseMessage> PostSchedule(string role)
+        private Task<HttpResponseMessage> PostSchedule(string role, string? taughtBy = "PROF-1")
         {
+            _employeesMock.Setup(x => x.EmployeeExists("PROF-1")).Returns(true);
             var req = TestRequests.Create(HttpMethod.Post, "/api/ClasseCourse/classe-course", role);
-            req.Content = new StringContent(
-                "{\"classeName\":\"CS-2050\",\"courseSigle\":\"INF1070\",\"jours\":\"Lundi\",\"startTime\":\"09:30\",\"endTime\":\"12:30\","
-                + "\"sessionCourse\":\"Hiver\",\"yearCourse\":\"2027\",\"employeeCode\":\"EMP-1\",\"taughtBy\":\"PROF-1\"}",
-                Encoding.UTF8, "application/json");
+            req.Content = JsonContent.Create(new
+            {
+                classeName = "CS-2050",
+                courseSigle = "INF1070",
+                jours = "Lundi",
+                startTime = "09:30",
+                endTime = "12:30",
+                sessionCourse = "Hiver",
+                yearCourse = "2027",
+                employeeCode = "EMP-1",
+                taughtBy
+            });
             return _client.SendAsync(req);
+        }
+
+        // Régression : TaughtBy était obligatoire (400), alors qu'une séance se crée souvent avant de connaître le professeur
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public async Task ScheduleACourse_WithoutProfessor_IsCreatedWithNoProfessor(string? taughtBy)
+        {
+            var response = await PostSchedule("Admin", taughtBy);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _repoMock.Verify(x => x.ScheduleACourse(It.Is<ClassesCourses>(cc => cc.TaughtBy == null)), Times.Once);
+        }
+
+        [Fact]
+        public async Task ScheduleACourse_UnknownProfessor_Returns404_AndCreatesNothing()
+        {
+            var response = await PostSchedule("Admin", "GONE-1");
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await MessageOf(response)).Should().Be("Professeur introuvable.");
+            _repoMock.Verify(x => x.ScheduleACourse(It.IsAny<ClassesCourses>()), Times.Never);
         }
 
         // Régression : le Director, à qui le front ouvre la page, recevait 403

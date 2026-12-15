@@ -1,7 +1,8 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import FloatingAlert from "../../components/FloatingAlert";
 import {
   HiOutlineCash,
   HiInformationCircle,
@@ -15,8 +16,8 @@ import { getStudentBillsS } from "../../services/bill.service";
 import { getSessionCoursePriceS } from "../../services/course.service";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { calcTotal } from "../../utils/bill.util";
-import { getRecentSessions, sessionLabel } from "../../utils/sessions.util";
+import { calcTotal, defaultBillTab } from "../../utils/bill.util";
+import { getBillSessions, getCurrentOrNextSession, sessionLabel } from "../../utils/sessions.util";
 
 const fmt = (dateString) => {
   if (!dateString) return "—";
@@ -149,12 +150,14 @@ const BillDetail = ({ bill, courses, total, onPay }) => {
 // ── Page principale ──────────────────────────────────────────────────────────
 const Bill = ({ user }) => {
   const navigate = useNavigate();
-  // Onglets : les 3 dernières sessions, la dernière étant la session en cours (ou la prochaine pendant les vacances).
-  // L'année vient de chaque session : en mars 2026, ce sont Été 2025, Automne 2025 et Hiver 2026.
-  const sessionTabs = useMemo(() => getRecentSessions(new Date(), 3), []);
+  // Onglets : les 3 sessions les plus récentes, en comptant celle déjà ouverte à l'inscription (sa facture existe
+  // dès l'inscription). En mars 2026 : Automne 2025, Hiver 2026 et Été 2026.
+  const sessionTabs = useMemo(() => getBillSessions(new Date(), 3), []);
+  const currentSession = useMemo(() => getCurrentOrNextSession(new Date()), []);
 
   const [studentBills, setStudentBills] = useState([]);
-  const [activeTab, setActiveTab] = useState(() => sessionTabs[sessionTabs.length - 1]);
+  // Session courante d'abord ; une fois les factures chargées, la plus récente qui reste à payer
+  const [activeTab, setActiveTab] = useState(() => defaultBillTab(sessionTabs, [], currentSession));
   const [studentCourses, setStudentCourses] = useState([]);
   const [billToDisplay, setBillToDisplay] = useState(null);
   const [total, setTotal] = useState(0);
@@ -163,6 +166,9 @@ const Bill = ({ user }) => {
   const [isLoading, setIsLoading] = useState(false);
   // Factures refusées ou introuvables : on montre le message du back au lieu d'une liste vide
   const [loadError, setLoadError] = useState(null);
+  // Retour de la page de paiement : message de succès transmis par la navigation
+  const location = useLocation();
+  const [paymentMessage, setPaymentMessage] = useState(location.state?.paymentMessage ?? null);
 
   const getCourses = useCallback(
     async (year, session) => {
@@ -188,8 +194,10 @@ const Bill = ({ user }) => {
       try {
         const bills = await getStudentBillsS(user.permanentCode);
         // Le service renvoie { success: false, message } en cas d'échec (au lieu d'un tableau)
-        if (Array.isArray(bills)) setStudentBills(bills);
-        else setLoadError(bills?.message ?? "Impossible de charger vos factures.");
+        if (Array.isArray(bills)) {
+          setStudentBills(bills);
+          setActiveTab(defaultBillTab(sessionTabs, bills, currentSession));
+        } else setLoadError(bills?.message ?? "Impossible de charger vos factures.");
       } catch (e) {
         console.error(e);
       } finally {
@@ -198,7 +206,7 @@ const Bill = ({ user }) => {
     };
 
     if (user.permanentCode?.trim()) getStudentBills();
-  }, [user]);
+  }, [user, sessionTabs, currentSession]);
 
   useEffect(() => {
     const loadSession = async (year, session) => {
@@ -241,6 +249,9 @@ const Bill = ({ user }) => {
         </div>
 
         <div className="p-8 flex flex-col gap-6 max-w-5xl">
+          {paymentMessage && (
+            <FloatingAlert type="success" message={paymentMessage} onClose={() => setPaymentMessage(null)} />
+          )}
           {loadError && (
             <p role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
               {loadError}

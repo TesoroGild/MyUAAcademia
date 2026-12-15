@@ -1,6 +1,6 @@
 import Sidebar from "../../sidebar/sidebar";
 import adminPicture from "../../../assets/img/Admin.jpg";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { HiCheck, HiPlus } from "react-icons/hi";
 import {
@@ -77,10 +77,13 @@ const SeanceCard = ({ seance }) => (
   </div>
 );
 
+// Session → colonne du cours qui dit s'il y est offert
+const SESSION_FLAG = { Hiver: "winter", Été: "summer", Automne: "autumn" };
+
 // ── Page principale ───────────────────────────────────────────────────────────
 const CourseCreate = ({ user }) => {
   const [programs, setPrograms] = useState([]);
-  const [courses, setCourses] = useState([]);
+  const [courses, setCourses] = useState([]); // tous les cours du programme choisi
   const [classrooms, setClassrooms] = useState([]);
   const [classCourses, setClassCourses] = useState([]);
   const [session, setSession] = useState("");
@@ -157,6 +160,19 @@ const CourseCreate = ({ user }) => {
     setTimeout(() => setAlert(null), 5000);
   };
 
+  // Cours proposés à la session choisie (colonnes winter, summer, autumn à 1) ; sans session, tous les cours du programme.
+  // L'année ne change pas l'offre de cours : seule la session filtre la liste.
+  const offeredCourses = useMemo(
+    () => (session ? courses.filter((c) => c[SESSION_FLAG[session]] == 1) : courses),
+    [courses, session],
+  );
+
+  // Changer de session ne doit pas laisser sélectionné un cours qui n'y est pas offert
+  useEffect(() => {
+    const selected = getValues("courseSigle");
+    if (selected && !offeredCourses.some((c) => c.sigle === selected)) setValue("courseSigle", "");
+  }, [offeredCourses, getValues, setValue]);
+
   const handleProgramChange = async (title) => {
     setProgramTitle(title);
     setValue("courseSigle", "");
@@ -165,8 +181,9 @@ const CourseCreate = ({ user }) => {
       return;
     }
     try {
+      // L'API attend { programsTitles: [...] } en JSON : une chaîne seule partait en formulaire (415)
       const { list, error } = listOrError(
-        await getProgramCoursesS(title),
+        await getProgramCoursesS({ programsTitles: [title] }),
         "Impossible de charger les cours du programme.",
       );
       setCourses(list);
@@ -351,8 +368,14 @@ const CourseCreate = ({ user }) => {
                     disabled={!programTitle}
                     {...register("courseSigle", { required: "Requis." })}
                   >
-                    <option value="">{programTitle ? "Sélectionner" : "Choisir d'abord un programme"}</option>
-                    {courses.map((c) => (
+                    <option value="">
+                      {!programTitle
+                        ? "Choisir d'abord un programme"
+                        : offeredCourses.length === 0
+                          ? "Aucun cours offert à cette session"
+                          : "Sélectionner"}
+                    </option>
+                    {offeredCourses.map((c) => (
                       <option key={c.sigle} value={c.sigle}>
                         {c.sigle} — {c.fullName}
                       </option>

@@ -25,7 +25,8 @@ import { getSessionCoursePriceS } from "../../services/course.service";
 
 // ── Date figée ───────────────────────────────────────────────────────────────
 // Les onglets dépendent de la date du jour : on la fixe au 10 mars 2026 (session Hiver 2026).
-// Onglets attendus : Été 2025, Automne 2025, Hiver 2026. Seule Date est simulée (pas les timers).
+// Onglets attendus : Automne 2025, Hiver 2026 et Été 2026 (déjà ouverte à l'inscription).
+// Seule Date est simulée (pas les timers).
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 2, 10));
@@ -53,7 +54,7 @@ const mockBillUnpaid = {
 const mockBillPaid = {
   ...mockBillUnpaid,
   yearStudy: "2025",
-  sessionStudy: "Été",
+  sessionStudy: "Automne",
   amountPaid: 925,
 };
 
@@ -105,11 +106,12 @@ describe("Bill — Chargement initial", () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe("Bill — Onglets de session", () => {
-  it("Displays the 3 most recent sessions, with their year", async () => {
+  it("Displays the 3 most recent sessions, including the one open to registration", async () => {
     await renderBillLoaded();
-    expect(screen.getByText("Été 2025")).toBeInTheDocument();
-    expect(screen.getByText("Automne 2025")).toBeInTheDocument();
-    expect(screen.getByText("Hiver 2026")).toBeInTheDocument();
+    const tabs = ["Automne 2025", "Hiver 2026", "Été 2026"].map((label) => screen.getByText(label));
+    // dans l'ordre chronologique
+    expect(tabs[0].compareDocumentPosition(tabs[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Été 2025")).not.toBeInTheDocument();
   });
 
   it("The current session is active by default", async () => {
@@ -117,6 +119,23 @@ describe("Bill — Onglets de session", () => {
     await waitFor(() => {
       expect(screen.getByText("Hiver 2026").className).toContain("bg-blue-800");
     });
+  });
+
+  it("Opens the most recent unpaid bill: the session open to registration", async () => {
+    getStudentBillsS.mockResolvedValue([mockBillUnpaid, { ...mockBillUnpaid, sessionStudy: "Été" }]);
+    renderBill();
+    await waitFor(() => {
+      expect(screen.getByText("Été 2026").className).toContain("bg-blue-800");
+    });
+    expect(screen.getByText("Hiver 2026").className).not.toContain("bg-blue-800");
+  });
+
+  it("Everything paid: stays on the current session", async () => {
+    getStudentBillsS.mockResolvedValue([{ ...mockBillUnpaid, sessionStudy: "Été", amountPaid: 925 }]);
+    renderBill();
+    await waitFor(() => expect(getStudentBillsS).toHaveBeenCalled());
+    await screen.findByText(/aucune facture pour la session Hiver 2026/i);
+    expect(screen.getByText("Hiver 2026").className).toContain("bg-blue-800");
   });
 
   it("Displays the courses of the bill (they used to be emptied)", async () => {
@@ -137,14 +156,14 @@ describe("Bill — Onglets de session", () => {
     });
   });
 
-  it("Display a blank message if there are no invoices for session Automne", async () => {
+  it("Display a blank message if there are no invoices for session Été", async () => {
     renderBill();
     await waitFor(() => screen.getByText("Payer cette facture"));
 
-    fireEvent.click(screen.getByText("Automne 2025"));
+    fireEvent.click(screen.getByText("Été 2026"));
 
     await waitFor(() => {
-      expect(screen.getByText(/aucune facture pour la session Automne 2025/i)).toBeInTheDocument();
+      expect(screen.getByText(/aucune facture pour la session Été 2026/i)).toBeInTheDocument();
     });
   });
 });
@@ -166,13 +185,13 @@ describe("Bill — Statut de paiement", () => {
   });
 
   it("Dipslay a green banner if the invoice has been paid", async () => {
-    // On met seulement la facture payée (session Été)
+    // On met seulement la facture payée (session Automne)
     getStudentBillsS.mockResolvedValue([mockBillPaid]);
     renderBill();
 
-    // On clique sur Été pour afficher la facture payée
-    await waitFor(() => screen.getByText("Été 2025"));
-    fireEvent.click(screen.getByText("Été 2025"));
+    // On clique sur Automne pour afficher la facture payée
+    await waitFor(() => screen.getByText("Automne 2025"));
+    fireEvent.click(screen.getByText("Automne 2025"));
 
     await waitFor(() => {
       expect(screen.getByText(/facture réglée/i)).toBeInTheDocument();
@@ -183,8 +202,8 @@ describe("Bill — Statut de paiement", () => {
     getStudentBillsS.mockResolvedValue([mockBillPaid]);
     renderBill();
 
-    await waitFor(() => screen.getByText("Été 2025"));
-    fireEvent.click(screen.getByText("Été 2025"));
+    await waitFor(() => screen.getByText("Automne 2025"));
+    fireEvent.click(screen.getByText("Automne 2025"));
 
     await waitFor(() => {
       expect(screen.queryByText("Payer cette facture")).not.toBeInTheDocument();
@@ -193,6 +212,17 @@ describe("Bill — Statut de paiement", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+describe("Bill — retour du paiement", () => {
+  it("affiche le message de succès transmis par la page de paiement", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/bill/courses", state: { paymentMessage: "Paiement enregistré." } }]}>
+        <Bill user={mockUser} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Paiement enregistré.");
+  });
+});
+
 describe("Bill — Chargement refusé", () => {
   it("affiche le message du back au lieu d'une liste vide", async () => {
     getStudentBillsS.mockResolvedValue({ success: false, status: 404, message: "Étudiant introuvable." });

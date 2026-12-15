@@ -25,6 +25,14 @@ const mockBackend = async (page) => {
     const req = route.request();
     const url = req.url();
 
+    // Le bandeau de réveil du serveur appelle /health au chargement : sans réponse, il apparaîtrait après 3 s et décalerait la page
+    if (/\/health$/.test(url)) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true, message: "L'API et la base répondent." }),
+      });
+    }
     // Pas de session au chargement de l'app
     if (url.includes("/Auth/reconnect")) {
       return route.fulfill({ status: 401, contentType: "application/json", body: "{}" });

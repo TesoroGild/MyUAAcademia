@@ -88,7 +88,7 @@ Détails (en anglais) : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 |---|---|---|
 | Push sur `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → tests unitaires et composants (Vitest) |
 | Push sur `feature/**`, `fix/**` | `ci-backend.yml` | Vérification du format → build → tests unitaires (.NET) |
-| PR vers `develop` / `main` | `integration-e2e.yml` | Tests de contrôleurs (.NET) → tests E2E (Playwright) |
+| PR vers `develop` / `main` | `integration-e2e.yml` | Quatre jobs en parallèle : tests de contrôleurs (.NET, dépôts simulés), tests de base de données (.NET, vrai PostgreSQL), tests E2E avec API simulée (Playwright), tests E2E full-stack (Playwright) |
 | Push sur `main` | `deploy-actions.yml` | Déploiement sur AWS et sur Vercel/Render |
 
 | Service | Cible | Méthode |
@@ -98,7 +98,8 @@ Détails (en anglais) : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Backend | AWS | Image Docker → ECR → `Dockerrun.aws.json` sur S3 → nouvelle version Elastic Beanstalk |
 | Backend | Render | Deploy hook (build Docker côté Render) |
 
-- Tests par niveau : unitaires à chaque push, E2E sur PR, déploiement uniquement depuis `main`.
+- Tests par niveau : unitaires à chaque push, base de données et E2E sur PR, déploiement uniquement depuis `main`.
+- Sur `main`, le déploiement ne démarre que si les quatre jobs de test de `integration-e2e.yml` sont verts.
 - Merge bloqué si les checks échouent.
 - Images Docker taguées avec le SHA du commit.
 - Secrets dans GitHub Secrets et AWS Secrets Manager, jamais dans le dépôt.
@@ -115,15 +116,18 @@ Couverture ciblée sur les règles métier critiques, sur les trois niveaux de l
 |---|---|---|
 | Unitaire | Vitest : sessions et phases d'inscription, planning et chevauchement des créneaux, hook de recherche, tri et pagination, téléphone, date de naissance, mot de passe, frais, gestion des erreurs des services, synchronisation de session entre onglets | xUnit, Moq, FluentAssertions : calendrier des sessions, machine à états et règles des candidatures, règles d'emploi (contrats, délai de grâce), politique de mot de passe, bulletin, codes et courriels, JWT |
 | Composant / API | Vitest + Testing Library : admission, connexion, candidatures, inscription aux cours, profils, listes d'étudiants et d'employés, attribution des contrats, planning, routes protégées | `WebApplicationFactory` : contrôleurs (auth, utilisateurs, employés, contrats, programmes, cours, candidatures), policies `ActiveStudent` et `NotDemo`, portée des comptes démo, vérification du propriétaire des données, accès sécurisé aux fichiers |
-| E2E | Playwright, côté front : parcours d'admission (avec et sans programme), connexion, démo, déconnexion (API simulée avec `page.route()`) | — |
+| Base de données (vrai PostgreSQL) | — | xUnit + Testcontainers sur un PostgreSQL 18 créé vide : migrations EF et seed, valeurs d'enum stockées lisibles, contraintes d'unicité, repositories, tests de fumée de l'API avec une vraie connexion démo. Aucun mock |
+| E2E, API simulée | Playwright, côté front : parcours d'admission (avec et sans programme), connexion, démo, déconnexion (API simulée avec `page.route()`) | — |
+| E2E, pile complète | Playwright sur le vrai front, la vraie API et un vrai PostgreSQL créé vide en CI : connexion démo par rôle, admission, candidature → décision du personnel → réponse de l'étudiant, inscription à un cours et facture générée, paiement d'une facture, refus `403 DEMO_ACCOUNT`. Aucun `page.route()`, vrai cookie `SESSION_ID` | — |
 
-> Les tests E2E actuels exécutent le front dans un vrai navigateur avec une API simulée : rapides et stables, ils tournent sur chaque PR. Des E2E sur la pile complète (front, back et PostgreSQL lancés en CI) sont prévus dans la roadmap.
+> Les E2E à API simulée sont rapides et ne vérifient que les écrans. Les tests de base de données et de pile complète vérifient ce que les mocks ne peuvent pas voir : les migrations s'appliquent sur une base vide, les valeurs stockées se relisent, et le front, l'API et la base fonctionnent ensemble. Ils tournent sur chaque PR, en parallèle, et un échec bloque le déploiement. Détails de la suite full-stack : [frontend/app/e2e-fullstack/README.md](frontend/app/e2e-fullstack/README.md).
 
 ```bash
 npm run test:run   # front, Vitest
-npm run test:e2e   # front, Playwright
-dotnet test        # back
-./runtests.sh      # lint, tests et builds, comme en CI
+npm run test:e2e             # front, Playwright (API simulée)
+npm run test:e2e:fullstack   # front, Playwright sur la vraie API et PostgreSQL (mise en place : e2e-fullstack/README.md)
+dotnet test                  # back (les tests sur vrai PostgreSQL de tests/Databases demandent Docker)
+./runtests.sh                # lint, tests et builds ; la suite E2E full-stack ne tourne qu'en CI
 ```
 
 ## ✨ Fonctionnalités
@@ -261,7 +265,7 @@ Variables d'environnement (en anglais) : [docs/CONFIGURATION.md](docs/CONFIGURAT
 **DevOps et cloud**
 - [ ] Kubernetes (cluster local, EKS en option)
 - [ ] Observabilité : logs centralisés et alertes (CloudWatch), métriques et tableaux de bord (Prometheus, Grafana)
-- [ ] Tests d'intégration sur une vraie base PostgreSQL
+- [x] Tests d'intégration sur une vraie base PostgreSQL (tests back et E2E full-stack, en CI)
 - [ ] Domaine personnalisé et certificat HTTPS (Route 53, ACM)
 
 **Application**

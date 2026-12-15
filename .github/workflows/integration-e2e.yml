@@ -6,13 +6,21 @@ on:
   push:
     branches: [main, develop]
 
+# Three test levels, one job each, run in parallel (see the README):
+#   integration-tests : back-end integration tests, repositories replaced by mocks
+#   database-tests    : back-end tests on a real PostgreSQL 18 started by Testcontainers (no mocks)
+#   e2e-mocked        : Playwright, every /api call intercepted (fast UI checks, no API, no database)
+#   e2e-fullstack     : Playwright on the real front, the real API and a real PostgreSQL 18
+#                       (empty database, filled only by EF migrations and the seed)
+# The deployment only starts once every job is green.
 jobs:
   # ----------------------------------------------------
-  # JOB 1 : BACKEND & STAGING INTEGRATION TESTS FOR PLAYWRIGHT (TEMPORARY)
+  # JOB 1 : BACK-END INTEGRATION TESTS (MOCKED REPOSITORIES)
   # ----------------------------------------------------
-  e2e-testing:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  integration-tests:
+    name: Back integration tests (mocked repositories)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
       FRONTEND_URL: http://localhost:5173
       Key: ${{ secrets.KEY }}
@@ -20,10 +28,120 @@ jobs:
       Audience: ${{ secrets.AUDIENCE }}
       ResetKey: ${{ secrets.RESETKEY }}
       ResetIssuer: ${{ secrets.RESETISSUER }}
-      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=myuaacademia_test;Username=postgres;Password=postgres"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v5.2.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run Backend Integration Tests
+        run: dotnet test ./tests/Integrations/ --configuration Release --logger "console;verbosity=detailed"
+        working-directory: ./backend/
+        env:
+          DOTNET_hostBuilder__reloadConfigOnChange: "false"
+
+  # ----------------------------------------------------
+  # JOB 2 : BACK-END TESTS ON A REAL POSTGRESQL (backend/tests/Databases)
+  # The test project starts its own PostgreSQL 18 container (Testcontainers): it only needs Docker,
+  # which ubuntu-24.04 provides. No `services:` block, no secret.
+  # Migrations and seed come from the application itself; nothing is mocked.
+  # ----------------------------------------------------
+  database-tests:
+    name: Back database tests (real PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v5.2.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Run database tests (Testcontainers, PostgreSQL 18)
+        run: dotnet test ./tests/Databases/ --configuration Release --logger "console;verbosity=detailed"
+        working-directory: ./backend/
+
+  # ----------------------------------------------------
+  # JOB 3 : PLAYWRIGHT WITH MOCKED NETWORK (frontend/app/e2e)
+  # Every /api call is intercepted: no API and no database are started here.
+  # ----------------------------------------------------
+  e2e-mocked:
+    name: Playwright E2E (mocked API)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
       VITE_PORT: 5173
       VITE_API_URL: http://localhost:8080/api
 
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: './frontend/app/package-lock.json'
+
+      - name: Install Frontend dependencies
+        run: npm ci
+        working-directory: ./frontend/app/
+
+      - name: Fix Ubuntu Mirror
+        run: |
+          sudo sed -i 's/azure\.//g' /etc/apt/sources.list* /etc/apt/sources.list.d/* || true
+          sudo apt-get update
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        working-directory: ./frontend/app/
+
+      - name: Start Frontend Service
+        run: npm run dev > vite.log 2>&1 &
+        working-directory: ./frontend/app/
+
+      # Only the front end is started: the API is never called by the mocked suite
+      - name: Wait for the frontend
+        run: npx wait-on http-get://localhost:5173 --timeout 60000
+        working-directory: ./frontend/app/
+
+      - name: Output Frontend Logs on Failure
+        if: failure()
+        run: |
+          echo "=== FRONTEND LOGS (VITE) ==="
+          cat ./frontend/app/vite.log || true
+
+      - name: Run Playwright E2E tests (mocked)
+        run: npm run test:e2e
+        working-directory: ./frontend/app/
+        env:
+          CI: true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Playwright E2E Report (mocked)
+          path: frontend/app/playwright-report/
+          retention-days: 5
+
+  # ----------------------------------------------------
+  # JOB 4 : PLAYWRIGHT ON THE REAL STACK (frontend/app/e2e-fullstack)
+  # Real PostgreSQL 18 created empty; the API applies the EF migrations and the seed at startup
+  # (Database__MigrateOnStartup=true) BEFORE it listens, so a successful wait-on on the API means the
+  # database is ready. No page.route here: the guard step fails if one appears.
+  # ----------------------------------------------------
+  e2e-fullstack:
+    name: Playwright E2E (real API, real PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18
@@ -37,7 +155,10 @@ jobs:
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 3
+          --health-retries 5
+    env:
+      VITE_PORT: 5173
+      VITE_API_URL: http://localhost:8080/api
 
     steps:
       - name: Checkout code
@@ -55,21 +176,15 @@ jobs:
           cache: 'npm'
           cache-dependency-path: './frontend/app/package-lock.json'
 
-      # 1. Integrationt tests (.NET + BDD)
-      - name: Run Backend Integration Tests
-        run: dotnet test ./tests/Integrations/ --configuration Release --logger "console;verbosity=detailed"
-        working-directory: ./backend/
-        env:
-          DOTNET_hostBuilder__reloadConfigOnChange: "false"
-
-      # 2. Preparing for the Pop-Up Staging (Playwright)
-      - name: Build Backend for Local Run
-        run: dotnet build --configuration Release
-        working-directory: ./backend/
-
-      - name: Install Frontend dependencies
-        run: npm ci
+      - name: Check that the fullstack suite does not mock the network
+        run: |
+          npm ci
+          npm run check:fullstack-mocks
         working-directory: ./frontend/app/
+
+      - name: Build the API
+        run: dotnet build ./src/ --configuration Release
+        working-directory: ./backend/
 
       - name: Fix Ubuntu Mirror
         run: |
@@ -80,55 +195,66 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: ./frontend/app/
 
-      # 3. Start as background task (&)
-      - name: Start Backend Service
-        run: dotnet run --project ./src/ --configuration Release --no-build --no-launch-profile &
+      # Empty database + migrations + seed, then the API listens on 8080.
+      # The key below is a throwaway value for this ephemeral CI database, not a secret.
+      - name: Start the real API (migrations and seed at startup)
+        run: dotnet run --project ./src/ --configuration Release --no-build --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
         working-directory: ./backend/
-        env :
+        env:
           ASPNETCORE_ENVIRONMENT: Testing
+          Database__MigrateOnStartup: 'true'
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/myuaacademia_test?sslmode=disable
+          Demo__Enabled: 'true'
+          # Real (non-demo) admin E2E-ADM-001, created only in Testing; the password is a GitHub secret
+          Seed__E2EAccounts: 'true'
+          Seed__E2EAdminPassword: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          Key: ci-fullstack-throwaway-signing-key-0123456789
+          Issuer: myuaacademia-ci
+          FRONTEND_URL: http://localhost:5173
 
       - name: Start Frontend Service
         run: npm run dev > vite.log 2>&1 &
         working-directory: ./frontend/app/
 
-      # 4. Wait for a response from the servers
-      - name: Wait for local ports
-        run: npx wait-on http-get://localhost:5173 http-get://localhost:8080 --timeout 60000
+      # The API only answers once migrations and seed are done
+      - name: Wait for the API and the frontend
+        run: npx wait-on http-get://localhost:8080 http-get://localhost:5173 --timeout 120000
+        working-directory: ./frontend/app/
 
-      # logs
-      - name: Output Backend Logs on Failure
-        if: failure()
-        run: |
-          echo "=== AFFICHAGE DES LOGS DE L'API NET ==="
-          ps aux | grep dotnet
-          echo "=== LOGS DU FRONT (VITE) ==="
-          cat ./frontend/app/vite.log || true
-
-
-      # 5. End To End Test
-      - name: Run Playwright E2E tests
-        run: npm run test:e2e
+      - name: Run Playwright fullstack tests
+        run: npm run test:e2e:fullstack
         working-directory: ./frontend/app/
         env:
           CI: true
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
 
-      # Auto save of repports and bugs (Playwright)
+      # Always printed: proves the migrations were applied and the API received the test requests
+      - name: Output API logs
+        if: always()
+        run: |
+          echo "=== API LOGS (migrations, seed, requests) ==="
+          cat "$RUNNER_TEMP/api.log" || true
+          echo "=== MIGRATIONS APPLIED ==="
+          grep -i -E 'migration' "$RUNNER_TEMP/api.log" || echo "no migration line found in the API log"
+          echo "=== FRONTEND LOGS (VITE) ==="
+          cat ./frontend/app/vite.log || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Playwright E2E Report
-          path: '**/playwright-report/'
+          name: Playwright E2E Report (fullstack)
+          path: frontend/app/playwright-report-fullstack/
           retention-days: 5
 
   # ----------------------------------------------------
-  # JOB 2 : CALLING DEPLOYMENT WORKFLOW
+  # JOB 5 : CALLING DEPLOYMENT WORKFLOW
   # ----------------------------------------------------
   call-deployment-worker:
-    needs: e2e-testing
+    needs: [integration-tests, database-tests, e2e-mocked, e2e-fullstack]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
+
     # On pointe vers le fichier numéro 1
     uses: ./.github/workflows/deploy-actions.yml
-    
+
     # On transmet de manière sécurisée nos variables d'environnement secrètes
     secrets: inherit

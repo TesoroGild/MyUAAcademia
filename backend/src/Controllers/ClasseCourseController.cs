@@ -40,6 +40,12 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Policy = "NotDemo")]
         public IActionResult ScheduleACourse(ClasseCourseDto classeCourseToCreate)
         {
+            // Sans professeur : null (une chaîne vide violerait la clé étrangère vers les employés)
+            if (string.IsNullOrWhiteSpace(classeCourseToCreate.TaughtBy))
+                classeCourseToCreate.TaughtBy = null;
+            else if (!_employeeInterface.EmployeeExists(classeCourseToCreate.TaughtBy))
+                return this.NotFoundError("Professeur introuvable.");
+
             var classeCourseToCreateMap = _mapper.Map<ClassesCourses>(classeCourseToCreate);
             // Une panne de base remonte au gestionnaire global (500)
             var newSchedule = _classeCourseInterface.ScheduleACourse(classeCourseToCreateMap);
@@ -142,6 +148,9 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public async Task<IActionResult> GetProfessorCoursesAsync(string profCode)
         {
+            if (User.IsProfessorAccessingOther(profCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres séances.");
+
             var professorCourses = await _classeCourseInterface.GetProfessorCourses(profCode);
 
             return Ok(professorCourses);

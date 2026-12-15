@@ -88,7 +88,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 |---|---|---|
 | Push to `feature/**`, `fix/**` | `ci-frontend.yml` | Lint (ESLint) → unit and component tests (Vitest) |
 | Push to `feature/**`, `fix/**` | `ci-backend.yml` | Format check → build → unit tests (.NET) |
-| PR to `develop` / `main` | `integration-e2e.yml` | Controller tests (.NET) → E2E tests (Playwright) |
+| PR to `develop` / `main` | `integration-e2e.yml` | Four parallel jobs: controller tests (.NET, mocked repositories), database tests (.NET, real PostgreSQL), E2E tests with a mocked API (Playwright), full-stack E2E tests (Playwright) |
 | Push to `main` | `deploy-actions.yml` | Deploy to AWS and to Vercel/Render |
 
 | Service | Target | Method |
@@ -98,7 +98,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Backend | AWS | Docker image → ECR → `Dockerrun.aws.json` on S3 → new Elastic Beanstalk version |
 | Backend | Render | Deploy hook (Docker build on Render) |
 
-- Tests by level: unit tests on every push, E2E on PRs, deployment only from `main`.
+- Tests by level: unit tests on every push, database and E2E tests on PRs, deployment only from `main`.
+- On `main`, the deployment starts only when the four test jobs of `integration-e2e.yml` are green.
 - Merging is blocked when checks fail.
 - Docker images are tagged with the commit SHA.
 - Secrets live in GitHub Secrets and AWS Secrets Manager, never in the repository.
@@ -115,15 +116,18 @@ Coverage focuses on critical business rules, across the three levels of the test
 |---|---|---|
 | Unit | Vitest: sessions and registration phases, planning and time-slot overlaps, search/sort/pagination hook, phone numbers, birth dates, passwords, fees, service error handling, cross-tab session sync | xUnit, Moq, FluentAssertions: session calendar, application state machine and rules, employment rules (contracts, grace period), password policy, report cards, codes and emails, JWT |
 | Component / API | Vitest + Testing Library: admission, login, applications, course registration, profiles, student and employee lists, contract assignment, planning, protected routes | `WebApplicationFactory`: controllers (auth, users, employees, contracts, programs, courses, applications), `ActiveStudent` and `NotDemo` policies, demo-account scope, data-owner checks, secure file access |
-| E2E | Playwright, front side: admission (with and without a program), login, demo, logout (API mocked with `page.route()`) | — |
+| Database (real PostgreSQL) | — | xUnit + Testcontainers on a PostgreSQL 18 created empty: EF migrations and seed, readable stored enum values, unique constraints, repositories, API smoke tests with a real demo login. No mocks |
+| E2E, mocked API | Playwright, front side: admission (with and without a program), login, demo, logout (API mocked with `page.route()`) | — |
+| E2E, full stack | Playwright on the real front, the real API and a real PostgreSQL started empty in CI: demo login per role, admission, application → staff decision → student response, course registration and generated bill, bill payment, `403 DEMO_ACCOUNT` refusal. No `page.route()`, real `SESSION_ID` cookie | — |
 
-> The current E2E tests run the front end in a real browser against a mocked API: fast and stable, they run on every PR. Full-stack E2E tests (front, back and PostgreSQL started in CI) are on the roadmap.
+> The mocked E2E tests are fast and check the screens alone. The database and full-stack tests check what mocks cannot: that the migrations apply to an empty database, that the stored values can be read back, and that the front, the API and the database work together. They run on every PR, in parallel, and a failure blocks the deployment. Details of the full-stack suite: [frontend/app/e2e-fullstack/README.md](frontend/app/e2e-fullstack/README.md).
 
 ```bash
 npm run test:run   # front, Vitest
-npm run test:e2e   # front, Playwright
-dotnet test        # back
-./runtests.sh      # lint, tests and builds, as in CI
+npm run test:e2e             # front, Playwright (API mocked)
+npm run test:e2e:fullstack   # front, Playwright on the real API and PostgreSQL (setup: e2e-fullstack/README.md)
+dotnet test                  # back (the real-PostgreSQL tests in tests/Databases need Docker)
+./runtests.sh                # lint, tests and builds; the full-stack E2E suite runs in CI only
 ```
 
 ## ✨ Features
@@ -261,7 +265,7 @@ Environment variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md)
 **DevOps and cloud**
 - [ ] Kubernetes (local cluster, EKS as an option)
 - [ ] Observability: centralised logs and alerts (CloudWatch), metrics and dashboards (Prometheus, Grafana)
-- [ ] Integration tests on a real PostgreSQL database
+- [x] Integration tests on a real PostgreSQL database (back-end tests and full-stack E2E tests, in CI)
 - [ ] Custom domain and HTTPS certificate (Route 53, ACM)
 
 **Application**

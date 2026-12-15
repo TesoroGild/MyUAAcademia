@@ -25,7 +25,8 @@ namespace MyUAAcademiaB.Services
 
         public const int MaxCoursesPerSession = 5;
 
-        private const double GeneralExpenses = 245, SportsAdministrationFees = 120,
+        // Frais fixes d'une facture de session (repris par les factures de la démo)
+        public const double GeneralExpenses = 245, SportsAdministrationFees = 120,
             DentalInsurance = 120, InsuranceFees = 250, RefundsAndAdjustments = 120;
 
         private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-CA");

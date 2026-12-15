@@ -30,6 +30,10 @@ test.describe("Auth — Login étudiant", () => {
       console.log("[mock par défaut]", route.request().method(), route.request().url());
       return json(route, 200, []);
     });
+    // Le bandeau de réveil du serveur appelle /health au chargement : sans réponse, il apparaîtrait après 3 s et décalerait la page
+    await page.route("**/health", (route) =>
+      json(route, 200, { success: true, message: "L'API et la base répondent." }),
+    );
     // Pas de session au chargement de la page de connexion
     await page.route("**/Auth/reconnect", (route) => json(route, 401, {}));
     await page.goto("/login/user");
