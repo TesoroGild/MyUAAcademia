@@ -105,21 +105,25 @@ namespace databases
 
             foreach (var student in new[] { Student1, Student2 })
             {
-                // Mes cours : la session terminée et la session en cours
+                // Mes cours : la session terminée, la session en cours, et deux cours de la session à venir
                 var courses = await db.UserCourses.Where(uc => uc.PermanentCode == student)
                     .Select(uc => uc.ClassesCourses.SessionCourse + " " + uc.ClassesCourses.YearCourse).ToListAsync();
-                courses.Should().HaveCount(5);
+                courses.Should().HaveCount(7);
                 courses.Count(s => s == "Été 2026").Should().Be(2);
                 courses.Count(s => s == "Automne 2026").Should().Be(3);
+                courses.Count(s => s == "Hiver 2027").Should().Be(2);
 
                 // Mes notes : celles de la session terminée ; les autres attendent le professeur
                 var bulletins = await db.Bulletins.Where(b => b.PermanentCode == student).ToListAsync();
                 bulletins.Count(b => b.Grade != null && b.Mention != null).Should().Be(2);
-                bulletins.Count(b => b.Grade == null).Should().Be(3);
+                bulletins.Count(b => b.Grade == null).Should().Be(5);
 
-                // Mes factures : la session terminée est payée
+                // Mes factures : la session terminée est payée ; celle de la session à venir ne l'est pas
                 var bills = await db.Bills.Where(b => b.PermanentCode == student).ToListAsync();
-                bills.Should().HaveCount(2);
+                bills.Should().HaveCount(3);
+                var upcoming = bills.Single(b => b.SessionStudy == "Hiver" && b.YearStudy == "2027");
+                upcoming.AmountPaid.Should().BeNull();
+                upcoming.Amount.Should().Be(400 + 400);
                 var previous = bills.Single(b => b.SessionStudy == "Été");
                 previous.AmountPaid.Should().Be(Total(previous));
                 previous.Amount.Should().Be(350 + 325);
@@ -139,11 +143,12 @@ namespace databases
                 .Select(cc => cc.UserCourse!.Count).ToListAsync();
             taught.Should().HaveCount(2).And.OnlyContain(n => n == 2);
 
-            // Hiver 2027 : des cours où s'inscrire, dont un sans professeur, et personne d'inscrit
+            // Hiver 2027 : quatre cours, dont un sans professeur ; deux restent libres pour essayer l'inscription
             var next = await db.ClassesCourses.Where(cc => cc.SessionCourse == "Hiver" && cc.YearCourse == "2027").ToListAsync();
             next.Should().HaveCount(4);
             next.Should().ContainSingle(cc => cc.TaughtBy == null);
-            (await db.UserCourses.CountAsync(uc => uc.ClassesCourses.SessionCourse == "Hiver")).Should().Be(0);
+            (await db.UserCourses.CountAsync(uc => uc.PermanentCode == Student1
+                && (uc.ClassesCourses.CourseSigle == "DEMO3003" || uc.ClassesCourses.CourseSigle == "DEMO3004"))).Should().Be(0);
 
             // Les dossiers d'admission démo ont leurs pièces, sur le disque et en base
             foreach (var code in new[] { "DEMO-APP-001", "DEMO-APP-002" })
@@ -172,7 +177,7 @@ namespace databases
                 student.StreetAddress = "42 rue du Visiteur";
                 student.PhoneNumber = "+15145550000";
 
-                var winter = await db.ClassesCourses.FirstAsync(cc => cc.SessionCourse == "Hiver" && cc.YearCourse == "2027");
+                var winter = await db.ClassesCourses.SingleAsync(cc => cc.CourseSigle == "DEMO3004");
                 db.UserCourses.Add(new UserCourse { PermanentCode = Student1, CCourseId = winter.Id, EnrolledAt = DateTime.UtcNow });
 
                 var due = await db.Bills.SingleAsync(b => b.PermanentCode == Student1 && b.SessionStudy == "Automne");
@@ -381,8 +386,8 @@ namespace databases
                 report.Sessions.Previous.End.Should().BeBefore(report.Sessions.Current.Start);
 
                 await using var db = PostgresFixture.NewContext(connectionString);
-                (await db.UserCourses.CountAsync(uc => uc.PermanentCode == Student1)).Should().Be(5, because: now.ToString("O"));
-                (await db.Bills.CountAsync(b => b.PermanentCode == Student1)).Should().Be(2);
+                (await db.UserCourses.CountAsync(uc => uc.PermanentCode == Student1)).Should().Be(7, because: now.ToString("O"));
+                (await db.Bills.CountAsync(b => b.PermanentCode == Student1)).Should().Be(3);
             }
         }
     }

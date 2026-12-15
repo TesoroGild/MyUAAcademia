@@ -126,7 +126,7 @@ namespace MyUAAcademiaB.Demo
             var current = Schedule(CurrentSlots, plan.Current);
             var next = Schedule(NextSlots, plan.Next);
 
-            EnrollStudents(plan, previous, current);
+            EnrollStudents(plan, previous, current, next);
             ResetApplicantFiles();
 
             db.SaveChanges();
@@ -280,8 +280,12 @@ namespace MyUAAcademiaB.Demo
         }
 
         // Session précédente : notes et facture payée. Session en cours : notes à saisir par le professeur,
-        // facture à payer (le premier étudiant n'a rien payé, le second la moitié). Session suivante : libre.
-        private void EnrollStudents(DemoSessions plan, List<ClassesCourses> previous, List<ClassesCourses> current)
+        // facture à payer (le premier étudiant n'a rien payé, le second la moitié). Session suivante : inscrit à
+        // deux cours (facture impayée), les autres restent libres pour essayer l'inscription.
+        private const int NextSessionCourses = 2;
+
+        private void EnrollStudents(DemoSessions plan, List<ClassesCourses> previous, List<ClassesCourses> current,
+            List<ClassesCourses> next)
         {
             var today = calendar.Today();
             var prices = CatalogueCourses.ToDictionary(c => c.Sigle, c => c.Price);
@@ -293,7 +297,7 @@ namespace MyUAAcademiaB.Demo
 
                 for (var j = 0; j < previous.Count; j++)
                 {
-                    Enroll(code, previous[j], plan.Previous);
+                    Enroll(code, previous[j], Noon(plan.Previous.OpensAt.AddDays(3)));
                     var grade = PreviousGrades[i % PreviousGrades.Length][j];
                     db.Bulletins.Add(new Bulletins
                     {
@@ -306,7 +310,14 @@ namespace MyUAAcademiaB.Demo
 
                 foreach (var seance in current)
                 {
-                    Enroll(code, seance, plan.Current);
+                    Enroll(code, seance, Noon(plan.Current.OpensAt.AddDays(3)));
+                    db.Bulletins.Add(new Bulletins { PermanentCode = code, Sigle = seance.CourseSigle });
+                }
+
+                var upcoming = next.Take(NextSessionCourses).ToList();
+                foreach (var seance in upcoming)
+                {
+                    Enroll(code, seance, Noon(today));
                     db.Bulletins.Add(new Bulletins { PermanentCode = code, Sigle = seance.CourseSigle });
                 }
 
@@ -322,15 +333,21 @@ namespace MyUAAcademiaB.Demo
                     due.AmountPaid = Math.Round(Total(due) / 2);
                     due.DateOfPaiement = dueIssue.AddDays(10);
                 }
+
+                if (upcoming.Count > 0)
+                {
+                    var deadline = plan.Next.Start > today.AddDays(30) ? plan.Next.Start : today.AddDays(30);
+                    Bill(code, plan.Next, upcoming.Sum(cc => prices[cc.CourseSigle]), Noon(today), Noon(deadline));
+                }
             }
         }
 
-        private void Enroll(string code, ClassesCourses seance, SessionCalendarInfo session) =>
+        private void Enroll(string code, ClassesCourses seance, DateTime enrolledAt) =>
             db.UserCourses.Add(new UserCourse
             {
                 PermanentCode = code,
                 CCourseId = seance.Id,
-                EnrolledAt = Noon(session.OpensAt.AddDays(3)),
+                EnrolledAt = enrolledAt,
                 IsLateRegistration = false
             });
 
