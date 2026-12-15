@@ -50,6 +50,14 @@ describe("Paiement — démo sans données de carte", () => {
     expect(screen.getByRole("button", { name: "Payer (démo)" })).toBeEnabled();
   });
 
+  it("affiche le détail de la facture et le solde dû (total − déjà payé)", () => {
+    renderPage();
+    expect(screen.getByText("Facture Hiver 2027")).toBeInTheDocument();
+    expect(screen.getByText("Solde dû").nextSibling).toHaveTextContent("700.00 $");
+    expect(screen.getByText("Déjà payé").nextSibling).toHaveTextContent("− 100.00 $");
+    expect(screen.getByText(/À payer avant le 20 janvier 2027/)).toBeInTheDocument();
+  });
+
   it("facture déjà réglée : le bouton est désactivé", () => {
     renderPage({ ...BILL, amountPaid: 800 });
     expect(screen.getByRole("button", { name: "Facture réglée" })).toBeDisabled();
