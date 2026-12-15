@@ -148,6 +148,9 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public async Task<IActionResult> GetProfessorCoursesAsync(string profCode)
         {
+            if (User.IsProfessorAccessingOther(profCode))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que vos propres séances.");
+
             var professorCourses = await _classeCourseInterface.GetProfessorCourses(profCode);
 
             return Ok(professorCourses);

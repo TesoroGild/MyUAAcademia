@@ -231,12 +231,13 @@ namespace MyUAAcademiaB.Controllers
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Professor)}")]
         public IActionResult GetStudentInClasseCourse(int classeCourseId)
         {
-            var courseExist = _classeCourseInterface.IsClasseExist(classeCourseId + "");
-
-            if (!courseExist)
-            {
+            var classeCourse = _classeCourseInterface.GetClassesCourses([classeCourseId]).FirstOrDefault();
+            if (classeCourse == null)
                 return this.NotFoundError("Séance introuvable.");
-            }
+
+            // Un professeur ne voit que les étudiants de ses propres séances
+            if (User.IsProfessorAccessingOther(classeCourse.TaughtBy))
+                return this.Forbidden(ForbiddenCodes.NotOwner, "Vous ne pouvez consulter que les étudiants de vos séances.");
 
             List<int> classeCourseIds = new List<int>();
             classeCourseIds.Add(classeCourseId);

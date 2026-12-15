@@ -16,15 +16,19 @@ namespace integrations.Controllers
         private readonly HttpClient _client;
         private readonly Mock<IUserInterface> _users = new();
         private readonly Mock<IBulletinInterface> _bulletins = new();
+        private readonly Mock<IUserCourseInterface> _enrollments = new();
 
         public BulletinControllerTests(CustomWebApplicationFactory factory)
         {
             _users.Setup(x => x.StudentExists(It.Is<string>(c => c.StartsWith("STU-")))).Returns(true);
             _bulletins.Setup(x => x.CourseExists(It.IsAny<string>(), "INF1000")).Returns(true);
+            // PRO-1 enseigne les séances de ces étudiants : seules les autres règles sont testées ici
+            _enrollments.Setup(x => x.IsTaughtBy(It.IsAny<string>(), It.IsAny<string>(), "PRO-1")).Returns(true);
             _client = factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
             {
                 s.AddScoped<IUserInterface>(_ => _users.Object);
                 s.AddScoped<IBulletinInterface>(_ => _bulletins.Object);
+                s.AddScoped<IUserCourseInterface>(_ => _enrollments.Object);
             })).CreateClient();
         }
 
