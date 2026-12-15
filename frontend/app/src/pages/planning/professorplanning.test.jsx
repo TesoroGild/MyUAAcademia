@@ -57,4 +57,10 @@ describe("Planning professeur", () => {
     expect(screen.queryByText("INF-AUT25")).not.toBeInTheDocument();
     expect(screen.queryByText("INF-HIV27")).not.toBeInTheDocument();
   });
+
+  it("cours impossibles à charger : le message du back au lieu d'un planning vide", async () => {
+    getProfCourseS.mockResolvedValue({ success: false, status: 403, message: "Accès refusé." });
+    render(<ProfessorAcademicPlanning user={{ code: "P1", userRole: "Professor" }} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Accès refusé.");
+  });
 });

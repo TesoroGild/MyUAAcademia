@@ -48,7 +48,7 @@ const ProfessorCourses = ({ user }) => {
     const loadCourses = async () => {
       setIsLoading(true);
       const res = await getProfCourseS(user.code);
-      if (res.success) setAllCourses(res.courses ?? []);
+      if (res.success) setAllCourses(res.courses);
       else setLoadError(res.message ?? "Impossible de charger vos cours.");
       setIsLoading(false);
     };

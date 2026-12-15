@@ -2,7 +2,9 @@
 
 // Séances du prof pour une session donnée ({ session, year } de sessions.util)
 export const coursesOfSession = (courses, { session, year }) =>
-  (courses ?? []).filter((c) => c.sessionCourse === session && String(c.yearCourse) === String(year));
+  (Array.isArray(courses) ? courses : []).filter(
+    (c) => c.sessionCourse === session && String(c.yearCourse) === String(year),
+  );
 
 // Une note est « saisie » quand la mention est remplie, comme dans la saisie des notes (« x % saisi »)
 export const isGraded = (student) => Boolean(student?.mention?.trim());

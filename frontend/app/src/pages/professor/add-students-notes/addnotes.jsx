@@ -83,7 +83,7 @@ const AddStudentsNotes = ({ user }) => {
       setIsLoading(true);
       // getProfCourseS : { success, courses } ou { success: false, message } (403 NOT_OWNER, panne…)
       const res = await getProfCourseS(user?.code);
-      if (res.success) setAllCourses((res.courses ?? []).filter((c) => c.taughtBy === user?.code));
+      if (res.success) setAllCourses(res.courses.filter((c) => c.taughtBy === user?.code));
       else setAlert({ type: "error", message: res.message ?? "Impossible de charger vos cours." });
       setIsLoading(false);
     };

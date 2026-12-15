@@ -15,6 +15,7 @@ describe("coursesOfSession", () => {
 
   it("liste absente : aucune séance", () => {
     expect(coursesOfSession(undefined, { session: "Hiver", year: 2027 })).toEqual([]);
+    expect(coursesOfSession({ message: "ok" }, { session: "Hiver", year: 2027 })).toEqual([]);
   });
 });
 
