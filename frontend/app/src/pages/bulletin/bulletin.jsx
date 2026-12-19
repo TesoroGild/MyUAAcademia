@@ -6,45 +6,36 @@ import { HiChevronDown, HiAcademicCap, HiInformationCircle, HiX } from "react-ic
 import { getStudentBulletinS } from "../../services/bulletin.service";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
+import { MENTIONS, isFailure, isPassing, mentionGroup, mentionLabel } from "../../utils/mention.util";
 
 // ── Table des mentions ────────────────────────────────────────────────────────
-const MENTIONS = [
-  { result: "A+, A, A-, tA", label: "Excellent" },
-  { result: "B+, B, B-, tB", label: "Très bien" },
-  { result: "C+, C, C-, tC", label: "Bien" },
-  { result: "D+, D", label: "Passable" },
-  { result: "E", label: "Échec" },
-  { result: "EXE", label: "Exemption" },
-  { result: "H", label: "Hors programme" },
-  { result: "I", label: "Incomplet" },
-  { result: "K", label: "Exemption (reconnaissance des acquis)" },
-  { result: "L", label: "Échoué, repris et réussi" },
-  { result: "R", label: "Résultat reporté" },
-  { result: "S", label: "Exigence satisfaite" },
-  { result: "*", label: "Résultat non disponible" },
-  { result: "**", label: "Activité sans crédit universitaire" },
-  { result: "#", label: "Délai autorisé pour la remise du résultat" },
+// Les mentions que le back connaît (énumération Mention) ; E = échec
+const LEGEND = [
+  { result: "A+, A, A-", label: "Excellent" },
+  { result: "B+, B, B-", label: "Très bien" },
+  { result: "C+, C, C-", label: "Bien" },
+  { result: "D+, D, D-", label: "Passable" },
+  { result: "E", label: "Échec : aucun crédit" },
 ];
 
-const GPA_TABLE = [
-  ["A+ = 4.3", "A = 4.0", "A− = 3.7"],
-  ["B+ = 3.3", "B = 3.0", "B− = 2.7"],
-  ["C+ = 2.3", "C = 2.0", "C− = 1.7"],
-  ["D+ = 1.3", "D = 1.0", ""],
-  ["S = Exigence satisfaite", "", ""],
-];
+// Valeur en points, 3 par ligne, tirée de la même table que l'affichage
+const GPA_TABLE = Array.from({ length: Math.ceil(MENTIONS.length / 3) }, (_, i) =>
+  MENTIONS.slice(i * 3, i * 3 + 3).map((m) => `${m.label} = ${m.points.toFixed(1)}`),
+);
 
 // ── Badge mention ─────────────────────────────────────────────────────────────
 const MentionBadge = ({ mention }) => {
   if (!mention) return <span className="text-slate-400 text-xs">—</span>;
-  const isFailure = mention === "E";
-  const isGood = ["A+", "A", "A-", "B+", "B", "B-"].includes(mention);
-  const cls = isFailure
+  const failed = isFailure(mention);
+  const isGood = ["A", "B"].includes(mentionGroup(mention));
+  const cls = failed
     ? "bg-red-50 text-red-700 border-red-100"
     : isGood
       ? "bg-green-50 text-green-700 border-green-100"
       : "bg-slate-100 text-slate-600 border-slate-200";
-  return <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${cls}`}>{mention}</span>;
+  return (
+    <span className={`text-xs font-semibold border px-2 py-0.5 rounded-full ${cls}`}>{mentionLabel(mention)}</span>
+  );
 };
 
 // ── Modal légende ─────────────────────────────────────────────────────────────
@@ -77,7 +68,7 @@ const LegendModal = ({ open, onClose }) => {
                 </tr>
               </thead>
               <tbody>
-                {MENTIONS.map((m, i) => (
+                {LEGEND.map((m, i) => (
                   <tr key={i} className={`border-b border-slate-50 ${i % 2 === 1 ? "bg-slate-50" : ""}`}>
                     <td className="py-2.5 px-3 font-mono text-xs font-semibold text-slate-800">{m.result}</td>
                     <td className="py-2.5 px-3 text-xs text-slate-600">{m.label}</td>
@@ -172,7 +163,7 @@ const Bulletin = ({ user }) => {
           : bulletins;
 
         const credits = filtered.reduce((acc, b) => {
-          if (b.mention && b.mention !== "E") return acc + (b.credits || 0);
+          if (isPassing(b.mention)) return acc + (b.credits || 0);
           return acc;
         }, 0);
 
