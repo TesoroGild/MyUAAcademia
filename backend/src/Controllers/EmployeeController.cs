@@ -44,7 +44,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         [Authorize(Policy = "NotDemo")]
-        public IActionResult CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
+        public async Task<IActionResult> CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
         {
             DateOnly parseBirthDay;
 
@@ -92,7 +92,11 @@ namespace MyUAAcademiaB.Controllers
             employeeMap.CreatedByCode = callerCode;
             employeeMap.CreatedAt = now;
             employeeMap.IsSuspended = false;
-            // Une panne de base remonte au gestionnaire global (500)
+
+            // Tout ou rien : l'employé et son contrat initial. Sinon un employé sans contrat resterait en base,
+            // sans accès, et la tentative suivante finirait en « L'employé existe déjà ».
+            // Une panne de base remonte au gestionnaire global (500) ; la transaction non validée est annulée.
+            await using var transaction = await _employeeInterface.BeginTransactionAsync();
             var employeeCreated = _employeeInterface.CreateEmployee(employeeMap);
 
             // Contrat initial : même logique que POST {code}/contracts
@@ -104,8 +108,9 @@ namespace MyUAAcademiaB.Controllers
                 RealSalary = employeeTocreate.RealSalary
             }, callerCode);
             if (assigned.Result.Outcome != ReviewOutcome.Ok)
-                return FromAssignment(assigned);
+                return FromAssignment(assigned);   // sans validation : l'employé n'est pas gardé
 
+            await transaction.CommitAsync();
             return Ok(employeeCreated.Code);
         }
 

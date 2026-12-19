@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using integrations.Helpers;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MyUAAcademiaB.Enums;
@@ -19,6 +20,7 @@ namespace integrations.Controllers
 
         private readonly HttpClient _client;
         private readonly Mock<IEmployeeInterface> _employees = new();
+        private readonly Mock<IDbContextTransaction> _transaction = new();
         private readonly Mock<IAuthService> _auth = new();
         private readonly Mock<IUserInterface> _users = new();
         private readonly Mock<IContractInterface> _contracts = new();
@@ -36,6 +38,7 @@ namespace integrations.Controllers
                 })).CreateClient();
 
             _employees.Setup(x => x.EmployeeExists("EMP-2")).Returns(true);
+            _employees.Setup(x => x.BeginTransactionAsync()).ReturnsAsync(_transaction.Object);
             _contracts.Setup(x => x.GetContract("C-1")).Returns(new Contracts { Code = "C-1", GrantedRole = MyUAAcademiaB.Enums.UserRole.Professor });
             _employees.Setup(x => x.GetEmployee("EMP-2")).Returns(new Employees
             {
@@ -336,6 +339,33 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
             created!.UserRole.Should().Be(MyUAAcademiaB.Enums.UserRole.Director);
+        }
+
+        // La preuve sur une vraie base est dans databases.EmployeeCreationTests ; ici : la transaction n'est pas validée
+        [Fact]
+        public async Task CreateEmployee_InitialContractNotSaved_Returns500_WithoutCommitting()
+        {
+            _contracts.Setup(x => x.GetContract("C-DIR")).Returns(new Contracts { Code = "C-DIR", GrantedRole = MyUAAcademiaB.Enums.UserRole.Director });
+            _employees.Setup(x => x.CreateEmployee(It.IsAny<Employees>())).Returns((Employees e) => e);
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>())).Throws(new InvalidOperationException("panne simulée"));
+
+            var response = await PostEmployee(CreationBody("C-DIR", "Directrice"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+            _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task CreateEmployee_Success_CommitsOnce()
+        {
+            _contracts.Setup(x => x.GetContract("C-DIR")).Returns(new Contracts { Code = "C-DIR", GrantedRole = MyUAAcademiaB.Enums.UserRole.Director });
+            _employees.Setup(x => x.CreateEmployee(It.IsAny<Employees>())).Returns((Employees e) => e);
+            _employees.Setup(x => x.CreateUserContract(It.IsAny<EmployeesContracts>())).Returns((EmployeesContracts c) => c);
+
+            var response = await PostEmployee(CreationBody("C-DIR", "Directrice"));
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]

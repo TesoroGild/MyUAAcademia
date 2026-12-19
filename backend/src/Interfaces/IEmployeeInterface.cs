@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Models;
@@ -8,6 +9,9 @@ namespace MyUAAcademiaB.Interfaces
     public interface IEmployeeInterface
     {
         bool EmployeeExists(string code);
+
+        // Création d'employé : l'employé et son contrat initial, tout ou rien
+        Task<IDbContextTransaction> BeginTransactionAsync();
 
         /*CREATE*/
         Employees CreateEmployee(Employees employees);
