@@ -60,6 +60,46 @@ namespace integrations.Controllers
         }
 
         [Fact]
+        public async Task UpdateRoom_RenameToATakenName_Returns409_NothingChanged()
+        {
+            _rooms.Setup(x => x.ClasseExists("A-101")).Returns(true);
+            _rooms.Setup(x => x.ClasseExists("A-102")).Returns(true);
+
+            var response = await Send(HttpMethod.Put, "/api/Classe/classes?newClasseName=A-102", new { classeName = "A-101" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await MessageOf(response)).Should().Be("Une salle porte déjà ce nom.");
+            _rooms.Verify(x => x.UpdateClasse(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task UpdateRoom_ZeroCapacity_Returns400()
+        {
+            _rooms.Setup(x => x.ClasseExists("A-101")).Returns(true);
+
+            var response = await Send(HttpMethod.Put, "/api/Classe/classes", new { classeName = "A-101", capacity = 0 });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await MessageOf(response)).Should().Be("La capacité doit être supérieure à 0.");
+        }
+
+        // Sans nouveau nom ni type : seule la capacité change ; le créateur envoyé dans le corps est ignoré
+        [Fact]
+        public async Task UpdateRoom_CapacityOnly_Returns200()
+        {
+            _rooms.Setup(x => x.ClasseExists("A-101")).Returns(true);
+            _rooms.Setup(x => x.UpdateClasse("A-101", null, 45, null))
+                .ReturnsAsync(new Classes { ClasseName = "A-101", Capacity = 45, TypeOfClasse = "Cours", EmployeeCode = "ADM-1" });
+
+            var response = await Send(HttpMethod.Put, "/api/Classe/classes", new { classeName = "A-101", capacity = 45, employeeCode = "PIRATE" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
+            var room = await response.Content.ReadFromJsonAsync<JsonElement>();
+            room.GetProperty("capacity").GetInt32().Should().Be(45);
+            room.GetProperty("employeeCode").GetString().Should().Be("ADM-1");
+        }
+
+        [Fact]
         public async Task CreateCourse_AlreadyExists_Returns409()
         {
             _courses.Setup(x => x.CourseExists("INF1000")).Returns(true);

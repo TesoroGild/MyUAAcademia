@@ -44,7 +44,7 @@ namespace MyUAAcademiaB.Controllers
         [ProducesResponseType(400)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Secretary)}, {nameof(UserRole.Director)}")]
         [Authorize(Policy = "NotDemo")]
-        public IActionResult CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
+        public async Task<IActionResult> CreateEmployee([FromBody] EmployeeTCDto employeeTocreate)
         {
             DateOnly parseBirthDay;
 
@@ -92,7 +92,11 @@ namespace MyUAAcademiaB.Controllers
             employeeMap.CreatedByCode = callerCode;
             employeeMap.CreatedAt = now;
             employeeMap.IsSuspended = false;
-            // Une panne de base remonte au gestionnaire global (500)
+
+            // Tout ou rien : l'employé et son contrat initial. Sinon un employé sans contrat resterait en base,
+            // sans accès, et la tentative suivante finirait en « L'employé existe déjà ».
+            // Une panne de base remonte au gestionnaire global (500) ; la transaction non validée est annulée.
+            await using var transaction = await _employeeInterface.BeginTransactionAsync();
             var employeeCreated = _employeeInterface.CreateEmployee(employeeMap);
 
             // Contrat initial : même logique que POST {code}/contracts
@@ -104,8 +108,9 @@ namespace MyUAAcademiaB.Controllers
                 RealSalary = employeeTocreate.RealSalary
             }, callerCode);
             if (assigned.Result.Outcome != ReviewOutcome.Ok)
-                return FromAssignment(assigned);
+                return FromAssignment(assigned);   // sans validation : l'employé n'est pas gardé
 
+            await transaction.CommitAsync();
             return Ok(employeeCreated.Code);
         }
 
@@ -155,12 +160,23 @@ namespace MyUAAcademiaB.Controllers
             User.IsInRole(nameof(UserRole.Admin))
             || string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), code, StringComparison.OrdinalIgnoreCase);
 
-        // En poste, accès : calculés à partir des attributions, « aujourd'hui » en heure de Toronto
+        // En poste, accès et poste affiché : calculés à partir des attributions, « aujourd'hui » en heure de Toronto.
+        // Le poste vient de l'attribution en cours (grâce comprise), sinon de la plus récente.
         private void FillStatus(EmployeeTDDto dto, Employees employee, IEnumerable<EmployeesContracts> assignments)
         {
             var today = _sessionCalendar.Today();
             dto.IsOnDuty = employee.UserRole == UserRole.Admin || EmploymentRules.IsOnDuty(assignments, today);
             dto.HasAccess = EmploymentRules.HasAccess(employee, assignments, today);
+
+            var shown = EmploymentRules.CurrentAssignment(assignments, today)
+                ?? assignments.OrderByDescending(a => a.RealStartingDate).FirstOrDefault();
+            dto.Contracts = shown?.ContractCode;
+            dto.DateOfTakingOffice = shown?.RealStartingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dto.Job = shown?.Contract?.JobTitle;
+            dto.Department = shown?.Contract?.Department;
+            dto.Faculty = shown?.Contract?.Faculty;
+            dto.TypeOfOffer = shown?.Contract?.TypeOfOffer;
+            dto.TypeOfEmployment = shown?.Contract?.TypeOfEmployment;
         }
 
         private static EmployeeTDDto WithoutPersonalData(EmployeeTDDto dto)

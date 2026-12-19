@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MyUAAcademiaB.Data;
 using MyUAAcademiaB.Dto;
 using MyUAAcademiaB.Enums;
@@ -14,6 +15,8 @@ namespace MyUAAcademiaB.Repository
         {
             _context = context;
         }
+
+        public Task<IDbContextTransaction> BeginTransactionAsync() => _context.Database.BeginTransactionAsync();
 
         public bool EmployeeExists(string code)
         {

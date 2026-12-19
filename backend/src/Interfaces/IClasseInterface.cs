@@ -13,7 +13,8 @@ namespace MyUAAcademiaB.Interfaces
         ICollection<Classes> GetClasses();
 
         /*UPDATE*/
-        Classes UpdateClasse(Classes classe);
+        // Capacité et type (null = inchangé) ; un nouveau nom renomme la salle et déplace ses séances
+        Task<Classes> UpdateClasse(string classeName, string? newClasseName, int? capacity, string? typeOfClasse);
 
         /*DELETE*/
     }

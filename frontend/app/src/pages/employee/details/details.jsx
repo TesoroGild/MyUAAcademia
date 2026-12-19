@@ -19,6 +19,7 @@ import { validateBirthDate } from "../../../utils/birthDate.util";
 import { LEGAL_STATUS_OPTIONS, SEXE_OPTIONS, legalStatusLabel, sexeLabel } from "../../../utils/identity.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
 import { assignmentStatus, periodLabel, assignContractPath } from "../../../utils/assignment.util";
+import { contractBadgeOf, formatStartDate, statusOf } from "../../../utils/employee.util";
 
 // Le NAS n'est jamais renvoyé par le back (donnée sensible) : vide dans le formulaire = inchangé
 const NAS_HINT = "Jamais affiché. Laisser vide pour ne pas le modifier";
@@ -244,9 +245,11 @@ const EmployeeDetails = ({ user }) => {
                   <InfoRow label="Poste" value={profile.job} />
                   <InfoRow label="Faculté" value={profile.faculty} />
                   <InfoRow label="Département" value={profile.department} />
-                  <InfoRow label="Date de prise de fonction" value={profile.DateOfTakingOffice} />
+                  {/* Poste en cours (grâce comprise), sinon le plus récent ; null sans aucun poste */}
+                  <InfoRow label="Type de poste" value={contractBadgeOf(profile)} />
+                  <InfoRow label="Date de prise de fonction" value={formatStartDate(profile.dateOfTakingOffice)} />
                   <InfoRow label="Contrat" value={profile.contracts} />
-                  <InfoRow label="Statut" value={profile.empStatus} />
+                  <InfoRow label="Statut" value={statusOf(profile).label} />
                 </div>
                 {/* Logo */}
                 <div className="shrink-0 hidden md:flex flex-col items-center gap-1 opacity-60">

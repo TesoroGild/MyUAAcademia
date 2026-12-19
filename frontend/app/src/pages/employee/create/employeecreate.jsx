@@ -8,8 +8,8 @@ import { createEmployee, getContractsS } from "../../../services/employee.servic
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
-import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
-import "react-phone-number-input/style.css";
+import { isPossiblePhoneNumber } from "react-phone-number-input";
+import PhoneField from "../../../components/PhoneField";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../../utils/birthDate.util";
 import { grantedRoleLabel } from "../../../utils/roles.util";
 import { buildEmployeePayload } from "../../../utils/employeePayload.util";
@@ -258,12 +258,7 @@ const EmployeeCreate = ({ user }) => {
                 control={control}
                 rules={{ required: "Requis.", validate: (v) => isPossiblePhoneNumber(v ?? "") || "Numéro invalide." }}
                 render={({ field }) => (
-                  <PhoneInput
-                    defaultCountry="CA"
-                    value={field.value || undefined}
-                    onChange={field.onChange}
-                    numberInputProps={{ className: inputCls }}
-                  />
+                  <PhoneField value={field.value} onChange={field.onChange} inputClassName={inputCls} />
                 )}
               />
             </Field>
