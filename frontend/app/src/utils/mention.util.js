@@ -24,5 +24,23 @@ export const mentionLabel = (value) => (value ? (BY_VALUE[value]?.label ?? value
 export const isFailure = (value) => value === "E";
 export const isPassing = (value) => Boolean(BY_VALUE[value]) && !isFailure(value);
 
+// Plus haute valeur de l'échelle (A+)
+export const GPA_MAX = MENTIONS[0].points;
+
+// Moyenne cumulative sur 4.3, pondérée par les crédits : somme(points × crédits) / somme(crédits).
+// Un E compte 0 point avec ses crédits ; un cours sans mention n'est pas compté. null s'il n'y a aucune note.
+export const gpaOf = (bulletins) => {
+  let points = 0;
+  let credits = 0;
+  for (const b of Array.isArray(bulletins) ? bulletins : []) {
+    const m = BY_VALUE[b?.mention];
+    const c = Number(b?.credits) || 0;
+    if (!m || c <= 0) continue;
+    points += m.points * c;
+    credits += c;
+  }
+  return credits ? points / credits : null;
+};
+
 // Famille de la mention, pour les couleurs : "A", "B", "C", "D" ou "E"
 export const mentionGroup = (value) => BY_VALUE[value]?.label[0] ?? null;

@@ -6,7 +6,7 @@ import { HiChevronDown, HiAcademicCap, HiInformationCircle, HiX } from "react-ic
 import { getStudentBulletinS } from "../../services/bulletin.service";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
-import { MENTIONS, isFailure, isPassing, mentionGroup, mentionLabel } from "../../utils/mention.util";
+import { GPA_MAX, MENTIONS, gpaOf, isFailure, isPassing, mentionGroup, mentionLabel } from "../../utils/mention.util";
 
 // ── Table des mentions ────────────────────────────────────────────────────────
 // Les mentions que le back connaît (énumération Mention) ; E = échec
@@ -141,7 +141,6 @@ const Bulletin = ({ user }) => {
   const [programs, setPrograms] = useState([]);
   const [selectedProgram, setSelectedProgram] = useState(null);
   const [allBulletins, setAllBulletins] = useState({}); // { programTitle: bulletins[] }
-  const [average, setAverage] = useState(0);
   const [totalCredit, setTotalCredit] = useState(0);
   const [legendOpen, setLegendOpen] = useState(false);
   // Bulletin refusé ou en panne : on montre le message du back. Un 404 veut dire « aucune note
@@ -169,7 +168,6 @@ const Bulletin = ({ user }) => {
 
         setAllBulletins((prev) => ({ ...prev, [programTitle ?? "_"]: filtered }));
         setTotalCredit(credits);
-        setAverage(res.average ?? 0);
       } catch (e) {
         console.error(e);
       }
@@ -210,7 +208,10 @@ const Bulletin = ({ user }) => {
   };
 
   const currentBulletins = allBulletins[selectedProgram ?? "_"] ?? [];
-  const cumulativeAverage = ((average * 5) / 100).toFixed(2);
+  // Moyenne cumulative sur 4.3, calculée à partir des mentions et des crédits du programme affiché.
+  // (Le champ average du back est la moyenne des notes en %, pas une moyenne sur l'échelle des points.)
+  const gpa = gpaOf(currentBulletins);
+  const cumulativeAverage = gpa === null ? "—" : gpa.toFixed(2);
 
   // Regroupement par session/année
   const grouped = currentBulletins.reduce((acc, b) => {
@@ -260,7 +261,7 @@ const Bulletin = ({ user }) => {
             <div className="bg-white border border-blue-200 rounded-xl p-5">
               <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">Moyenne cumulative</span>
               <p className="text-3xl font-bold text-blue-800 mt-1">
-                {cumulativeAverage} <span className="text-base font-normal text-slate-400">/ 5.0</span>
+                {cumulativeAverage} <span className="text-base font-normal text-slate-400">/ {GPA_MAX.toFixed(1)}</span>
               </p>
             </div>
           </div>

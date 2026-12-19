@@ -64,7 +64,7 @@ const StudentSpace = ({ user }) => {
             </h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard label="Crédits complétés" value={user?.creditsCompleted ?? "—"} sub="sur 90 requis" />
-              <StatCard label="Moyenne générale" value={user?.gpa ?? "—"} sub="sur 4.0" />
+              <StatCard label="Moyenne générale" value={user?.gpa ?? "—"} sub="sur 4.3" />
               <StatCard label="Cours actifs" value={user?.activeCourses ?? "—"} sub="ce trimestre" />
               <StatCard label="Statut" value="Actif" sub="Inscrit au programme" />
             </div>

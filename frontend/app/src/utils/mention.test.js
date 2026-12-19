@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENTIONS, isFailure, isPassing, mentionGroup, mentionLabel } from "./mention.util";
+import { GPA_MAX, MENTIONS, gpaOf, isFailure, isPassing, mentionGroup, mentionLabel } from "./mention.util";
 
 describe("mention.util", () => {
   it("les 13 valeurs de l'énumération du back, dans l'ordre", () => {
@@ -40,5 +40,32 @@ describe("mention.util", () => {
     expect(mentionGroup("BMinus")).toBe("B");
     expect(mentionGroup("E")).toBe("E");
     expect(mentionGroup(undefined)).toBeNull();
+  });
+});
+
+describe("gpaOf (moyenne cumulative sur 4.3)", () => {
+  it("pondérée par les crédits ; un E compte 0 point", () => {
+    // (4.3 × 3 + 3.0 × 6 + 0 × 3) / 12 = 2.575
+    const gpa = gpaOf([
+      { mention: "APlus", credits: 3 },
+      { mention: "B", credits: 6 },
+      { mention: "E", credits: 3 },
+    ]);
+    expect(gpa).toBeCloseTo(2.575);
+  });
+
+  it("les cours sans mention ne comptent pas ; aucune note : null", () => {
+    expect(
+      gpaOf([
+        { mention: "A", credits: 3 },
+        { mention: null, credits: 3 },
+      ]),
+    ).toBe(4);
+    expect(gpaOf([{ mention: "", credits: 3 }])).toBeNull();
+    expect(gpaOf(undefined)).toBeNull();
+  });
+
+  it("l'échelle va jusqu'à 4.3", () => {
+    expect(GPA_MAX).toBe(4.3);
   });
 });
