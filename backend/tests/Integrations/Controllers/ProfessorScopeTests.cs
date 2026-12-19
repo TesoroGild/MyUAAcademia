@@ -119,7 +119,7 @@ namespace integrations.Controllers
             var response = await Grade("Professor", Me, ("STU-1", "INF1000"));
 
             response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync());
-            _bulletins.Verify(x => x.UpdateBulletin(It.IsAny<Bulletins>()), Times.Once);
+            _bulletins.Verify(x => x.UpdateBulletins(It.Is<IEnumerable<Bulletins>>(b => b.Count() == 1)), Times.Once);
         }
 
         // Une seule ligne hors de ses séances : tout le lot est refusé, et la ligne est nommée
@@ -132,7 +132,7 @@ namespace integrations.Controllers
             var body = await response.Content.ReadFromJsonAsync<JsonElement>();
             body.GetProperty("code").GetString().Should().Be("NOT_OWNER");
             body.GetProperty("message").GetString().Should().Contain("STU-1 (MAT2000)");
-            _bulletins.Verify(x => x.UpdateBulletin(It.IsAny<Bulletins>()), Times.Never);
+            _bulletins.Verify(x => x.UpdateBulletins(It.IsAny<IEnumerable<Bulletins>>()), Times.Never);
         }
 
         [Fact]

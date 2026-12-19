@@ -7,6 +7,7 @@ import {
   createClasseCourseS,
   getClassesCoursesS,
   getClassroomsS,
+  getCoursesS,
   getProgramCoursesS,
 } from "../../../services/course.service";
 import { getProgramsS } from "../../../services/program.service";
@@ -83,7 +84,8 @@ const SESSION_FLAG = { Hiver: "winter", Été: "summer", Automne: "autumn" };
 // ── Page principale ───────────────────────────────────────────────────────────
 const CourseCreate = ({ user }) => {
   const [programs, setPrograms] = useState([]);
-  const [courses, setCourses] = useState([]); // tous les cours du programme choisi
+  const [courses, setCourses] = useState([]); // tout le catalogue, chargé une seule fois
+  const [programSigles, setProgramSigles] = useState(null); // sigles du programme choisi (filtre facultatif)
   const [classrooms, setClassrooms] = useState([]);
   const [classCourses, setClassCourses] = useState([]);
   const [session, setSession] = useState("");
@@ -150,8 +152,17 @@ const CourseCreate = ({ user }) => {
       }
     };
 
+    // Tout le catalogue d'un coup : la liste des cours suit la session sans attendre un programme,
+    // et les filtres (session, programme) se font ensuite en mémoire
+    const getCourses = async () => {
+      const { list, error } = listOrError(await getCoursesS(), "Impossible de charger les cours.");
+      setCourses(list);
+      if (error) setAlert({ type: "warning", message: error });
+    };
+
     getPrograms();
     getClassrooms();
+    getCourses();
     getClassesCourses();
   }, [getClassesCourses]);
 
@@ -160,11 +171,14 @@ const CourseCreate = ({ user }) => {
     setTimeout(() => setAlert(null), 5000);
   };
 
-  // Cours proposés à la session choisie (colonnes winter, summer, autumn à 1) ; sans session, tous les cours du programme.
-  // L'année ne change pas l'offre de cours : seule la session filtre la liste.
+  // Cours proposés à la session choisie (colonnes winter, summer, autumn à 1), puis, si on en choisit un, ceux du
+  // programme. L'année ne change pas l'offre de cours. Le programme n'est pas envoyé : ce n'est qu'un filtre.
   const offeredCourses = useMemo(
-    () => (session ? courses.filter((c) => c[SESSION_FLAG[session]] == 1) : courses),
-    [courses, session],
+    () =>
+      session
+        ? courses.filter((c) => c[SESSION_FLAG[session]] == 1 && (!programSigles || programSigles.has(c.sigle)))
+        : [],
+    [courses, session, programSigles],
   );
 
   // Changer de session ne doit pas laisser sélectionné un cours qui n'y est pas offert
@@ -175,22 +189,20 @@ const CourseCreate = ({ user }) => {
 
   const handleProgramChange = async (title) => {
     setProgramTitle(title);
-    setValue("courseSigle", "");
     if (!title) {
-      setCourses([]);
+      setProgramSigles(null);
       return;
     }
-    try {
-      // L'API attend { programsTitles: [...] } en JSON : une chaîne seule partait en formulaire (415)
-      const { list, error } = listOrError(
-        await getProgramCoursesS({ programsTitles: [title] }),
-        "Impossible de charger les cours du programme.",
-      );
-      setCourses(list);
-      if (error) showAlert("warning", error);
-    } catch (e) {
-      console.error(e);
-    }
+    // L'API attend { programsTitles: [...] } en JSON : une chaîne seule partait en formulaire (415)
+    const { list, error } = listOrError(
+      await getProgramCoursesS({ programsTitles: [title] }),
+      "Impossible de charger les cours du programme.",
+    );
+    if (error) {
+      // Sans la liste du programme, on garde tous les cours de la session plutôt qu'une liste vide
+      setProgramSigles(null);
+      showAlert("warning", error);
+    } else setProgramSigles(new Set(list.map((c) => c.sigle)));
   };
 
   const handleCreateCourse = async (data) => {
@@ -259,7 +271,6 @@ const CourseCreate = ({ user }) => {
   const steps = [
     { label: "Année", done: !!watchYear },
     { label: "Session", done: !!session },
-    { label: "Programme", done: !!programTitle },
     { label: "Cours", done: !!watchCourse },
     { label: "Jour", done: !!watchJour },
     { label: "Horaire", done: !!watchHoraire },
@@ -353,7 +364,8 @@ const CourseCreate = ({ user }) => {
                     value={programTitle}
                     onChange={(e) => handleProgramChange(e.target.value)}
                   >
-                    <option value="">Sélectionner</option>
+                    {/* Facultatif : réduit la liste des cours à ceux d'un programme */}
+                    <option value="">Tous les programmes</option>
                     {programs.map((p) => (
                       <option key={p.title} value={p.title}>
                         {p.title} — {p.programName}
@@ -364,15 +376,17 @@ const CourseCreate = ({ user }) => {
 
                 <Field label="Cours" error={errors.courseSigle?.message}>
                   <select
-                    className={`${inputCls} ${!programTitle ? "opacity-50 cursor-not-allowed" : ""}`}
-                    disabled={!programTitle}
+                    className={`${inputCls} ${!session ? "opacity-50 cursor-not-allowed" : ""}`}
+                    disabled={!session}
                     {...register("courseSigle", { required: "Requis." })}
                   >
                     <option value="">
-                      {!programTitle
-                        ? "Choisir d'abord un programme"
+                      {!session
+                        ? "Choisir d'abord une session"
                         : offeredCourses.length === 0
-                          ? "Aucun cours offert à cette session"
+                          ? programTitle
+                            ? "Aucun cours de ce programme à cette session"
+                            : "Aucun cours offert à cette session"
                           : "Sélectionner"}
                     </option>
                     {offeredCourses.map((c) => (
@@ -449,7 +463,7 @@ const CourseCreate = ({ user }) => {
               </div>
 
               {/* Récapitulatif avant soumission */}
-              {watchYear && session && programTitle && watchCourse && watchJour && watchHoraire && (
+              {watchYear && session && watchCourse && watchJour && watchHoraire && (
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-800">
                   <p className="font-semibold mb-1">Récapitulatif</p>
                   <p>

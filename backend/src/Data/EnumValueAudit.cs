@@ -47,5 +47,13 @@ namespace MyUAAcademiaB.Data
             }
             return found;
         }
+
+        // Message pour les logs du démarrage ; null si tout se lit
+        public static string? Describe(IReadOnlyCollection<Unreadable> found) =>
+            found.Count == 0
+                ? null
+                : "Valeurs d'enum illisibles en base, les lectures de ces tables échoueront (500) : "
+                  + string.Join(" ; ", found.Select(u => $"{u.Table}.{u.Column} = « {u.Value} » ({u.EnumType})"))
+                  + ". Convertir ces valeurs par une migration.";
     }
 }

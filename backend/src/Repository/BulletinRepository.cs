@@ -65,17 +65,20 @@ namespace MyUAAcademiaB.Repository
         }
 
         /*UPDATE*/
-        public async Task<int> UpdateBulletin(Bulletins bulletinToUpdate)
+        // Une ligne absente est ignorée (le contrôleur a vérifié chaque ligne avant d'appeler)
+        public async Task<int> UpdateBulletins(IEnumerable<Bulletins> bulletinsToUpdate)
         {
-            var report = await _context.Bulletins
-                .FirstOrDefaultAsync(b => b.PermanentCode == bulletinToUpdate.PermanentCode && b.Sigle == bulletinToUpdate.Sigle);
+            foreach (var bulletinToUpdate in bulletinsToUpdate)
+            {
+                var report = await _context.Bulletins
+                    .FirstOrDefaultAsync(b => b.PermanentCode == bulletinToUpdate.PermanentCode && b.Sigle == bulletinToUpdate.Sigle);
+                if (report == null) continue;
 
-            if (report == null)
-                return 0;
+                report.Grade = bulletinToUpdate.Grade;
+                report.Mention = bulletinToUpdate.Mention;
+            }
 
-            report.Grade = bulletinToUpdate.Grade;
-            report.Mention = bulletinToUpdate.Mention;
-
+            // Un seul SaveChanges : EF l'exécute dans une transaction, une note refusée annule tout le lot
             return await _context.SaveChangesAsync();
         }
 

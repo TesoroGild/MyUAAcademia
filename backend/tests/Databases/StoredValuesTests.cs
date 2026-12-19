@@ -31,6 +31,19 @@ namespace databases
             await db.Invoking(d => d.Employees.AsNoTracking().ToListAsync()).Should().ThrowAsync<Exception>();
         }
 
+        // Ce que le démarrage écrit dans les logs (Program.cs) quand une valeur ne se lit plus
+        [Fact]
+        public async Task OldEnumValue_IsDescribedForTheStartupLogs()
+        {
+            await using var db = postgres.NewContext();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync("UPDATE employees SET legal_status = 'Canadien' WHERE code = 'DEMO-PRO-001'");
+
+            EnumValueAudit.Describe(await EnumValueAudit.FindAsync(db)).Should()
+                .Contain("employees.legal_status = « Canadien » (LegalStatus)").And.Contain("migration");
+            EnumValueAudit.Describe([]).Should().BeNull();
+        }
+
         // Sans la règle UTC, Npgsql refuse d'écrire une date sans fuseau dans un timestamptz
         [Fact]
         public async Task DateWithoutTimeZone_IsStored_AndReadBackAsUtc()

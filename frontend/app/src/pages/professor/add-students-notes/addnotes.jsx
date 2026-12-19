@@ -7,28 +7,22 @@ import { RiGraduationCapFill } from "react-icons/ri";
 import { getStudentsInProgramS } from "../../../services/user.service";
 import { addNotesS } from "../../../services/bulletin.service";
 import { rejectedCodesOf } from "../../../utils/gradeBatch.util";
+import { MENTIONS, mentionGroup } from "../../../utils/mention.util";
 import { buildGradeTemplate, importSummary, parseGradeCsv, templateFileName } from "../../../utils/gradeCsv.util";
 import { getProfCourseS } from "../../../services/course.service";
 import { gradeLabel } from "../../../utils/grades.utill";
 import FloatingAlert from "../../../components/FloatingAlert";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const MENTION_OPTIONS = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "E", "EXE", "I", "S", "R", "*"];
-
-const MENTION_COLOR = {
-  "A+": "text-green-700",
+// Couleur par famille de mention ; les valeurs sont celles de l'énumération du back (« APlus »…)
+const GROUP_COLOR = {
   A: "text-green-700",
-  "A-": "text-green-700",
-  "B+": "text-blue-700",
   B: "text-blue-700",
-  "B-": "text-blue-700",
-  "C+": "text-amber-700",
   C: "text-amber-700",
-  "C-": "text-amber-700",
-  "D+": "text-orange-700",
   D: "text-orange-700",
   E: "text-red-700",
 };
+const mentionColor = (value) => GROUP_COLOR[mentionGroup(value)];
 
 const Breadcrumb = ({ items, onNavigate }) => (
   <div className="flex items-center gap-1.5 text-xs text-slate-400 flex-wrap">
@@ -479,12 +473,12 @@ const AddStudentsNotes = ({ user }) => {
                               <select
                                 value={student.mention ?? ""}
                                 onChange={(e) => handleChange(student.permanentCode, "mention", e.target.value)}
-                                className={`border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 transition bg-white font-medium ${MENTION_COLOR[student.mention] ?? "text-slate-700"}`}
+                                className={`border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-700 transition bg-white font-medium ${mentionColor(student.mention) ?? "text-slate-700"}`}
                               >
                                 <option value="">—</option>
-                                {MENTION_OPTIONS.map((m) => (
-                                  <option key={m} value={m} className={MENTION_COLOR[m] ?? ""}>
-                                    {m}
+                                {MENTIONS.map((m) => (
+                                  <option key={m.value} value={m.value} className={mentionColor(m.value)}>
+                                    {m.label}
                                   </option>
                                 ))}
                               </select>

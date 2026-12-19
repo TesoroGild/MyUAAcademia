@@ -180,3 +180,43 @@ describe("Profil employé — contrats", () => {
     expect(screen.queryByText("+ Attribuer un contrat")).not.toBeInTheDocument();
   });
 });
+
+describe("Profil employé — poste en cours", () => {
+  const valueOf = (label) => screen.getByText(label).nextElementSibling;
+
+  it("type de poste, date de prise de fonction lisible, contrat et statut", async () => {
+    getEmployeeS.mockResolvedValue({
+      ...PROF,
+      job: "Professeure",
+      faculty: "Sciences",
+      department: "Informatique",
+      dateOfTakingOffice: "2024-08-15",
+      contracts: "CTR-001",
+      typeOfOffer: "Permanent",
+      typeOfEmployment: "FullTime",
+      isOnDuty: true,
+      hasAccess: true,
+      isSuspended: false,
+    });
+    renderAs(ADMIN);
+    expect(await screen.findByText("Professeure")).toBeInTheDocument();
+    expect(valueOf("Type de poste")).toHaveTextContent("Permanent · Temps plein");
+    expect(valueOf("Date de prise de fonction")).toHaveTextContent("15 août 2024");
+    expect(valueOf("Contrat")).toHaveTextContent("CTR-001");
+    expect(valueOf("Statut")).toHaveTextContent("En poste");
+  });
+
+  it("sans aucun poste : des tirets", async () => {
+    getEmployeeS.mockResolvedValue({
+      ...PROF,
+      job: null,
+      dateOfTakingOffice: null,
+      typeOfOffer: null,
+      contracts: null,
+    });
+    renderAs(ADMIN);
+    await screen.findByText("Type de poste");
+    expect(valueOf("Type de poste")).toHaveTextContent("—");
+    expect(valueOf("Date de prise de fonction")).toHaveTextContent("—");
+  });
+});

@@ -1,31 +1,36 @@
 import Sidebar from "../sidebar/sidebar";
 import userPicture from "../../assets/img/User_Icon.png";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HiChevronDown, HiCheck, HiClock, HiAcademicCap } from "react-icons/hi";
-import { getProgramCoursesS, getStudentCoursesS } from "../../services/course.service";
+import { getProgramCoursesS, getStudentCoursesS, getStudentSessionCoursesS } from "../../services/course.service";
+import { getStudentBulletinS } from "../../services/bulletin.service";
+import { getUpcomingSessions } from "../../utils/sessions.util";
+import { courseStatus, mentionsBySigle } from "../../utils/progress.util";
 import { getStudentProgramsS } from "../../services/program.service";
 import { PROGRAM_STATUS } from "../../utils/programStatus.util";
 import { listOrError } from "../../utils/listResult.util";
 import FloatingAlert from "../../components/FloatingAlert";
 
-// ── Statut d'un cours ────────────────────────────────────────────────────────
-// "done"    = réussi (mention != E et != null)
-// "ongoing" = inscrit mais pas encore de mention
-// "pending" = pas encore pris
-const getCourseStatus = (sigle, studentCourses) => {
-  const found = studentCourses.find((c) => c.sigle === sigle);
-  if (!found) return "pending";
-  //const grade = getCourseGradeS({ code: user.permanentCode, course: sigle });
-  if (found.mention && found.mention !== "E") return "done";
-  return "ongoing";
-};
-
+// ── Statut d'un cours : voir utils/progress.util.js ─────────────────────────
+// Les mentions viennent du bulletin : « cours suivis » ne renvoie que la fiche du cours, sans la note.
 const STATUS_STYLE = {
   done: {
     card: "bg-green-50 border-green-200",
     badge: "bg-green-100 text-green-700",
     label: "Réussi",
     dot: "bg-green-500",
+  },
+  upcoming: {
+    card: "bg-blue-50 border-blue-200",
+    badge: "bg-blue-100 text-blue-700",
+    label: "Inscrit",
+    dot: "bg-blue-300",
+  },
+  failed: {
+    card: "bg-red-50 border-red-200",
+    badge: "bg-red-100 text-red-700",
+    label: "Échoué",
+    dot: "bg-red-500",
   },
   ongoing: {
     card: "bg-slate-100 border-slate-300",
@@ -42,9 +47,10 @@ const STATUS_STYLE = {
 };
 
 // ── Barre de progression ─────────────────────────────────────────────────────
-const ProgressBar = ({ done, ongoing, total }) => {
+const ProgressBar = ({ done, ongoing, upcoming, total }) => {
   const pctDone = total ? Math.round((done / total) * 100) : 0;
   const pctOngoing = total ? Math.round((ongoing / total) * 100) : 0;
+  const pctUpcoming = total ? Math.round((upcoming / total) * 100) : 0;
 
   return (
     <div>
@@ -57,6 +63,7 @@ const ProgressBar = ({ done, ongoing, total }) => {
       <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden flex">
         <div className="h-full bg-green-500 rounded-l-full transition-all" style={{ width: `${pctDone}%` }} />
         <div className="h-full bg-slate-400 transition-all" style={{ width: `${pctOngoing}%` }} />
+        <div className="h-full bg-blue-300 transition-all" style={{ width: `${pctUpcoming}%` }} />
       </div>
       <div className="flex items-center gap-4 mt-2 text-xs text-slate-400">
         <span className="flex items-center gap-1">
@@ -66,6 +73,14 @@ const ProgressBar = ({ done, ongoing, total }) => {
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-slate-400 inline-block" />
           En cours
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-blue-300 inline-block" />
+          Inscrit
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+          Échoué
         </span>
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-slate-200 border border-slate-300 inline-block" />À prendre
@@ -119,15 +134,27 @@ const Progress = ({ user }) => {
   const [selectedProgram, setSelectedProgram] = useState(null);
   const [programCourses, setProgramCourses] = useState([]);
   const [studentCourses, setStudentCourses] = useState([]);
+  const [bulletins, setBulletins] = useState([]);
+  const [upcomingSigles, setUpcomingSigles] = useState(new Set()); // cours des sessions pas encore commencées
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     const fetchInitial = async () => {
       try {
-        const [progRes, coursRes] = await Promise.all([
+        // Sessions qui n'ont pas commencé (une inscription y est « Inscrit », pas « En cours »)
+        const nextSessions = getUpcomingSessions(new Date(), 2);
+        const [progRes, coursRes, bulletinRes, ...nextRes] = await Promise.all([
           getStudentProgramsS(user.permanentCode),
           getStudentCoursesS(user.permanentCode),
+          getStudentBulletinS(user.permanentCode),
+          ...nextSessions.map((s) =>
+            getStudentSessionCoursesS({
+              permanentCode: user.permanentCode,
+              yearCourse: String(s.year),
+              sessionCourse: s.session,
+            }),
+          ),
         ]);
 
         if (progRes.success) {
@@ -137,9 +164,16 @@ const Progress = ({ user }) => {
         }
 
         if (coursRes.success) setStudentCourses(coursRes.courses);
+        // Bulletin : { bulletins, average } ; un 404 veut seulement dire « aucune note encore »
+        const bulletinOk = Array.isArray(bulletinRes?.bulletins);
+        if (bulletinOk) setBulletins(bulletinRes.bulletins);
+        setUpcomingSigles(
+          new Set(nextRes.filter((r) => r.success).flatMap((r) => (r.courses ?? []).map((c) => c.courseSigle))),
+        );
 
-        // Programmes ou cours suivis refusés : message du back, au lieu d'un cheminement vide
-        const failed = [progRes, coursRes].find((r) => !r.success);
+        // Un refus : message du back, au lieu d'un cheminement faux ou vide
+        const bulletinFailed = !bulletinOk && bulletinRes?.status !== 404 ? bulletinRes : null;
+        const failed = [progRes, coursRes, ...nextRes].find((r) => !r.success) ?? bulletinFailed;
         if (failed) setLoadError(failed.message ?? "Impossible de charger votre cheminement.");
       } catch (e) {
         console.error(e);
@@ -178,8 +212,18 @@ const Progress = ({ user }) => {
     return acc;
   }, {});
 
-  const done = programCourses.filter((c) => getCourseStatus(c.sigle, studentCourses) === "done").length;
-  const ongoing = programCourses.filter((c) => getCourseStatus(c.sigle, studentCourses) === "ongoing").length;
+  const statusCtx = useMemo(
+    () => ({
+      enrolled: new Set(studentCourses.map((c) => c.sigle)),
+      mentions: mentionsBySigle(bulletins),
+      upcoming: upcomingSigles,
+    }),
+    [studentCourses, bulletins, upcomingSigles],
+  );
+  const countOf = (status) => programCourses.filter((c) => courseStatus(c.sigle, statusCtx) === status).length;
+  const done = countOf("done");
+  const ongoing = countOf("ongoing");
+  const upcoming = countOf("upcoming");
   const total = programCourses.length;
 
   return (
@@ -215,7 +259,7 @@ const Progress = ({ user }) => {
                   {selectedProgram.grade}
                 </span>
               </div>
-              <ProgressBar done={done} ongoing={ongoing} total={total} />
+              <ProgressBar done={done} ongoing={ongoing} upcoming={upcoming} total={total} />
             </div>
           )}
 
@@ -228,7 +272,7 @@ const Progress = ({ user }) => {
                 <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">{group}</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                   {courses.map((course, i) => {
-                    const status = getCourseStatus(course.sigle, studentCourses);
+                    const status = courseStatus(course.sigle, statusCtx);
                     const s = STATUS_STYLE[status];
                     return (
                       <div key={i} className={`border rounded-xl p-4 flex flex-col gap-2 transition-all ${s.card}`}>
@@ -251,7 +295,7 @@ const Progress = ({ user }) => {
                                 {s.label}
                               </span>
                             )}
-                            {status === "pending" && s.label}
+                            {["pending", "upcoming", "failed"].includes(status) && s.label}
                           </span>
                         </div>
                       </div>

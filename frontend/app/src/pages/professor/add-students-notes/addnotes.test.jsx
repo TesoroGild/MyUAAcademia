@@ -99,3 +99,36 @@ describe("Saisie des notes — fichier CSV", () => {
     click.mockRestore();
   });
 });
+
+describe("Saisie des notes — mentions du back", () => {
+  it("propose les 13 mentions du back et envoie leur nom (« APlus »), pas « A+ »", async () => {
+    addNotesS.mockResolvedValue({ success: true });
+    await renderPage();
+    const select = screen.getByText("CHEW7758200122").closest("tr").querySelector("select");
+    const options = Array.from(select.options).filter((o) => o.value);
+    expect(options.map((o) => o.textContent)).toEqual([
+      "A+",
+      "A",
+      "A-",
+      "B+",
+      "B",
+      "B-",
+      "C+",
+      "C",
+      "C-",
+      "D+",
+      "D",
+      "D-",
+      "E",
+    ]);
+
+    for (const tr of screen.getAllByRole("row").slice(1)) {
+      fireEvent.change(tr.querySelector("select"), { target: { value: "APlus" } });
+    }
+    await save();
+
+    const sent = addNotesS.mock.calls[0][0];
+    expect(JSON.stringify(sent)).toContain('"mention":"APlus"');
+    expect(JSON.stringify(sent)).not.toContain('"A+"');
+  });
+});

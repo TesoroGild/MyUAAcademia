@@ -21,7 +21,8 @@ namespace MyUAAcademiaB.Interfaces
         Mention? GetCourseMention(SchoolReportKeysDto schoolReportKeys);
 
         /*UPDATE*/
-        Task<int> UpdateBulletin(Bulletins bulletinToUpdate);
+        // Un seul enregistrement pour tout le lot : toutes les notes, ou aucune
+        Task<int> UpdateBulletins(IEnumerable<Bulletins> bulletinsToUpdate);
 
         /*DELETE*/
         Task<int> RemoveCourseTranscript(Bulletins courseToDrop);

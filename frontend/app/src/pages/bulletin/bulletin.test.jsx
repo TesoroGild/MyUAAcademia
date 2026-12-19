@@ -49,3 +49,47 @@ describe("Bulletin — sans programme en cours", () => {
     expect(await screen.findByText("INF1070")).toBeInTheDocument();
   });
 });
+
+describe("Bulletin — mentions du back", () => {
+  it("affiche « A+ » pour APlus, et un E ne compte aucun crédit", async () => {
+    getStudentBulletinS.mockResolvedValue({
+      bulletins: [
+        { sigle: "INF1070", mention: "APlus", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 },
+        { sigle: "INF2120", mention: "DMinus", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 },
+        { sigle: "MAT1000", mention: "E", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 },
+      ],
+      average: 70,
+    });
+    renderPage();
+    expect(await screen.findByText("A+")).toBeInTheDocument();
+    expect(screen.getByText("D-")).toBeInTheDocument();
+    expect(screen.getByText("E")).toHaveClass("text-red-700");
+    expect(screen.queryByText("APlus")).not.toBeInTheDocument();
+    expect(screen.getByText("Crédits réussis").parentElement).toHaveTextContent("6");
+  });
+});
+
+describe("Bulletin — moyenne cumulative", () => {
+  it("sur 4.3, pondérée par les crédits à partir des mentions", async () => {
+    getStudentBulletinS.mockResolvedValue({
+      bulletins: [
+        { sigle: "INF1070", mention: "APlus", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 },
+        { sigle: "INF2120", mention: "B", credits: 3, sessionCourse: "Hiver", yearCourse: 2026 },
+      ],
+      average: 80,
+    });
+    renderPage();
+    await screen.findByText("INF1070");
+    const card = screen.getByText("Moyenne cumulative").parentElement;
+    expect(card).toHaveTextContent("3.65");
+    expect(card).toHaveTextContent("/ 4.3");
+    expect(card).not.toHaveTextContent("5.0");
+  });
+
+  it("aucune note : « — » plutôt que 0.00", async () => {
+    getStudentBulletinS.mockResolvedValue({ success: false, status: 404, message: "Aucune note pour le moment." });
+    renderPage();
+    await screen.findByText("Aucun résultat disponible.");
+    expect(screen.getByText("Moyenne cumulative").parentElement).toHaveTextContent("—");
+  });
+});

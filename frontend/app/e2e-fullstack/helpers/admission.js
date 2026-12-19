@@ -33,7 +33,8 @@ export const fillAdmissionForm = async (page, email, birthDayText = uniqueBirthD
 
   await page.fill('input[name="nationality"]', "Japonaise");
   await page.fill('input[name="personalEmail"]', email);
-  await page.locator('input[type="tel"]').fill("5145550123");
+  // Champ téléphone en mode international : l'indicatif +1 est tapé, sinon « 514… » serait lu comme +51
+  await page.locator('input[type="tel"]').fill("+15145550123");
   await page.fill('input[name="streetAddress"]', "1234 rue des Tests, Montréal, QC");
 
   await page.getByPlaceholder("Au moins 10 caractères").fill(PASSWORD);

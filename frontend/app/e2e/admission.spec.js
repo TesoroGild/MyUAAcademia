@@ -73,8 +73,8 @@ const fillForm = async (page) => {
 
   await page.fill('input[name="nationality"]', "Japonaise");
   await page.fill('input[name="personalEmail"]', "e2e.testeur@test.com");
-  // react-phone-number-input : champ de type tel, pays par défaut Canada
-  await page.locator('input[type="tel"]').fill("5145550123");
+  // react-phone-number-input en mode international : le champ attend l'indicatif, sans quoi « 514… » serait lu comme +51
+  await page.locator('input[type="tel"]').fill("+15145550123");
   await page.fill('input[name="streetAddress"]', "1234 rue des Tests, Montréal, QC");
 
   await page.getByPlaceholder("Au moins 10 caractères").fill("Secure123!");
