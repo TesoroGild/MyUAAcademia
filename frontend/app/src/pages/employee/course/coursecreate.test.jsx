@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 import CourseCreate from "./coursecreate";
-import { createClasseCourseS, getClassesCoursesS, getProgramCoursesS } from "../../../services/course.service";
+import {
+  createClasseCourseS,
+  getClassesCoursesS,
+  getCoursesS,
+  getProgramCoursesS,
+} from "../../../services/course.service";
 
 vi.mock("../../sidebar/sidebar", () => ({ default: () => null }));
 vi.mock("../../../services/program.service", () => ({
@@ -12,6 +17,7 @@ vi.mock("../../../services/course.service", () => ({
   getClassroomsS: vi.fn().mockResolvedValue([{ classeName: "A-101" }]),
   getClassesCoursesS: vi.fn(),
   getProgramCoursesS: vi.fn(),
+  getCoursesS: vi.fn(),
   createClasseCourseS: vi.fn(),
   copySessionS: vi.fn(),
 }));
@@ -33,7 +39,6 @@ const renderPage = async () => {
 const fillAndSubmit = async () => {
   choose("Année académique", fieldOf("Année académique").options[1].value);
   choose("Session", "Hiver");
-  await act(async () => choose("Programme", "INF"));
   choose("Cours", "INF1070");
   choose("Salle de classe", "A-101");
   choose("Jour", "Lundi");
@@ -45,6 +50,12 @@ const fillAndSubmit = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   getClassesCoursesS.mockResolvedValue([]);
+  // Catalogue : deux cours d'informatique et un de maths ; le programme INF n'a que les deux premiers
+  getCoursesS.mockResolvedValue([
+    { sigle: "INF1070", fullName: "Intro", winter: 1, summer: 0, autumn: 1 },
+    { sigle: "INF2000", fullName: "Avancé", winter: 0, summer: 0, autumn: 1 },
+    { sigle: "MAT1000", fullName: "Calcul", winter: 1, summer: 1, autumn: 1 },
+  ]);
   getProgramCoursesS.mockResolvedValue([
     { sigle: "INF1070", fullName: "Intro", winter: 1, summer: 0, autumn: 1 },
     { sigle: "INF2000", fullName: "Avancé", winter: 0, summer: 0, autumn: 1 },
@@ -57,36 +68,49 @@ const courseOptions = () =>
     .filter(Boolean);
 
 describe("Cours proposés", () => {
-  // Régression : le titre partait seul, en formulaire, et l'API répondait 415
-  it("demande les cours du programme au format attendu par l'API", async () => {
+  it("la session suffit : les cours offerts apparaissent sans choisir de programme", async () => {
     await renderPage();
-    await act(async () => choose("Programme", "INF"));
+    expect(fieldOf("Cours")).toBeDisabled(); // sans session
 
-    expect(getProgramCoursesS).toHaveBeenCalledWith({ programsTitles: ["INF"] });
+    choose("Session", "Hiver");
+    expect(fieldOf("Cours")).toBeEnabled();
+    expect(courseOptions()).toEqual(["INF1070", "MAT1000"]);
+
+    choose("Session", "Automne");
+    expect(courseOptions()).toEqual(["INF1070", "INF2000", "MAT1000"]);
+    expect(getCoursesS).toHaveBeenCalledTimes(1); // le catalogue n'est chargé qu'une fois
   });
 
-  it("filtre les cours selon la session, sans changer de programme", async () => {
+  it("le programme est un filtre facultatif, demandé au format attendu par l'API", async () => {
     await renderPage();
+    choose("Session", "Automne");
     await act(async () => choose("Programme", "INF"));
-    expect(courseOptions()).toEqual(["INF1070", "INF2000"]); // sans session : tout le programme
+
+    // Régression : le titre partait seul, en formulaire, et l'API répondait 415
+    expect(getProgramCoursesS).toHaveBeenCalledWith({ programsTitles: ["INF"] });
+    expect(courseOptions()).toEqual(["INF1070", "INF2000"]);
 
     choose("Session", "Hiver");
     expect(courseOptions()).toEqual(["INF1070"]);
 
-    choose("Session", "Automne");
-    expect(courseOptions()).toEqual(["INF1070", "INF2000"]);
-    expect(getProgramCoursesS).toHaveBeenCalledTimes(1); // le programme n'est pas rechargé
+    await act(async () => choose("Programme", ""));
+    expect(courseOptions()).toEqual(["INF1070", "MAT1000"]);
   });
 
   it("un cours non offert à la nouvelle session est désélectionné", async () => {
     await renderPage();
     choose("Session", "Automne");
-    await act(async () => choose("Programme", "INF"));
     choose("Cours", "INF2000");
 
     await act(async () => choose("Session", "Hiver"));
 
     expect(fieldOf("Cours").value).toBe("");
+  });
+
+  it("catalogue impossible à charger : le message du back", async () => {
+    getCoursesS.mockResolvedValue({ success: false, status: 500, message: "Une erreur inattendue est survenue." });
+    await renderPage();
+    expect(screen.getByText("Une erreur inattendue est survenue.")).toBeInTheDocument();
   });
 });
 
