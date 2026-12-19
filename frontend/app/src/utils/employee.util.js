@@ -14,6 +14,15 @@ export const statusOf = (emp) => {
   return { key: "offDuty", label: "Hors poste", tone: "slate" };
 };
 
+// Point de couleur du statut (vue téléphone)
+export const STATUS_DOT = {
+  green: "bg-green-500",
+  amber: "bg-amber-500",
+  red: "bg-red-500",
+  slate: "bg-slate-400",
+  purple: "bg-violet-500",
+};
+
 // Filtre de statut ; « Actifs » (par défaut) = ceux qui peuvent se connecter et travailler
 export const STATUS_FILTERS = [
   { value: "active", label: "Actifs", keys: ["onDuty", "grace", "institutional"] },

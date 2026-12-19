@@ -302,3 +302,75 @@ describe("Liste des employés — suspension depuis le menu", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Un compte admin ne peut pas être suspendu.");
   });
 });
+
+describe("Liste des employés — téléphone", () => {
+  // Écran de téléphone : (max-width: 639px) correspond
+  beforeEach(() => {
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+  afterEach(() => {
+    delete window.matchMedia;
+  });
+
+  const rowNames = () =>
+    screen.getAllByRole("listitem").map((li) => within(li).getByRole("button").textContent.split("·")[0]);
+
+  it("une ligne par employé (pas de cartes), avec le poste · département", async () => {
+    renderPage();
+    expect(await screen.findByRole("button", { name: /Ana Alpha/ })).toHaveTextContent("Professeur · Informatique");
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("filtres repliés derrière « Filtres », en étiquettes qu'on retire d'un toucher", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: /Ana Alpha/ });
+    expect(screen.queryByLabelText("Statut")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Filtres/ })).toHaveTextContent("2"); // Actifs, Sans démo
+
+    fireEvent.click(screen.getByRole("button", { name: "Retirer le filtre Sans démo" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4); // + le compte démo
+
+    fireEvent.click(screen.getByRole("button", { name: /Filtres/ }));
+    expect(screen.getByLabelText("Statut")).toBeInTheDocument();
+  });
+
+  it("toucher une ligne ouvre le volet : appeler, écrire, contrat, dossier, compte", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Alpha/ }));
+    const sheet = screen.getByRole("dialog", { name: "Ana Alpha" });
+    expect(within(sheet).getByRole("link", { name: /Appeler/ })).toHaveAttribute("href", "tel:+33612345678");
+    expect(within(sheet).getByRole("link", { name: /Écrire/ })).toHaveAttribute("href", "mailto:ana@myua.ca");
+    expect(within(sheet).getByText("Permanent · Temps plein", { exact: false })).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Contrat" }));
+    expect(screen.queryByRole("dialog", { name: "Ana Alpha" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("complementary", { name: "Contrat de Ana Alpha" })).toBeInTheDocument();
+  });
+
+  it("suspendre depuis le volet demande une confirmation", async () => {
+    suspendEmployeeS.mockResolvedValue({ success: true, employee: { ...EMPLOYEES[0], isSuspended: true } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Ana Alpha/ }));
+    fireEvent.click(screen.getByLabelText("Suspendre E1"));
+    expect(suspendEmployeeS).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Suspendre" }));
+    await waitFor(() => expect(suspendEmployeeS).toHaveBeenCalledWith("E1", true));
+  });
+
+  it("sans téléphone ni courriel (l'admin) : pas de lien « Appeler » ni « Écrire » ; Échap ferme le volet", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Admin Root/ }));
+    const sheet = screen.getByRole("dialog", { name: "Admin Root" });
+    expect(within(sheet).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(sheet).getByLabelText("Suspendre ADM")).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(rowNames()).toHaveLength(3);
+  });
+});
