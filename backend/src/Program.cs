@@ -408,6 +408,11 @@ if (migrateOnStartup)
         db.Database.Migrate();
         app.Logger.LogInformation("Migrations : {Elapsed} ms", watch.ElapsedMilliseconds);
 
+        // Une valeur d'enum que plus aucun membre ne lit (incident AWS du 2026-12-13) : signalée dès le démarrage,
+        // pas au premier 500. L'API démarre quand même : la démo et les autres tables restent utilisables.
+        if (EnumValueAudit.Describe(await EnumValueAudit.FindAsync(db)) is { } unreadableEnums)
+            app.Logger.LogError("{Problem}", unreadableEnums);
+
         watch.Restart();
         scope.ServiceProvider.GetRequiredService<Seed>().SeedDataContext();
         app.Logger.LogInformation("Seed : {Elapsed} ms", watch.ElapsedMilliseconds);
