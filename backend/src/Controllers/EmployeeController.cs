@@ -155,12 +155,23 @@ namespace MyUAAcademiaB.Controllers
             User.IsInRole(nameof(UserRole.Admin))
             || string.Equals(User.FindFirstValue(ClaimTypes.NameIdentifier), code, StringComparison.OrdinalIgnoreCase);
 
-        // En poste, accès : calculés à partir des attributions, « aujourd'hui » en heure de Toronto
+        // En poste, accès et poste affiché : calculés à partir des attributions, « aujourd'hui » en heure de Toronto.
+        // Le poste vient de l'attribution en cours (grâce comprise), sinon de la plus récente.
         private void FillStatus(EmployeeTDDto dto, Employees employee, IEnumerable<EmployeesContracts> assignments)
         {
             var today = _sessionCalendar.Today();
             dto.IsOnDuty = employee.UserRole == UserRole.Admin || EmploymentRules.IsOnDuty(assignments, today);
             dto.HasAccess = EmploymentRules.HasAccess(employee, assignments, today);
+
+            var shown = EmploymentRules.CurrentAssignment(assignments, today)
+                ?? assignments.OrderByDescending(a => a.RealStartingDate).FirstOrDefault();
+            dto.Contracts = shown?.ContractCode;
+            dto.DateOfTakingOffice = shown?.RealStartingDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            dto.Job = shown?.Contract?.JobTitle;
+            dto.Department = shown?.Contract?.Department;
+            dto.Faculty = shown?.Contract?.Faculty;
+            dto.TypeOfOffer = shown?.Contract?.TypeOfOffer;
+            dto.TypeOfEmployment = shown?.Contract?.TypeOfEmployment;
         }
 
         private static EmployeeTDDto WithoutPersonalData(EmployeeTDDto dto)

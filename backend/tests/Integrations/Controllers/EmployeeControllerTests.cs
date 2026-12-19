@@ -2,11 +2,13 @@
 using integrations.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using MyUAAcademiaB.Enums;
 using MyUAAcademiaB.Interfaces;
 using MyUAAcademiaB.Models;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 
 namespace integrations.Controllers
 {
@@ -560,6 +562,95 @@ namespace integrations.Controllers
             body.Should().MatchRegex("\"code\":\"EMP-3\".*\"hasAccess\":false");
             _employees.Verify(x => x.GetAssignments(null), Times.Once);
             _employees.Verify(x => x.GetAssignments(It.Is<string>(c => c != null)), Times.Never);
+        }
+
+        // ── Poste affiché dans la liste et la fiche ─────────────────────────────
+
+        private static EmployeesContracts Assignment(string emp, DateOnly start, DateOnly? end, string job, string department,
+            OfferType offer = OfferType.Permanent, EmploymentType employment = EmploymentType.FullTime)
+        {
+            var assignment = Assignment(emp, start, end);
+            assignment.ContractCode = $"C-{job}";
+            assignment.Contract = new Contracts
+            {
+                Code = assignment.ContractCode,
+                JobTitle = job,
+                Department = department,
+                Faculty = "Sciences",
+                TypeOfOffer = offer,
+                TypeOfEmployment = employment
+            };
+            return assignment;
+        }
+
+        private async Task<JsonElement> GetJson(string url)
+        {
+            var response = await Get(url, "Admin", "ADM-1");
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.OK, because: body);
+            return JsonDocument.Parse(body).RootElement;
+        }
+
+        [Fact]
+        public async Task GetEmployee_ShowsTheCurrentPosition_NotAnOlderOne()
+        {
+            _employees.Setup(x => x.GetAssignments("EMP-2")).Returns(
+            [
+                Assignment("EMP-2", new DateOnly(2018, 1, 8), new DateOnly(2019, 12, 20), "Chargée de cours", "Mathématiques",
+                    OfferType.FixedTerm, EmploymentType.PartTime),
+                Assignment("EMP-2", new DateOnly(2020, 1, 6), null, "Professeure", "Informatique")
+            ]);
+
+            var employee = await GetJson("/api/Employee/employee/EMP-2");
+
+            employee.GetProperty("job").GetString().Should().Be("Professeure");
+            employee.GetProperty("department").GetString().Should().Be("Informatique");
+            employee.GetProperty("faculty").GetString().Should().Be("Sciences");
+            employee.GetProperty("dateOfTakingOffice").GetString().Should().Be("2020-01-06");
+            employee.GetProperty("contracts").GetString().Should().Be("C-Professeure");
+            employee.GetProperty("typeOfOffer").GetString().Should().Be("Permanent");
+            employee.GetProperty("typeOfEmployment").GetString().Should().Be("FullTime");
+        }
+
+        // Plus aucun poste en cours : la fiche montre le dernier occupé
+        [Fact]
+        public async Task GetEmployee_WithEveryPositionEnded_ShowsTheLatest()
+        {
+            _employees.Setup(x => x.GetAssignments("EMP-2")).Returns(
+            [
+                Assignment("EMP-2", new DateOnly(2015, 1, 5), new DateOnly(2016, 6, 30), "Technicienne", "Informatique"),
+                Assignment("EMP-2", new DateOnly(2018, 1, 8), new DateOnly(2019, 12, 20), "Chargée de cours", "Mathématiques",
+                    OfferType.FixedTerm, EmploymentType.PartTime)
+            ]);
+
+            var employee = await GetJson("/api/Employee/employee/EMP-2");
+
+            employee.GetProperty("job").GetString().Should().Be("Chargée de cours");
+            employee.GetProperty("typeOfOffer").GetString().Should().Be("FixedTerm");
+            employee.GetProperty("typeOfEmployment").GetString().Should().Be("PartTime");
+        }
+
+        // Sans attribution (l'admin) : poste vide, sans erreur ; le drapeau démo est exposé
+        [Fact]
+        public async Task GetEmployees_FillsEachPosition_AndTheDemoFlag()
+        {
+            _employees.Setup(x => x.GetEmployees()).Returns(new List<Employees>
+            {
+                new() { Code = "EMP-2", LastName = "Dupont", IsDemo = true },
+                new() { Code = "ADM-9", LastName = "Admin", UserRole = UserRole.Admin }
+            });
+            _employees.Setup(x => x.GetAssignments(null)).Returns([Assignment("EMP-2", new DateOnly(2020, 1, 6), null, "Professeure", "Informatique")]);
+
+            var employees = (await GetJson("/api/Employee/employees")).EnumerateArray().ToList();
+
+            var professor = employees.Single(e => e.GetProperty("code").GetString() == "EMP-2");
+            professor.GetProperty("job").GetString().Should().Be("Professeure");
+            professor.GetProperty("isDemo").GetBoolean().Should().BeTrue();
+
+            var admin = employees.Single(e => e.GetProperty("code").GetString() == "ADM-9");
+            admin.GetProperty("job").ValueKind.Should().Be(JsonValueKind.Null);
+            admin.GetProperty("dateOfTakingOffice").ValueKind.Should().Be(JsonValueKind.Null);
+            admin.GetProperty("isDemo").GetBoolean().Should().BeFalse();
         }
 
         private static string CreationBodyWithEnd(string realEndDateJson) =>
