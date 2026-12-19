@@ -72,7 +72,6 @@ const getNavItems = (user) => {
       icon: HiOutlineClipboardList,
       children: [
         { label: "Programmes", to: "/employee/program/program" },
-        { label: "Cours du programme", to: "/employee/program/class" },
         { label: "Cours de session", to: "/employee/program/course" },
         { label: "Salles", to: "/employee/program/classroom" },
       ],
