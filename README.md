@@ -2,7 +2,7 @@
 
 > *La version française de ce document est disponible ici : [README.fr.md](README.fr.md).*
 
-A multi-role academic management platform (students, professors, staff), continuously deployed to two targets: an **AWS infrastructure described in Terraform** and a **free tier on Vercel + Render + Neon**.
+A **multi-target CI/CD and infrastructure-as-code project**, built around a multi-role academic management platform (students, professors, staff). It is continuously deployed to two targets: an **AWS infrastructure described in Terraform** and a **free tier on Vercel + Render + Neon**.
 
 <p align="center">
   <a href="https://my-ua-academia.vercel.app" target="_blank">
@@ -43,7 +43,7 @@ No account needed: on the login pages, one click signs you in with a demo accoun
 
 ## At a glance
 
-- **Multi-target CI/CD**: GitHub Actions tests every push, runs E2E tests on every PR and deploys `main` to both AWS and Vercel/Render.
+- **Multi-target CI/CD**: GitHub Actions runs unit tests on every push and four parallel test jobs on every PR: back-end tests with mocked repositories, back-end tests on a real PostgreSQL (Testcontainers), E2E tests with a mocked API, and full-stack E2E tests on the real front, API and database. `main` is deployed to both AWS and Vercel/Render only when all four are green.
 - **AWS infrastructure as code**: public/private VPC, CloudFront, Elastic Beanstalk (Docker), private RDS PostgreSQL, Secrets Manager, all described in Terraform.
 - **Full-stack application**: React + ASP.NET Core, five roles, an application workflow built on a state machine, Québec-style academic sessions, employee access derived from contracts, session in an HttpOnly cookie.
 
