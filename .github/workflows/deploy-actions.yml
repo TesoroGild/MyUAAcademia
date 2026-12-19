@@ -16,6 +16,7 @@ on:
       AWS_STATIC_BUCKET_NAME: { required: true }
       CLOUDFRONT_DISTRIBUTION_ID: { required: true }
       AWS_API_URL: { required: true }
+      NEON_MIGRATIONS_CONNECTION: { required: true }
 
 jobs:
   execute-deployments:
@@ -28,6 +29,24 @@ jobs:
         uses: actions/setup-node@v5.0.0
         with:
           node-version: 22
+
+      # --- MIGRATIONS (avant tout déploiement) ---
+      # Le bundle EF applique les migrations sur la base Neon sans démarrer l'API. S'il échoue, le job s'arrête :
+      # ni Render ni AWS ne sont déclenchés. AWS garde ses migrations au démarrage (RDS n'est pas joignable depuis GitHub).
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5.2.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build the migrations bundle
+        run: |
+          dotnet tool install --global dotnet-ef --version 9.*
+          dotnet ef migrations bundle --project backend/src --configuration Release --self-contained -r linux-x64 -o efbundle
+
+      - name: Apply migrations to the Neon database
+        env:
+          NEON_MIGRATIONS_CONNECTION: ${{ secrets.NEON_MIGRATIONS_CONNECTION }}
+        run: ./efbundle --connection "$NEON_MIGRATIONS_CONNECTION"
 
       # --- DÉPLOIEMENT DU BACKEND ---
       - name: Trigger Render deploy

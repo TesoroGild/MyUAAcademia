@@ -73,6 +73,13 @@ Each entry follows the same format: the context, the problem, the chosen solutio
 - **Cause**: the Elastic Beanstalk version label reused the commit SHA, which does not change on a re-run.
 - **Solution**: a unique label, `${{ github.sha }}-$(date +%s)`. The Docker image keeps the bare SHA, for traceability.
 
+### Migrations applied by the pipeline, not by the API at startup
+- **Problem**: the API applied the migrations, the seed and the demo reset before it started listening. On the free Render instance, a slow start made the deployment time out.
+- **Solution**: the deployment workflow builds an EF migrations bundle and applies it to the Neon database before triggering Render. If it fails, the job stops and neither Render nor AWS is deployed. Render's own pre-deploy command is not available on free instances.
+- **Safety net**: on Render the API starts with `Database__MigrateOnStartup=false` and refuses to start on a schema that is behind, so Render keeps the old version online instead of serving 500s.
+- **Not for AWS**: the RDS database is private and cannot be reached from a GitHub runner, so Elastic Beanstalk keeps applying its migrations at startup.
+- **Takeaway**: the new schema is live before the new code, so every migration must stay compatible with the version still running (add first, remove later).
+
 ## Backend
 
 ### Migrating from .NET 8 to .NET 9
