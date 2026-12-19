@@ -68,5 +68,53 @@ namespace databases
             await using (var db = PostgresFixture.NewContext(connectionString))
                 (await db.EmployeesContracts.CountAsync(ec => ec.EmpCode == code)).Should().Be(1);
         }
+
+        private static void AddCourseWithTwoStudents(MyUAAcademiaB.Data.DataContext db, string sigle)
+        {
+            db.Courses.Add(new Courses { Sigle = sigle, FullName = "Cours de test", Credits = 3, Price = 500, EmployeeCode = Admin, ProgramTitle = Program });
+            db.Bulletins.Add(new Bulletins { PermanentCode = "DEMO-STU-001", Sigle = sigle });
+            db.Bulletins.Add(new Bulletins { PermanentCode = "DEMO-STU-002", Sigle = sigle });
+        }
+
+        [Fact]
+        public async Task UpdateBulletins_SavesTheWholeBatch()
+        {
+            await using var db = postgres.NewContext();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            AddCourseWithTwoStudents(db, "TST2001");
+            await db.SaveChangesAsync();
+
+            var saved = await new BulletinRepository(db).UpdateBulletins(
+            [
+                new Bulletins { PermanentCode = "DEMO-STU-001", Sigle = "TST2001", Grade = 88, Mention = Mention.AMinus },
+                new Bulletins { PermanentCode = "DEMO-STU-002", Sigle = "TST2001", Grade = 71, Mention = Mention.C }
+            ]);
+
+            saved.Should().Be(2);
+            db.ChangeTracker.Clear();
+            (await db.Bulletins.Where(b => b.Sigle == "TST2001").Select(b => b.Grade).ToListAsync())
+                .Should().BeEquivalentTo(new double?[] { 88, 71 });
+        }
+
+        // La seconde note est refusée par la base : la première ne doit pas rester enregistrée
+        [Fact]
+        public async Task UpdateBulletins_WhenOneRowFails_SavesNoGrade()
+        {
+            await using var db = postgres.NewContext();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            AddCourseWithTwoStudents(db, "TST2002");
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync(FailingTrigger("bulletins", "NEW.permanent_code = 'DEMO-STU-002' AND NEW.grade IS NOT NULL"));
+
+            var update = () => new BulletinRepository(db).UpdateBulletins(
+            [
+                new Bulletins { PermanentCode = "DEMO-STU-001", Sigle = "TST2002", Grade = 88, Mention = Mention.AMinus },
+                new Bulletins { PermanentCode = "DEMO-STU-002", Sigle = "TST2002", Grade = 71, Mention = Mention.C }
+            ]);
+
+            await update.Should().ThrowAsync<DbUpdateException>();
+            (await db.Bulletins.AsNoTracking().Where(b => b.Sigle == "TST2002").Select(b => b.Grade).ToListAsync())
+                .Should().OnlyContain(g => g == null);
+        }
     }
 }

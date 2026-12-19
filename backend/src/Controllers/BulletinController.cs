@@ -156,13 +156,11 @@ namespace MyUAAcademiaB.Controllers
             }
 
             foreach (var bulletinToUpdate in bulletinsToUpdate)
-            {
                 if (bulletinToUpdate.Grade > 0 && bulletinToUpdate.Mention == null)
                     bulletinToUpdate.Mention = _bulletinService.SetMention(bulletinToUpdate.Grade);
 
-                // Une panne de base remonte au gestionnaire global (500)
-                await _bulletinInterface.UpdateBulletin(_mapper.Map<Bulletins>(bulletinToUpdate));
-            }
+            // Tout le lot en une écriture : une panne de base n'enregistre aucune note et remonte au gestionnaire global (500)
+            await _bulletinInterface.UpdateBulletins(_mapper.Map<List<Bulletins>>(bulletinsToUpdate));
 
             return this.Done("Notes enregistrées.");
         }

@@ -42,7 +42,7 @@ namespace integrations.Controllers
         private static async Task<JsonElement> BodyOf(HttpResponseMessage r) => await r.Content.ReadFromJsonAsync<JsonElement>();
 
         private void VerifyNothingSaved() =>
-            _bulletins.Verify(x => x.UpdateBulletin(It.IsAny<Bulletins>()), Times.Never);
+            _bulletins.Verify(x => x.UpdateBulletins(It.IsAny<IEnumerable<Bulletins>>()), Times.Never);
 
         [Fact]
         public async Task AllValid_SavesEveryLine_AndConfirms()
@@ -51,7 +51,7 @@ namespace integrations.Controllers
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await BodyOf(response)).GetProperty("message").GetString().Should().Be("Notes enregistrées.");
-            _bulletins.Verify(x => x.UpdateBulletin(It.IsAny<Bulletins>()), Times.Exactly(2));
+            _bulletins.Verify(x => x.UpdateBulletins(It.Is<IEnumerable<Bulletins>>(b => b.Count() == 2)), Times.Once);
         }
 
         // Avant : 207, les autres notes étaient enregistrées et l'erreur passait inaperçue
