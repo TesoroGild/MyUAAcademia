@@ -55,21 +55,29 @@ namespace MyUAAcademiaB.Controllers
 
         /*UPDATE*/
         [HttpPut("classes")]
-        [ProducesResponseType(200, Type = typeof(Classes))]
+        [ProducesResponseType(200, Type = typeof(ClasseDto))]
         [ProducesResponseType(400)]
         [ProducesResponseType(404)]
+        [ProducesResponseType(409)]
         [Authorize(Roles = $"{nameof(UserRole.Admin)}, {nameof(UserRole.Director)}, {nameof(UserRole.Secretary)}")]
         [Authorize(Policy = "NotDemo")]
-        public IActionResult UpdateClasse([FromBody] ClasseDto classeToUpdate, string newClasseName)
+        // newClasseName, facultatif, renomme la salle : ses séances la suivent
+        public async Task<IActionResult> UpdateClasse([FromBody] ClasseUpdateDto classeToUpdate, string? newClasseName = null)
         {
             if (!_classeInterface.ClasseExists(classeToUpdate.ClasseName))
                 return this.NotFoundError("Salle introuvable.");
 
-            classeToUpdate.ClasseName = newClasseName;
-            var classeMap = _mapper.Map<Classes>(classeToUpdate);
-            var classe = _classeInterface.UpdateClasse(classeMap);
+            if (classeToUpdate.Capacity is <= 0)
+                return this.BadRequestError("La capacité doit être supérieure à 0.");
 
-            return Ok(classe);
+            var renaming = !string.IsNullOrWhiteSpace(newClasseName) && newClasseName != classeToUpdate.ClasseName;
+            if (renaming && _classeInterface.ClasseExists(newClasseName!))
+                return this.ConflictError("Une salle porte déjà ce nom.");
+
+            var classe = await _classeInterface.UpdateClasse(classeToUpdate.ClasseName, newClasseName,
+                classeToUpdate.Capacity, classeToUpdate.TypeOfClasse);
+
+            return Ok(_mapper.Map<ClasseDto>(classe));
         }
     }
 }

@@ -116,5 +116,54 @@ namespace databases
             (await db.Bulletins.AsNoTracking().Where(b => b.Sigle == "TST2002").Select(b => b.Grade).ToListAsync())
                 .Should().OnlyContain(g => g == null);
         }
+
+        // Une salle utilisée par des séances garde ses séances quand on la renomme (la clé change)
+        [Fact]
+        public async Task UpdateClasse_Rename_MovesItsSessions_AndKeepsTheCreator()
+        {
+            await using var db = postgres.NewContext();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Classes.Add(new Classes { ClasseName = "T-OLD", Capacity = 30, TypeOfClasse = "Salle de cours", EmployeeCode = Admin });
+            db.Courses.Add(new Courses { Sigle = "TST2003", FullName = "Cours de test", Credits = 3, Price = 500, EmployeeCode = Admin, ProgramTitle = Program });
+            db.ClassesCourses.Add(new ClassesCourses
+            {
+                ClasseName = "T-OLD",
+                CourseSigle = "TST2003",
+                Jours = "Mardi",
+                StartTime = "08:30",
+                EndTime = "11:30",
+                SessionCourse = "Automne",
+                YearCourse = "2031",
+                EmployeeCode = Admin
+            });
+            await db.SaveChangesAsync();
+
+            var updated = await new ClasseRepository(db).UpdateClasse("T-OLD", "T-NEW", 45, "Laboratoire informatique");
+
+            updated.ClasseName.Should().Be("T-NEW");
+            db.ChangeTracker.Clear();
+            (await db.Classes.AnyAsync(c => c.ClasseName == "T-OLD")).Should().BeFalse();
+            var room = await db.Classes.SingleAsync(c => c.ClasseName == "T-NEW");
+            room.Capacity.Should().Be(45);
+            room.TypeOfClasse.Should().Be("Laboratoire informatique");
+            room.EmployeeCode.Should().Be(Admin);
+            (await db.ClassesCourses.CountAsync(cc => cc.ClasseName == "T-NEW" && cc.CourseSigle == "TST2003")).Should().Be(1);
+        }
+
+        [Fact]
+        public async Task UpdateClasse_SameName_UpdatesCapacityAndType()
+        {
+            await using var db = postgres.NewContext();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            db.Classes.Add(new Classes { ClasseName = "T-SAME", Capacity = 30, TypeOfClasse = "Salle de cours", EmployeeCode = Admin });
+            await db.SaveChangesAsync();
+
+            await new ClasseRepository(db).UpdateClasse("T-SAME", null, 12, null);
+
+            db.ChangeTracker.Clear();
+            var room = await db.Classes.SingleAsync(c => c.ClasseName == "T-SAME");
+            room.Capacity.Should().Be(12);
+            room.TypeOfClasse.Should().Be("Salle de cours", because: "un champ absent n'est pas modifié");
+        }
     }
 }
