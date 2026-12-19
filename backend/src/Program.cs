@@ -394,19 +394,25 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-// Migrations et seed au démarrage. Testing les saute (les tests préparent leur base eux-mêmes), sauf avec
-// Database__MigrateOnStartup=true : c'est le mode de la CI full-stack (vraie API sur un PostgreSQL vide).
-var migrateOnStartup = !app.Environment.IsEnvironment("Testing")
-    || app.Configuration.GetValue<bool>("Database:MigrateOnStartup");
-if (migrateOnStartup)
+// Migrations, seed et démo au démarrage : voir StartupDatabase (Testing, CI full-stack, pipeline de Render)
+var startup = StartupDatabase.For(app.Environment.IsEnvironment("Testing"),
+    app.Configuration.GetValue<bool?>("Database:MigrateOnStartup"));
+if (startup.Prepare)
 {
     using (var scope = app.Services.CreateScope())
     {
         // Durée de chaque étape dans les logs : si un déploiement expire, on sait laquelle a traîné
         var watch = Stopwatch.StartNew();
         var db = scope.ServiceProvider.GetRequiredService<DataContext>();
-        db.Database.Migrate();
-        app.Logger.LogInformation("Migrations : {Elapsed} ms", watch.ElapsedMilliseconds);
+        if (startup.Migrate)
+        {
+            db.Database.Migrate();
+            app.Logger.LogInformation("Migrations : {Elapsed} ms", watch.ElapsedMilliseconds);
+        }
+        else if (StartupDatabase.PendingMigrationsProblem(db) is { } pending)
+            throw new InvalidOperationException(pending);
+        else
+            app.Logger.LogInformation("Migrations déjà appliquées par le pipeline ({Elapsed} ms)", watch.ElapsedMilliseconds);
 
         // Une valeur d'enum que plus aucun membre ne lit (incident AWS du 2026-12-13) : signalée dès le démarrage,
         // pas au premier 500. L'API démarre quand même : la démo et les autres tables restent utilisables.
