@@ -17,8 +17,8 @@ import { FileInput, Label } from "flowbite-react";
 import DatePickerModule from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { fr } from "date-fns/locale";
-import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
-import "react-phone-number-input/style.css";
+import { isPossiblePhoneNumber } from "react-phone-number-input";
+import PhoneField from "../../components/PhoneField";
 import { birthDateBounds, validateBirthDate, fromIsoDate, toIsoDate } from "../../utils/birthDate.util";
 
 const DatePicker = DatePickerModule.default || DatePickerModule;
@@ -229,13 +229,7 @@ const AdmissionForm = () => {
                 validate: (v) => isPossiblePhoneNumber(v ?? "") || "Numéro invalide.",
               }}
               render={({ field }) => (
-                <PhoneInput
-                  defaultCountry="CA"
-                  international={false}
-                  value={field.value || undefined}
-                  onChange={field.onChange}
-                  numberInputProps={{ className: inputCls }}
-                />
+                <PhoneField value={field.value} onChange={field.onChange} inputClassName={inputCls} />
               )}
             />
           </Field>

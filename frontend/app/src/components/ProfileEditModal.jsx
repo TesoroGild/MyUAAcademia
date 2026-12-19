@@ -2,8 +2,7 @@ import DatePickerModule from "react-datepicker";
 // Selon l'environnement (Vite ou Vitest), le module arrive avec ou sans .default
 const DatePicker = DatePickerModule.default ?? DatePickerModule;
 import { fr } from "date-fns/locale";
-import PhoneInput from "react-phone-number-input";
-import "react-phone-number-input/style.css";
+import PhoneField from "./PhoneField";
 import "react-datepicker/dist/react-datepicker.css";
 import { birthDateBounds, fromIsoDate, toIsoDate } from "../utils/birthDate.util";
 
@@ -17,15 +16,7 @@ const FieldInput = ({ field, value, onChange, ageKind }) => {
 
   switch (type) {
     case "phone":
-      return (
-        <PhoneInput
-          id={id}
-          defaultCountry="CA"
-          value={value || undefined}
-          onChange={(v) => set(v ?? "")}
-          numberInputProps={{ className: inputCls }}
-        />
-      );
+      return <PhoneField id={id} value={value} onChange={(v) => set(v ?? "")} inputClassName={inputCls} />;
     case "date":
       return (
         <DatePicker
